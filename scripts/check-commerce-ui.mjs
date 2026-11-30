@@ -3,7 +3,7 @@ import vm from 'node:vm';
 let assertions=0;
 const check=(value,message)=>{assertions++;if(!value)throw new Error(message);};
 const events={addEventListener(){},dispatchEvent(){}};
-const context=vm.createContext({window:{...events},document:{...events},CustomEvent:class{},Intl,Number,String,Object,Date,JSON,Promise,setTimeout,clearTimeout,setInterval,clearInterval});
+const context=vm.createContext({window:{...events},document:{...events},navigator:{onLine:true},CustomEvent:class{},Intl,Number,String,Object,Date,JSON,Promise,setTimeout,clearTimeout,setInterval,clearInterval});
 vm.runInContext(readFileSync(new URL('../public/js/commerce-ui.js',import.meta.url),'utf8'),context);
 const commerce=context.window.ReGenCommerce;
 const item={id:7,version:3,name:'A safe <package>',card_layout:'row',coin_color:'gold',features:{templates:2},template_tiers:['basic'],tokens:5,bonus_tokens:1,currency:'MYR',display_price_minor:3000,validity_days:30,claim:{enabled:true,state:'available',limit:25,remaining:24,endsAt:'2026-11-08 00:00:00'}};
@@ -19,7 +19,7 @@ for(const state of ['upcoming','ended','full','unavailable']){
   check(!html.includes('data-claim-package')&&html.includes('disabled>'),'Unavailable claim states have disabled actions.');
 }
 html=commerce.card(item,{},true);
-check(html.includes('href="/store">Claim free package')&&!html.includes('data-claim-package'),'Public offers lead to the authenticated Store.');
+check(/href="\/store"[^>]*>Claim free package<\/a>/.test(html)&&!html.includes('data-claim-package'),'Public offers lead to the authenticated Store.');
 const featured = {...item, card_layout:'hero', highlighted:true, claim:{enabled:false},
   features:{templates:2, cover_letters:null, pdf_download:4, ai_refine:2}};
 html=commerce.card(featured,{},false,{catalog:true});

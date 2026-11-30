@@ -42,12 +42,12 @@ if (!class_exists(phpseclib3\Crypt\RSA::class)) $failures[] = 'Google ID-token v
 try {
     $manifest = json_decode((string) file_get_contents($root . '/public/manifest.webmanifest'), true, 32, JSON_THROW_ON_ERROR);
     foreach ($manifest['icons'] ?? [] as $icon) {
-        $file = $root . '/public' . $icon['src'];
+        $file = $root . '/public' . parse_url($icon['src'], PHP_URL_PATH);
         $size = is_file($file) ? getimagesize($file) : false;
         if ($size === false || $size[0] . 'x' . $size[1] !== $icon['sizes']) $failures[] = 'Invalid install icon: ' . $icon['src'];
     }
     foreach ($manifest['screenshots'] ?? [] as $screenshot) {
-        $file = $root . '/public' . $screenshot['src'];
+        $file = $root . '/public' . parse_url($screenshot['src'], PHP_URL_PATH);
         $size = is_file($file) ? getimagesize($file) : false;
         if ($size === false || $size[0] . 'x' . $size[1] !== $screenshot['sizes']
             || ($size['mime'] ?? '') !== ($screenshot['type'] ?? '')) $failures[] = 'Invalid install screenshot: ' . $screenshot['src'];

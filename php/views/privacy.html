@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="{{LANGUAGE}}" data-commercial-appearance data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="{{i18n.privacyNotice.intro}}">
+  <meta name="robots" content="{{ROBOTS}}">
+  {{CANONICAL}}
+  <meta name="theme-color" content="#f8f8f9">
+  <title>{{i18n.privacyNotice.title}} | {{BRAND_NAME}}</title>
+  <link rel="icon" href="/img/app-icon-192.png" type="image/png">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/privacy.js" defer></script>
+</head>
+<body class="commercial-ui privacy-policy-page">
+  <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
+  {{PUBLIC_READING_HEADER}}
+
+  <main id="main-content" tabindex="-1">
+    <section class="policy-intro product-stage-tone" aria-labelledby="policy-title">
+      <div class="site-container">
+        <h1 id="policy-title">{{i18n.privacyNotice.title}}</h1>
+        <p>{{i18n.privacyNotice.intro}}</p>
+        <time datetime="2026-11-27">{{i18n.privacyNotice.updated}}</time>
+      </div>
+    </section>
+    <div class="policy-layout site-container">
+      <nav class="policy-contents" aria-labelledby="policy-contents-title">
+        <h2 id="policy-contents-title">{{i18n.privacyNotice.contents}}</h2>
+        <ul>
+          <li><a href="#collection">{{i18n.privacyNotice.collect}}</a></li>
+          <li><a href="#use">{{i18n.privacyNotice.use}}</a></li>
+          <li><a href="#ai">{{i18n.privacyNotice.ai}}</a></li>
+          <li><a href="#providers">{{i18n.privacyNotice.providers}}</a></li>
+          <li><a href="#retention">{{i18n.privacyNotice.storage}}</a></li>
+          <li><a href="#rights">{{i18n.privacyNotice.rights}}</a></li>
+          <li><a href="#cookies">{{i18n.privacyNotice.cookies}}</a></li>
+          <li><a href="#contact">{{i18n.privacyNotice.contact}}</a></li>
+        </ul>
+      </nav>
+      <div class="policy-body">
+        <section id="collection" aria-labelledby="collection-title">
+          <h2 id="collection-title">{{i18n.privacyNotice.collect}}</h2>
+          <dl class="policy-data">
+            <div><dt>{{i18n.privacyNotice.account}}</dt><dd>{{i18n.privacyNotice.accountCopy}}</dd></div>
+            <div><dt>{{i18n.privacyNotice.content}}</dt><dd>{{i18n.privacyNotice.contentCopy}}</dd></div>
+            <div><dt>{{i18n.privacyNotice.serviceRecords}}</dt><dd>{{i18n.privacyNotice.serviceCopy}}</dd></div>
+          </dl>
+        </section>
+        <section id="use" aria-labelledby="use-title">
+          <h2 id="use-title">{{i18n.privacyNotice.use}}</h2>
+          <p>{{i18n.privacyNotice.useCopy}}</p>
+          <p>{{i18n.privacyNotice.choiceCopy}}</p>
+        </section>
+        <section id="ai" aria-labelledby="ai-title">
+          <h2 id="ai-title">{{i18n.privacyNotice.ai}}</h2>
+          <p>{{i18n.privacyNotice.aiCopy}}</p>
+          <p>{{i18n.privacyNotice.aiChoiceCopy}}</p>
+          <p>{{i18n.privacyNotice.aiRetentionCopy}}</p>
+          <a class="product-link" href="https://developers.openai.com/api/docs/guides/your-data">{{i18n.privacyNotice.aiSource}}</a>
+        </section>
+        <section id="providers" aria-labelledby="providers-title">
+          <h2 id="providers-title">{{i18n.privacyNotice.providers}}</h2>
+          <p>{{i18n.privacyNotice.paymentCopy}}</p>
+          <a class="product-link" href="https://hitpayapp.com/privacy-policy">{{i18n.privacyNotice.paymentSource}}</a>
+          <p>{{i18n.privacyNotice.otherProvidersCopy}}</p>
+        </section>
+        <section id="retention" aria-labelledby="retention-title">
+          <h2 id="retention-title">{{i18n.privacyNotice.storage}}</h2>
+          <p>{{i18n.privacyNotice.storageCopy}}</p>
+          <p>{{i18n.privacyNotice.retentionCopy}}</p>
+        </section>
+        <section id="rights" aria-labelledby="rights-title">
+          <h2 id="rights-title">{{i18n.privacyNotice.rights}}</h2>
+          <p>{{i18n.privacyNotice.rightsCopy}}</p>
+          <p>{{i18n.privacyNotice.deleteCopy}}</p>
+          <a class="product-link" href="/profile">{{i18n.privacyNotice.profileAction}}</a>
+        </section>
+        <section id="cookies" aria-labelledby="cookies-title">
+          <h2 id="cookies-title">{{i18n.privacyNotice.cookies}}</h2>
+          <p>{{i18n.privacyNotice.cookiesCopy}}</p>
+          <button class="product-link" type="button" data-privacy-choices>{{i18n.public.cookies}}</button>
+        </section>
+        <section id="contact" aria-labelledby="contact-title">
+          <h2 id="contact-title">{{i18n.privacyNotice.contact}}</h2>
+          <p>{{i18n.privacyNotice.contactCopy}}</p>
+          <p>{{i18n.privacyNotice.registration}} {{PUBLIC_REGISTRATION}}</p>
+          <ul class="policy-contacts">
+            <li>{{PRIVACY_CONTACT}}</li>
+            <li><a href="https://www.pdp.gov.my/en/data-subject-rights/">{{i18n.privacyNotice.authority}}</a></li>
+          </ul>
+          <p>{{i18n.privacyNotice.changes}}</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  {{PUBLIC_FOOTER}}
+</body>
+</html>

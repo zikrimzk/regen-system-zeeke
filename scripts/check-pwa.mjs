@@ -106,9 +106,9 @@ check(fetches === beforeThumbnail + 1,'Responsive public previews can be reused 
 await get('/img/templates/modern-1280.webp');
 check(publicKeys().some(url => url.includes('/img/templates/modern-1280.webp')),'High-resolution public previews must be available offline.');
 check(await get('/img/templates/private-320.webp') === null,'Unrecognised images do not enter the public cache.');
-await get('/img/marketing/studios/resume-mobile-en.webp');
-check(publicKeys().some(url => url.endsWith('/img/marketing/studios/resume-mobile-en.webp')),'Published synthetic Studio assets are eligible after consent.');
-check(await get('/img/marketing/studios/user-archive-en.webp') === null,'Unpublished marketing paths remain outside the public cache.');
+await get('/img/marketing/mockups/dashboard-progress-closeup.webp');
+check(publicKeys().some(url => url.endsWith('/img/marketing/mockups/dashboard-progress-closeup.webp')),'Published synthetic showcase assets are eligible after consent.');
+check(await get('/img/marketing/mockups/user-archive.webp') === null,'Unpublished marketing paths remain outside the public cache.');
 check(await get('/img/worlds/hero-960.webp') === null,'Retired landmark art is outside the public cache.');
 
 await get('/samples/modern.pdf');
@@ -131,12 +131,14 @@ check(publicKeys().length <= 120,'The public cache has a bounded size.');
 check(publicKeys().some(url => new URL(url).pathname === '/'),'Cache trimming preserves the landing fallback.');
 await policy(false);
 
-landingMarkup = '<link rel="stylesheet" href="/css/site.css?v=0123456789ab"><script src="/js/interface.js?v=9876543210ab"></script><img id="hero-document-image" src="/img/templates/classic-320.webp">';
+landingMarkup = '<link rel="stylesheet" href="/css/site.css?v=0123456789ab"><script src="/js/interface.js?v=9876543210ab"></script><svg><use href="/img/kerjayaku-brand.svg?v=0123456789ab#lockup"></use></svg><img id="hero-document-image" src="/img/templates/classic-320.webp"><picture><source srcset="/img/marketing/mockups/mochi-chat-mobile-compact.webp?v=0123456789ab 353w, /img/marketing/mockups/mochi-chat-mobile.webp?v=0123456789ab 706w"><img src="/img/marketing/mockups/mochi-chat-laptop.webp?v=0123456789ab"></picture>';
 await policy(true);
 online = false;
 check((await get('/css/site.css?v=0123456789ab')).ok,'First consent warms the exact landing stylesheet revision.');
 check((await get('/js/interface.js?v=9876543210ab')).ok,'First consent warms the exact critical script revision.');
 check((await get('/img/templates/classic-320.webp')).ok,'First consent warms the published hero sample.');
+check((await get('/img/kerjayaku-brand.svg?v=0123456789ab')).ok,'The shared wordmark is available on the cached offline page.');
+check((await get('/img/marketing/mockups/mochi-chat-mobile-compact.webp?v=0123456789ab')).ok,'First consent warms the published mobile picture source.');
 online = true;
 await policy(false);
 landingMarkup = '';

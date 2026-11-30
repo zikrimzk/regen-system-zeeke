@@ -101,6 +101,20 @@ final class InstitutionDirectory
         return array_map(static fn(array $row): array => array_diff_key($row, ['score' => true]), array_slice($matches, 0, 8));
     }
 
+    public static function canonicalName(string $text): ?string
+    {
+        $key = self::key($text);
+        $names = [];
+        foreach (self::MALAYSIA as [$name, $location, $aliases]) {
+            if ($key === self::key($name)) return $name;
+            if (in_array($key, array_map(self::key(...), explode('|', $aliases)), true)) $names[] = $name;
+        }
+        if (count($names) === 1) return $names[0];
+        // A shared acronym can establish the institution without establishing a campus.
+        $institutions = array_unique(array_map(static fn(string $name): string => explode(' (', $name, 2)[0], $names));
+        return count($institutions) === 1 ? reset($institutions) : null;
+    }
+
     private static function key(string $text): string
     {
         return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)) ?? '');

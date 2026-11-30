@@ -5,7 +5,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 
 use ReGen\{AdminRepository, CampaignService, Config, EmailVerificationService, MailDeliveryRejected, MailDeliveryUncertain, MailRetryPolicy, NotificationService, UserRepository};
 
-Config::load(dirname(__DIR__));
+Config::load(getenv('REGEN_HTTP_FIXTURE_CONFIG') ?: dirname(__DIR__));
 if (!in_array(Config::get('app.env'), ['development','test','testing'], true)
     || !in_array(Config::get('db.host'), ['localhost','127.0.0.1','::1'], true)) {
     throw new RuntimeException('This check requires a local development database.');
@@ -116,16 +116,38 @@ try {
     $users->markEmailVerified((int)$googleUser['id']);
     $delivered = [];
     $welcomeMailer = $mailer(static function(string $email, string $subject, string $body) use (&$delivered): bool {
-        $delivered[$email][] = [$subject, str_contains(quoted_printable_decode($body), '/dashboard')];
+        $decoded = quoted_printable_decode($body);
+        $delivered[$email][] = [$subject, str_contains($decoded, '/builder') && str_contains($decoded, 'Open Resume Studio')];
         return true;
     });
     $notices->work($welcomeMailer, 100);
     $notices->work($welcomeMailer, 100);
     $check($delivered === [
-        'welcome-password@qa.regen.local'=>[['Welcome to ReGen', true]],
-        'welcome-google@qa.regen.local'=>[['Welcome to ReGen', true]],
+        'welcome-password@qa.regen.local'=>[['Welcome to Kerjayaku', true]],
+        'welcome-google@qa.regen.local'=>[['Welcome to Kerjayaku', true]],
     ], 'New password and Google accounts receive one welcome email each without optional alert consent.');
     $check((int)$db->query("SELECT COUNT(*) FROM email_delivery_logs WHERE purpose='welcome' AND status='accepted'")->fetchColumn()===2, 'Welcome acceptance must be visible in delivery diagnostics.');
+
+    $defaultUser = $ids[99];
+    $defaults = ['account_email'=>true,'support_email'=>true,'announcement_email'=>false,
+        'security_email'=>true,'in_app_enabled'=>true,'browser_enabled'=>false];
+    $check($notices->preferences($defaultUser)===$defaults, 'Default alerts include service emails and on-screen alerts.');
+    $db->prepare('INSERT INTO notification_preferences (user_id,browser_enabled,announcement_email) VALUES (?,1,1)')->execute([$defaultUser]);
+    $check($notices->preferences($defaultUser)===$defaults, 'A legacy row without saved consent cannot opt in to browser or offer alerts.');
+    $check($notices->preferences($ids[0])===$preferences, 'Explicitly saved choices take precedence over new defaults.');
+    $before = (int)$db->query('SELECT COUNT(*) FROM email_outbox')->fetchColumn();
+    foreach (['account','support','security','announcement'] as $category) {
+        $notices->notify($defaultUser,$category,'Default '.$category,'Fixture notification.');
+    }
+    $check((int)$db->query('SELECT COUNT(*) FROM email_outbox')->fetchColumn()===$before+3,
+        'Defaults queue the three service email categories and keep offer email opt-in.');
+    $notices->savePreferences($defaultUser, array_replace($defaults, ['support_email'=>false]));
+    $defaultSubjects = [];
+    $notices->work($mailer(static function(string $email, string $subject) use (&$defaultSubjects): bool {
+        $defaultSubjects[] = $subject;
+        return true;
+    }),100);
+    $check($defaultSubjects===['Default account','Default security'], 'Saving an opt-out prevents an already queued service email from being sent.');
     echo "Launch delivery passed ($count assertions; isolated accounts, overlapping workers, no external email).\n";
 } finally {
     $db = null;

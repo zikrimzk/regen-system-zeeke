@@ -1,20 +1,32 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const {safe, date, money, paymentStatuses, paymentBadge} = ReGenCommerce;
+  const {safe, date, money, number, paymentStatuses, paymentBadge} = ReGenCommerce;
+  const interpolate = (text, values) => text.replace(/\{([a-z]+)\}/g, (placeholder, field) => values[field] ?? placeholder);
+  const paymentText = key => ReGenText.get('payments.' + key);
+  const local = key => safe(paymentText(key));
+  const statusText = status => paymentText('status.'+status) || paymentText('status.unknown');
+  const historyLabel = safe(ReGenText.get('nav.payments'));
   const list = document.getElementById('payment-history');
   const result = document.getElementById('payment-return');
   const notice = document.getElementById('payment-status');
   const form = document.getElementById('payment-filters');
+  const cancelDialog = document.getElementById('payment-cancel-dialog');
+  const cancelFeedback = document.getElementById('payment-cancel-feedback');
+  const keepCheckout = cancelDialog.querySelector('[data-keep-checkout]');
+  const confirmCancel = cancelDialog.querySelector('[data-confirm-payment-cancel]');
   const params = new URLSearchParams(location.search);
   const resultPage = location.pathname.replace(/\/$/,'') === '/payments/result';
   const orderParam = params.get('order') || '';
   let reference = /^RG-[a-f0-9]{32}$/.test(orderParam) ? orderParam : '';
   let page = Math.max(1, Number.parseInt(params.get('page'),10) || 1);
   let generation = 0, timer, checks = 0, lastStatus;
+  let cancelReference = '', cancelling = false;
 
   document.getElementById('payment-history-heading').hidden = resultPage;
   document.getElementById('payment-history-view').hidden = resultPage;
-  document.title = (resultPage ? 'Payment result' : ReGenText.get('nav.payments')) + ' | K-Store';
-  for (const [value,label] of Object.entries(paymentStatuses)) form.elements.status.add(new Option(label,value));
+  document.title = (resultPage ? paymentText('result') : ReGenText.get('nav.payments')) + ' | K-Store';
+  for (const value of Object.keys(paymentStatuses)) {
+    if (value !== 'cancelled') form.elements.status.add(new Option(statusText(value),value));
+  }
   for (const key of ['q','status','days']) form.elements[key].value = params.get(key) || '';
   let filters = Object.fromEntries(new FormData(form));
 
@@ -24,40 +36,39 @@ document.addEventListener('DOMContentLoaded', () => {
   const shortReference = value => value.slice(0,12)+'…'+value.slice(-6);
   const resume = item => item.checkoutUrl
     ? `<a class="btn btn-secondary" href="${safe(item.checkoutUrl)}" rel="noreferrer">${safe(ReGenText.get('store.checkout'))}</a>` : '';
+  const cancelButton = item => item.canCancel
+    ? `<button type="button" class="btn btn-secondary" data-cancel-payment="${safe(item.reference)}">${local('cancel')}</button>` : '';
 
   function renderResult(item) {
     result.hidden = !(resultPage || reference);
     if (result.hidden) return;
+    const tag = resultPage ? 'h1' : 'h2';
     if (!item) {
-      result.innerHTML = '<article class="payment-result"><h1>Payment not found</h1><p>Check the reference or sign in to the account used to pay.</p><a class="btn btn-secondary" href="/store/payments">Payment history</a></article>';
+      result.innerHTML = `<article class="payment-result"><${tag}>${safe(paymentText('notFound'))}</${tag}><p>${safe(paymentText('notFoundHint'))}</p><a class="btn btn-secondary" href="/store/payments">${historyLabel}</a></article>`;
       return;
     }
     const success = item.status === 'paid' && item.delivered;
-    const title = success ? 'Payment successful' : item.status === 'paid' ? 'Payment received' : paymentStatuses[item.status];
+    const title = success ? paymentText('success') : item.status === 'paid' ? paymentText('received') : statusText(item.status);
     const descriptions = {
-      creating:'We’re preparing your checkout.',
-      pending:'We’re waiting for your payment to be confirmed.',
-      paid:success ? 'Your package benefits are ready to use.' : 'Contact support with your order reference for help accessing your package.',
-      failed:'Your payment could not be completed.',
-      unavailable:'Return to the store to start a new checkout.',
-      link_expired:'Return to the store to start a new checkout.',
+      creating:'preparing', pending:'waiting', paid:success?'delivered':'deliveryHelp',
+      failed:'notCompleted', unavailable:'restart', link_expired:'restart', cancelled:'cancelled',
     };
-    const tag = resultPage ? 'h1' : 'h2';
-    const action = success ? '<a class="btn btn-primary" href="/store#your-packages">View your packages</a>'
-      : resume(item) || '<a class="btn btn-secondary" href="/store">Back to K-Store</a>';
+    const action = success ? `<a class="btn btn-primary" href="/store#your-packages">${local('viewPackages')}</a>`
+      : resume(item) || `<a class="btn btn-secondary" href="/store">${local('backToStore')}</a>`;
     result.innerHTML = `<article class="payment-result${success?' is-success':''}">
       <span class="payment-result-icon">${success ? icon('<path d="m5 12 4 4L19 6"/>') : receiptIcon}</span>
       <${tag}>${safe(title)}</${tag}>
-      ${descriptions[item.status] ? `<p>${safe(descriptions[item.status])}</p>` : ''}
+      ${descriptions[item.status] ? `<p>${local(descriptions[item.status])}</p>` : ''}
       <dl class="payment-receipt">
-        <div><dt>Package</dt><dd>${safe(item.package)}</dd></div>
-        <div><dt>${item.paidAt?'Amount paid':'Order amount'}</dt><dd>${safe(money(item.amountMinor,item.currency))}</dd></div>
-        ${item.refundedMinor ? `<div><dt>Refunded</dt><dd>${safe(money(item.refundedMinor,item.currency))}</dd></div>` : ''}
-        <div class="payment-receipt-reference"><dt>Order reference</dt><dd class="payment-reference">${safe(item.reference)}</dd></div>
+        <div><dt>${local('package')}</dt><dd>${safe(item.package)}</dd></div>
+        <div><dt>${local(item.paidAt?'amountPaid':'orderAmount')}</dt><dd>${safe(money(item.amountMinor,item.currency))}</dd></div>
+        ${item.refundedMinor ? `<div><dt>${local('status.refunded')}</dt><dd>${safe(money(item.refundedMinor,item.currency))}</dd></div>` : ''}
+        <div class="payment-receipt-reference"><dt>${local('reference')}</dt><dd class="payment-reference">${safe(item.reference)}</dd></div>
       </dl>
       <div class="payment-result-actions">${action}
-        ${pending(item) ? '<button class="btn btn-secondary" type="button" data-refresh-result>Check status</button>' : ''}
-        <a class="text-link" href="/store/payments">Payment history</a>
+        ${pending(item) ? `<button class="btn btn-secondary" type="button" data-refresh-result>${local('checkStatus')}</button>` : ''}
+        ${cancelButton(item)}
+        <a class="text-link" href="/store/payments">${historyLabel}</a>
       </div></article>`;
     if (success && lastStatus !== 'paid') window.dispatchEvent(new CustomEvent('regen:wallet-changed'));
     lastStatus = item.status;
@@ -66,8 +77,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderHistory(data) {
     if (!data.items.length) {
       const filtered = Object.values(filters).some(Boolean);
-      list.innerHTML = `<div class="token-empty"><h2>${filtered?'No matching payments':'No payments yet'}</h2>
-        <p>${filtered?'Try a different search or clear your filters.':'Your purchases will appear here.'}</p></div>`;
+      list.innerHTML = `<div class="token-empty"><h2>${safe(paymentText(filtered ? 'noMatches' : 'empty'))}</h2>
+        <p>${safe(paymentText(filtered ? 'noMatchesHint' : 'emptyHint'))}</p></div>`;
       return;
     }
     const maxPage = Math.max(1,Math.ceil(data.total / data.pageSize));
@@ -78,15 +89,18 @@ document.addEventListener('DOMContentLoaded', () => {
         <h3>${safe(item.package)}</h3><time>${safe(date(item.paidAt || item.createdAt))}</time>
         <small class="payment-reference" title="${safe(item.reference)}">${safe(shortReference(item.reference))}</small></div></div>
       <div class="payment-list-total"><strong>${safe(money(item.amountMinor,item.currency))}</strong>
-        ${paymentBadge(item.status)}
-        ${item.refundedMinor ? `<small>${safe(money(item.refundedMinor,item.currency))} refunded</small>` : ''}</div>
-      <a class="payment-row-link text-link" href="?order=${encodeURIComponent(item.reference)}" data-payment-order="${safe(item.reference)}">View details <span aria-hidden="true">→</span></a>
+        ${paymentBadge(item.status,statusText(item.status))}
+        ${item.refundedMinor ? `<small>${local('status.refunded')} ${safe(money(item.refundedMinor,item.currency))}</small>` : ''}</div>
+      <div class="payment-row-actions">
+        <a class="payment-row-link text-link" href="?order=${encodeURIComponent(item.reference)}" data-payment-order="${safe(item.reference)}">${local('details')} <span aria-hidden="true">→</span></a>
+        ${cancelButton(item)}
+      </div>
     </li>`).join('')}</ol>
-      <nav class="payment-pagination" aria-label="Payment pages">
-        <span>${first}–${last} of ${data.total} payments</span>
-        <div><button class="btn btn-secondary" type="button" data-payment-page="-1" ${page<=1?'disabled':''}>Previous</button>
-        <span>Page ${page} of ${maxPage}</span>
-        <button class="btn btn-secondary" type="button" data-payment-page="1" ${page>=maxPage?'disabled':''}>Next</button></div>
+      <nav class="payment-pagination" aria-label="${local('pages')}">
+        <span>${safe(interpolate(paymentText('range'),{first:number(first),last:number(last),total:number(data.total)}))}</span>
+        <div><button class="btn btn-secondary" type="button" data-payment-page="-1" ${page<=1?'disabled':''}>${safe(ReGenText.get('store.previous'))}</button>
+        <span>${safe(interpolate(ReGenText.get('store.pageCount'),{page:number(page),total:number(maxPage)}))}</span>
+        <button class="btn btn-secondary" type="button" data-payment-page="1" ${page>=maxPage?'disabled':''}>${safe(ReGenText.get('store.next'))}</button></div>
       </nav>`;
   }
 
@@ -97,10 +111,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function load({scroll = false, quiet = false} = {}) {
+    if (cancelDialog.open) return;
     const request = ++generation;
     clearTimeout(timer);
     if (!quiet) {
-      notice.textContent = 'Loading payments…';
+      notice.textContent = paymentText('loading');
       list.setAttribute('aria-busy','true');
     }
     try {
@@ -121,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
       notice.textContent = error.message;
       if (resultPage && result.hidden) {
         result.hidden = false;
-        result.innerHTML = '<article class="payment-result"><h1>Unable to check your payment</h1><div class="payment-result-actions"><button class="btn btn-secondary" type="button" data-refresh-result>Try again</button><a class="text-link" href="/store/payments">Payment history</a></div></article>';
+        result.innerHTML = `<article class="payment-result"><h1>${safe(paymentText('checkFailed'))}</h1><div class="payment-result-actions"><button class="btn btn-secondary" type="button" data-refresh-result>${safe(ReGenText.get('common.retry'))}</button><a class="text-link" href="/store/payments">${historyLabel}</a></div></article>`;
       }
     } finally {
       if (request === generation) list.removeAttribute('aria-busy');
@@ -137,6 +152,59 @@ document.addEventListener('DOMContentLoaded', () => {
   form.addEventListener('submit', event => { event.preventDefault(); applyFilters(); });
   document.getElementById('reset-payment-filters').onclick = () => { form.reset(); applyFilters(); };
   document.getElementById('refresh-payments').onclick = () => { checks = 0; load(); };
+  function openCancellation(event) {
+    const button = event.target.closest('[data-cancel-payment]');
+    if (!button) return;
+    clearTimeout(timer);
+    ++generation;
+    list.removeAttribute('aria-busy');
+    cancelReference = button.dataset.cancelPayment;
+    cancelFeedback.hidden = true;
+    cancelDialog.showModal();
+  }
+  result.addEventListener('click',openCancellation);
+  list.addEventListener('click',openCancellation);
+  keepCheckout.onclick = () => {
+    cancelDialog.close();
+    if (reference) timer = setTimeout(() => load({quiet:true}),4000);
+  };
+  cancelDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!cancelling) keepCheckout.click();
+  });
+  confirmCancel.onclick = async () => {
+    if (cancelling) return;
+    cancelling = true;
+    confirmCancel.disabled = keepCheckout.disabled = true;
+    cancelFeedback.hidden = false;
+    cancelFeedback.textContent = paymentText('cancelling');
+    let data;
+    try {
+      await Api.getMe();
+      data = await Api.cancelPayment(cancelReference);
+    } catch {
+      data = {success:false};
+    } finally {
+      cancelling = false;
+      confirmCancel.disabled = keepCheckout.disabled = false;
+    }
+    if (!data.success && !['PAYMENT_CANCEL_CONFLICT','PAYMENT_NOT_FOUND'].includes(data.code)) {
+      cancelFeedback.textContent = paymentText('cancelFailed');
+      return;
+    }
+    cancelDialog.close();
+    if (data.success && !resultPage && reference === cancelReference) reference = '';
+    checks = 0;
+    await load();
+    notice.textContent = paymentText(data.success ? 'cancelled' : 'cancelConflict');
+    if (resultPage) {
+      const title = result.querySelector('h1');
+      title?.setAttribute('tabindex','-1');
+      title?.focus();
+    } else {
+      document.getElementById('refresh-payments').focus();
+    }
+  };
   result.addEventListener('click',event => {
     if (event.target.closest('[data-refresh-result]')) { checks = 0; load(); }
   });

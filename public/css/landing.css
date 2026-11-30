@@ -11,8 +11,11 @@
 .text-link:hover{text-decoration:underline;text-underline-offset:.24em}
 
 .public-catalogue,.standalone-pricing{padding-block:var(--space-10)}
+.public-catalogue{padding-block-start:clamp(var(--space-5),5vw,var(--space-8))}
 .public-catalogue h1,.standalone-pricing>h1{font-size:clamp(2.1rem,4vw,3.25rem);letter-spacing:-.045em;line-height:1.08;margin-block:var(--space-3)}
-.public-catalogue>p,.standalone-pricing>p{color:var(--text-2);max-width:62ch}
+.public-catalogue-heading{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:var(--space-4)}
+.public-catalogue-heading p,.standalone-pricing>p{color:var(--text-2);max-width:62ch}
+.public-catalogue-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
 .public-template-filters{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-block:var(--space-5)}
 .public-template-grid,.landing-package-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4)}
 .public-template{min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel);background:var(--surface);padding:var(--space-4)}

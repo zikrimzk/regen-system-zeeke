@@ -1,7 +1,7 @@
 (() => {
   const dictionary = document.getElementById('regen-interface-text');
   const messages = dictionary ? JSON.parse(dictionary.textContent) : {};
-  const locale = document.documentElement.lang === 'ms' ? 'ms-MY' : 'en-MY';
+  const locale = document.documentElement.lang.split('-')[0] === 'ms' ? 'ms-MY' : 'en-MY';
   window.ReGenText = Object.freeze({locale, get: (key, fallback = '') => messages[key] ?? fallback});
 
   document.addEventListener('click', event => {

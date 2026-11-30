@@ -14,9 +14,9 @@ const end = fixture.indexOf('<script src=',start);
 const shell = fixture.slice(start,end);
 const scripts = ['api','lookups','form-assist','form-cards','points',...['personal','summary','education','experience','projects','extracurricular','skills','achievements','certifications','references','additional'].map(n=>'sections/'+n),'stepper'];
 const markup = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+css+
-  '<body class="user-workspace builder-page"><span id="mobile-section-title" hidden></span><span id="mobile-section-count" hidden></span>'+shell+
+  '<body class="user-workspace builder-page"><button id="studio-sections-open" type="button">Open sections</button><span id="mobile-section-title" hidden></span><span id="mobile-section-count" hidden></span>'+shell+
   scripts.map(name=>'<script src="/js/'+name+'.js"></script>').join('')+
-  '<script>window.record={};window.editorMoments=[];document.addEventListener("regen:editor-moment",event=>editorMoments.push(event.detail));window.App={showToast(){},showFinalScreen(){}};window.DocumentSettings={init(){}};window.Preview={renderDraft(){}};'+
+  '<script>window.record={};window.editorMoments=[];document.addEventListener("regen:editor-moment",event=>editorMoments.push(event.detail));window.App={showToast(){},showFinalScreen(){}};window.DocumentSettings={init(){}};window.Preview={isOpen(){return false},close(){},renderDraft(){}};'+
   'Api.saveSection=async (key,value)=>{window.record[key]=value;return {success:true}};'+
   'Stepper.init({projects:[{title:"Booking system",type:"",description:"Built a booking form.",bullets:["Tested with five users."]}],education:[]});</script>';
 
@@ -43,7 +43,7 @@ async function configure(context) {
   });
 }
 async function go(page, section, mobile) {
-  if (mobile) await page.locator('#editor-sections-open').click();
+  if (mobile) await page.locator('#studio-sections-open').click();
   const label=new RegExp(section+'$','i');
   await page.locator((mobile ? '#mobile-section-list' : '#stepper-track') + ' button').filter({hasText:label}).click();
   await page.locator('#stepper-track [aria-current="step"]').filter({hasText:label}).waitFor({state:'attached'});

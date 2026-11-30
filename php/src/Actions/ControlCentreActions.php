@@ -85,7 +85,7 @@ trait ControlCentreActions
             }
             if(preg_match('#^/api/admin/users/(\d+)$#D',$path,$m) && $method==='GET') {
                 $user=$this->admins->userById((int)$m[1]); if(!$user)Http::json(['success'=>false,'message'=>'User not found.'],404);
-                $sessions=$this->db->prepare('SELECT id,device_label,browser_label,last_seen_at,created_at,revoked_at FROM account_sessions WHERE user_id=? ORDER BY last_seen_at DESC LIMIT 30'); $sessions->execute([(int)$m[1]]);
+                $sessions=$this->db->prepare('SELECT id,device_label,browser_label,last_seen_at,created_at,revoked_at FROM account_sessions WHERE user_id=? AND history_hidden_at IS NULL ORDER BY last_seen_at DESC LIMIT 30'); $sessions->execute([(int)$m[1]]);
                 Http::json(['success'=>true,'user'=>$user,'sessions'=>$sessions->fetchAll(),'quota'=>$this->aiQuota->status((int)$m[1]),'resumes'=>$this->resumes->getSummariesByUser((int)$m[1]),'coverLetters'=>(new \ReGen\CoverLetterRepository($this->db))->list((int)$m[1])]);
             }
             if (preg_match('#^/api/admin/users/(\d+)/export$#D', $path, $m) && in_array($method, ['GET', 'POST'], true)) {

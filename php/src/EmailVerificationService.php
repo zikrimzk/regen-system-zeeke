@@ -15,7 +15,7 @@ final class EmailVerificationService
         private readonly string $appUrl,
         private readonly string $environment,
         private readonly string $fromEmail,
-        private readonly string $fromName = 'ReGen',
+        private readonly string $fromName = Brand::PRODUCT,
         private readonly string $replyTo = '',
         private readonly int $ttlSeconds = 3600,
         ?callable $transport = null,
@@ -43,16 +43,27 @@ final class EmailVerificationService
 
     public static function fromConfig(): self
     {
-        return new self((string)Config::get('app.url',''),(string)Config::get('app.env','production'),(string)Config::get('mail.from_email',''),(string)Config::get('mail.from_name','ReGen'),(string)Config::get('mail.reply_to',''),(int)Config::get('email_verification.ttl',3600),null,new SmtpMailer((string)Config::get('mail.smtp_host',''),(int)Config::get('mail.smtp_port',587),(string)Config::get('mail.smtp_username',''),(string)Config::get('mail.smtp_password',''),(string)Config::get('mail.smtp_encryption','tls'),(int)Config::get('mail.smtp_timeout',15)),(string)Config::get('mail.transport','smtp'));
+        return new self((string)Config::get('app.url',''),(string)Config::get('app.env','production'),(string)Config::get('mail.from_email',''),Brand::display((string)Config::get('mail.from_name',Brand::PRODUCT)),(string)Config::get('mail.reply_to',''),(int)Config::get('email_verification.ttl',3600),null,new SmtpMailer((string)Config::get('mail.smtp_host',''),(int)Config::get('mail.smtp_port',587),(string)Config::get('mail.smtp_username',''),(string)Config::get('mail.smtp_password',''),(string)Config::get('mail.smtp_encryption','tls'),(int)Config::get('mail.smtp_timeout',15)),(string)Config::get('mail.transport','smtp'));
     }
 
     public function sendPasswordReset(string $email,string $token): bool
     {
-        if(!$this->configured() || !EmailVerificationService::validToken($token))return false;
-        $url=$this->validatedAppUrl().'/reset-password#token='.rawurlencode($token);
-        $escape=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
-        try { return $this->deliver($email,'Reset your ReGen password',"An administrator requested a password reset for your account. This link expires in 30 minutes and can be used once.\r\n\r\n".$url."\r\n\r\nIgnore this message if you did not request a reset.",'<html><body style="font-family:Arial,sans-serif;line-height:1.7"><h2>Reset your password</h2><p>An administrator requested a reset for your account. This link expires in 30 minutes and can be used once.</p><p><a href="'.$escape($url).'">Choose a new password</a></p><p>Ignore this message if you did not request a reset. Your current password continues to work until the link is used.</p></body></html>'); }
-        catch(\Throwable $e){error_log('[Password Reset Mail] '.$e::class);return false;}
+        if (!$this->configured() || !self::validToken($token)) return false;
+        $url = $this->validatedAppUrl() . '/reset-password#token=' . rawurlencode($token);
+        try {
+            return $this->deliver(
+                $email,
+                'Reset your Kerjayaku password',
+                'An administrator requested a password reset for your Kerjayaku account.',
+                'Choose a new password',
+                $url,
+                heading: 'About this reset link',
+                detail: "The link expires in 30 minutes and works once.\n\nIf you weren’t expecting this email, you can ignore it. Your current password stays active until you choose a new one."
+            );
+        } catch (\Throwable $error) {
+            error_log('[Password Reset Mail] ' . $error::class);
+            return false;
+        }
     }
 
     public static function createToken(): string
@@ -90,35 +101,20 @@ final class EmailVerificationService
 
         $verifyUrl = $this->validatedAppUrl()
             . '/verify-email#token=' . rawurlencode($token);
-        $safeName = trim($firstName) !== ''
-            ? htmlspecialchars(trim($firstName), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-            : 'there';
-        $safeUrl = htmlspecialchars($verifyUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $name = trim($firstName) !== '' ? trim($firstName) : 'there';
         $minutes = (int) ceil(
             max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, $this->ttlSeconds)) / 60
         );
-        $subject = 'Verify your ReGen account';
-        $plain = implode("\r\n", [
-            'Hi ' . (trim($firstName) !== '' ? trim($firstName) : 'there') . ',',
-            '',
-            'Welcome to ReGen.',
-            'Confirm your email address to finish creating your ReGen account:',
-            $verifyUrl,
-            '',
-            'This link expires in ' . $minutes . ' minutes and can only be used once.',
-            'If you did not create this account, you can ignore this email.',
-        ]);
-        $html = '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#172033;line-height:1.6">'
-            . '<p>Hi ' . $safeName . ',</p>'
-            . '<p>Welcome to ReGen. Confirm your email address to finish creating your account.</p>'
-            . '<p><a href="' . $safeUrl . '" style="display:inline-block;padding:12px 18px;'
-            . 'background:#166534;color:#fff;text-decoration:none;border-radius:6px">Verify email</a></p>'
-            . '<p>This link expires in ' . $minutes . ' minutes and can only be used once.</p>'
-            . '<p>If you did not create this account, you can ignore this email.</p>'
-            . '</body></html>';
-
         try {
-            return $this->deliver($email, $subject, $plain, $html);
+            return $this->deliver(
+                $email,
+                'Verify your Kerjayaku account',
+                "Hi " . $name . ",\n\nConfirm this email address to use it with your Kerjayaku account.",
+                'Verify email',
+                $verifyUrl,
+                heading: 'About this verification link',
+                detail: 'The link expires in ' . $minutes . ' minutes and works once. If you weren’t expecting this email, you can ignore it.'
+            );
         } catch (\Throwable $error) {
             // NEVER LOG THE RECIPIENT, RAW TOKEN, OR VERIFICATION URL.
             error_log('[Email Verification] Delivery failed: ' . $error::class);
@@ -148,11 +144,11 @@ final class EmailVerificationService
         try {
             return $this->deliver(
                 trim($email),
-                'ReGen email delivery test',
-                "ReGen email delivery is configured correctly.\r\n\r\nNo action is required.",
-                '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#172033;line-height:1.6">'
-                . '<h2>ReGen email delivery is working</h2><p>This message confirms that authenticated email delivery is configured correctly.</p>'
-                . '<p>No action is required.</p></body></html>'
+                'Kerjayaku email delivery test',
+                'Kerjayaku sent this test using the mail settings configured in Administration.',
+                heading: 'What this confirms',
+                detail: 'If you’re reading this in your inbox, the test reached this address. No action is required.',
+                audience: 'admin'
             );
         } catch (\Throwable $error) {
             error_log('[Email Test] Delivery failed: ' . $error::class);
@@ -160,21 +156,62 @@ final class EmailVerificationService
         }
     }
 
-    public function sendNotification(string $email, string $subject, string $body, string $link, bool $receipt = false, bool $welcome = false): bool
+    public function sendNotification(string $email, string $subject, string $body, string $link, bool $receipt = false, bool $welcome = false, string $category = ''): bool
     {
         if (!$this->configured() || !filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $subject)) return false;
-        $escape = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $url = $this->validatedAppUrl() . $link;
+        $audience = match (true) {
+            $link === '/admin' => 'admin',
+            $receipt || $welcome => 'transactional',
+            default => 'optional',
+        };
+        [$action, $intro, $heading] = match (true) {
+            $receipt => ['View payment', 'Your payment is confirmed and your Kerjayaku package is ready.', 'Order summary'],
+            $welcome => ['Open Resume Studio', 'Your Kerjayaku workspace is ready. Start with a resume you can update as you go.', 'Start your first resume'],
+            $audience === 'admin' => ['Open administration', '', 'Alert details'],
+            $category === 'support' || str_starts_with($link, '/support') => ['View support ticket', '', 'Support update'],
+            $category === 'security' => ['View notifications', '', 'Security details'],
+            $category === 'announcement' => ['View announcement', '', 'Announcement details'],
+            default => ['View notifications', '', 'Account update'],
+        };
+        if ($link === '/dashboard') $action = 'Open workspace';
+        if ($link === '/builder') $action = 'Open Resume Studio';
+        $details = $receipt ? EmailTemplate::receiptDetails($body) : [];
         try {
-            return $this->deliver($email, $subject, $body . "\r\n\r\n" . $url,
-                '<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.7;color:#163c2b"><h2>' . $escape($subject) . '</h2><p>' . nl2br($escape($body)) . '</p><p><a href="' . $escape($url) . '">' . ($receipt ? 'View payment' : ($welcome ? 'Open dashboard' : 'Open ReGen')) . '</a></p>'
-                . ($receipt || $welcome ? '' : '<p>Manage optional email preferences in your notification inbox.</p>') . '</body></html>');
+            return $this->deliver(
+                $email, $subject, $intro, $action, $this->validatedAppUrl() . $link,
+                heading: $heading,
+                detail: $details === [] ? $body : '',
+                rows: $details,
+                audience: $audience
+            );
         } catch (MailDeliveryUncertain | MailDeliveryRejected $error) { throw $error; }
         catch (\Throwable $error) { error_log('[Notification Mail] ' . $error::class); return false; }
     }
 
-    private function deliver(string $email, string $subject, string $plain, string $html): bool
+    /** @param array<string, string> $rows */
+    private function deliver(
+        string $email,
+        string $subject,
+        string $intro,
+        string $action = '',
+        string $url = '',
+        string $heading = '',
+        string $detail = '',
+        array $rows = [],
+        string $audience = 'transactional',
+    ): bool
     {
+        $footer = match ($audience) {
+            'admin' => [],
+            'optional' => [
+                'Contact support' => $this->validatedAppUrl() . '/support',
+                'Manage email preferences' => $this->validatedAppUrl() . '/notifications',
+            ],
+            default => ['Contact support' => $this->validatedAppUrl() . '/support'],
+        };
+        $mail = new EmailTemplate($subject, $intro, $heading, $detail, $rows, $action, $url, $footer);
+        $plain = str_replace(["\r\n", "\r"], "\n", $mail->plain());
+        $html = str_replace(["\r\n", "\r"], "\n", $mail->html());
         $boundary = 'regen_' . bin2hex(random_bytes(16));
         $headers = [
             'From: ' . self::mailbox($this->fromName, $this->fromEmail),
@@ -185,11 +222,11 @@ final class EmailVerificationService
         ];
         $message = '--' . $boundary . "\r\n"
             . "Content-Type: text/plain; charset=UTF-8\r\n"
-            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
-            . $plain . "\r\n--" . $boundary . "\r\n"
+            . "Content-Transfer-Encoding: quoted-printable\r\n\r\n"
+            . quoted_printable_encode(str_replace("\n", "\r\n", $plain)) . "\r\n--" . $boundary . "\r\n"
             . "Content-Type: text/html; charset=UTF-8\r\n"
-            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
-            . $html . "\r\n--" . $boundary . "--\r\n";
+            . "Content-Transfer-Encoding: quoted-printable\r\n\r\n"
+            . quoted_printable_encode(str_replace("\n", "\r\n", $html)) . "\r\n--" . $boundary . "--\r\n";
         if ($this->transport !== null) {
             return (bool) ($this->transport)($email, $subject, $message, $headers);
         }

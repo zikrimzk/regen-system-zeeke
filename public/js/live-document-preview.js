@@ -8,7 +8,7 @@ window.LiveDocumentPreview = (() => {
     return enabled && price && (price.mode === 'free' || price.unlocked || price.packageUnlocked) && !price.hiddenByPackage;
   }
 
-  function create(host, load) {
+  function create(host, load, onRendered) {
     const t = key => ReGenText.get('studio.' + key);
     const status = document.createElement('p');
     status.className = 'live-proof-status';
@@ -56,7 +56,8 @@ window.LiveDocumentPreview = (() => {
       host.setAttribute('aria-busy', 'true');
       status.textContent = t(current ? 'pdfUpdating' : 'pdfLoading');
       try {
-        const bytes = await load(payload, {signal: controller.signal, interactive});
+        let pdfRevision;
+        const bytes = await load(payload, {signal: controller.signal, interactive, onRevision: value => { pdfRevision = value; }});
         if (version !== revision) return;
         const next = document.createElement('div');
         next.className = 'pdf-pages live-proof-staging';
@@ -78,6 +79,7 @@ window.LiveDocumentPreview = (() => {
         displayed = key;
         host.dataset.pageCount = next.dataset.pageCount;
         status.textContent = t('pdfReady');
+        onRendered?.(payload, pdfRevision);
       } catch (error) {
         if (version !== revision || error.name === 'AbortError') return;
         if (staging) { PdfPages.clear(staging); staging.remove(); staging = null; }

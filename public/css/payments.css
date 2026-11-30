@@ -26,6 +26,8 @@
 .payment-reference{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .payment-list-total{display:grid;justify-items:end;gap:4px;text-align:right;font-variant-numeric:tabular-nums}
 .payment-row-link{justify-self:end;display:flex;align-items:center;gap:5px;min-height:44px;font-size:13px}
+.payment-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}
+.payment-row-actions .btn{min-height:44px;font-size:13px}
 .payment-badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;width:max-content;padding:3px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:650;line-height:1.4}
 .payment-badge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .payment-badge[data-state=paid]{background:var(--primary-lt);color:var(--primary);border-color:var(--primary-border)}
@@ -47,6 +49,13 @@
 .payment-receipt .payment-reference{font-size:12px}
 .payment-result-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
 .payment-result-actions .text-link{display:grid;align-items:center;min-height:44px;font-size:13px}
+.payment-cancel-dialog{width:min(440px,calc(100% - 32px));margin:auto;padding:24px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text)}
+.payment-cancel-dialog::backdrop{background:#0009}
+.payment-cancel-dialog h2{margin:0 0 8px;font-size:21px}
+.payment-cancel-dialog p{margin:0 0 16px;color:var(--text-2)}
+.payment-cancel-dialog .payment-result-actions{justify-content:flex-end}
+.payment-cancel-dialog .btn{min-width:0;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.payments-main .payment-cancel-dialog .btn-danger{color:var(--kerjayaku-accent,var(--text))}
 @media(max-width:760px){
   .payment-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .payment-filters label:first-child{grid-column:1/-1}
@@ -57,7 +66,7 @@
   .payment-page-header .btn{font-size:12px;padding:8px 11px}
   .payment-list li{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:13px 12px}
   .payment-list-identity{gap:8px}
-  .payment-row-link{grid-column:1/-1;justify-self:start;padding-left:44px}
+  .payment-row-actions{grid-column:1/-1;justify-content:flex-start}
   .payment-pagination,.payment-pagination>div{justify-content:center}
   .payment-receipt .payment-receipt-reference{display:grid;gap:4px}
   .payment-receipt-reference dd{text-align:left}

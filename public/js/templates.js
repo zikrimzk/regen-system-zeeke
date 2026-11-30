@@ -1,6 +1,7 @@
 window.ReGenTemplates = (() => {
   let cached, fetchedAt = 0, inFlight, serial = 0;
   const safe = value => ZeekeSafe.attr(value);
+  const text = (key, fallback) => window.ReGenText?.get(key, fallback) ?? fallback;
   const version = document.querySelector('meta[name=regen-preview-version]')?.content || 'templates';
   const image = (id, width) => '/img/templates/' + id + '-' + width + '.webp?v=' + encodeURIComponent(version);
   const pageSize = 6;
@@ -21,9 +22,9 @@ window.ReGenTemplates = (() => {
     const dialog = document.createElement('dialog');
     dialog.className = 'design-preview-dialog';
     dialog.setAttribute('aria-labelledby', 'design-preview-title');
-    dialog.innerHTML = `<header><h2 id="design-preview-title">${safe(template.name)} sample</h2><button type="button" class="btn btn-secondary" data-close>Close</button></header>
+    dialog.innerHTML = `<header><h2 id="design-preview-title">${safe(text('studio.templatePreviewSample','{name} sample').replace('{name}',template.name))}</h2><button type="button" class="btn btn-secondary" data-close>${safe(text('common.close','Close'))}</button></header>
       <div class="design-preview-paper" tabindex="0" aria-label="Sample resume, scroll to read"><img src="${image(template.id, 1280)}" width="1280" height="1810" decoding="async" alt="Sample resume using the ${safe(template.name)} design"></div>
-      <footer><button type="button" class="btn btn-secondary" data-zoom aria-pressed="false">Zoom in</button><a class="btn btn-secondary" href="/samples/${template.id}.pdf?v=${safe(version)}" target="_blank" rel="noopener">Open PDF</a><button type="button" class="btn btn-primary" data-select>Select design</button></footer>`;
+      <footer><button type="button" class="btn btn-secondary" data-zoom aria-pressed="false">${safe(text('studio.zoomIn','Zoom in'))}</button><a class="btn btn-secondary" href="/samples/${template.id}.pdf?v=${safe(version)}" target="_blank" rel="noopener">${safe(text('studio.templateOpenPdf','Open PDF'))}</a><button type="button" class="btn btn-primary" data-select>${safe(text('studio.templateSelect','Select design'))}</button></footer>`;
     const zoom = dialog.querySelector('[data-zoom]');
     const paper = dialog.querySelector('.design-preview-paper');
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
@@ -31,7 +32,7 @@ window.ReGenTemplates = (() => {
     zoom.onclick = () => {
       const enlarged = paper.classList.toggle('is-enlarged');
       zoom.setAttribute('aria-pressed', String(enlarged));
-      zoom.textContent = enlarged ? 'Fit page' : 'Zoom in';
+      zoom.textContent = enlarged ? text('studio.zoomFit','Fit page') : text('studio.zoomIn','Zoom in');
       if (!enlarged) paper.scrollLeft = 0;
     };
     dialog.addEventListener('close', () => {
@@ -67,30 +68,36 @@ window.ReGenTemplates = (() => {
       const cost = Number(access.cost || 0) + (creating && price?.accessState === 'token_fallback' ? Number(price.cost) : 0);
       const alreadyApplied = !creating && access.state === 'current';
       if (alreadyApplied) return '';
-      const label = creating ? 'Create resume' : 'Use design';
-      const text = busy ? 'Applying…' : cost ? label + ' (' + cost + ' Coin)' : label;
+      const label = creating ? text('studio.templateCreate','Create resume') : text('studio.templateUse','Use design');
+      const actionLabel = busy ? text('studio.templateApplying','Applying…') : cost ? label + ' (' + cost + ' Coin)' : label;
       return blocked
-        ? `<a class="btn btn-secondary" href="/store?feature=${packageFeature}#package-offers">See packages</a>`
-        : `<button type="button" class="btn btn-primary" data-apply-design ${busy ? 'disabled' : ''}>${text}</button>`;
+        ? `<a class="btn btn-secondary" href="/store?feature=${packageFeature}#package-offers">${safe(text('studio.templatePackages','See packages'))}</a>`
+        : `<button type="button" class="btn btn-primary" data-apply-design ${busy ? 'disabled' : ''}>${safe(actionLabel)}</button>`;
     }
 
     function card(template) {
       const id = template.id;
       const access = getAccess(id);
+      const previewLabel = safe(text('studio.templatePreviewName', 'Preview {name}').replace('{name}', template.name));
       return `<article class="design-card" data-design="${id}">
         <input type="radio" class="sr-only" id="${prefix}-${id}" name="${prefix}" value="${id}">
         <label class="design-card-choice" for="${prefix}-${id}">
           <div class="design-card-paper"><img src="${image(id, 320)}" srcset="${image(id,320)} 320w, ${image(id,640)} 640w" sizes="(max-width: 640px) calc(100vw - 52px), 240px" width="320" height="453" loading="lazy" decoding="async" alt=""><span class="design-selection-dot" aria-hidden="true"></span></div>
           <div class="design-card-copy"><div><h3>${safe(template.name)}</h3><p>${tierName(template)} · ${template.photo ? 'Photo option' : 'Text only'}</p></div>${template.popular ? '<span class="design-popular">Popular</span>' : ''}</div>
         </label>
-        <div class="design-card-footer"><span>${access.allowed ? '' : ReGenIcons.icon('lock')}${safe(access.label)}</span><button type="button" class="design-preview-button" data-preview-design="${id}" aria-label="Preview ${safe(template.name)}">${ReGenIcons.icon('eye')} Preview</button></div>
+        <div class="design-card-footer"><span>${access.allowed ? '' : ReGenIcons.icon('lock')}${safe(access.label)}</span><button type="button" class="design-preview-button" data-preview-design="${id}" aria-label="${previewLabel}">${ReGenIcons.icon('eye')} ${safe(text('common.preview','Preview'))}</button></div>
         <div class="design-card-action"></div>
       </article>`;
     }
 
+    const tiers = [
+      ['all',text('public.filterAll','All designs')],
+      ['basic',text('studio.templateFilterBasic','Basic')],
+      ['premium',text('studio.templateFilterPremium','Premium')],
+    ];
     container.innerHTML = `<div class="template-library">
       <div class="design-toolbar">
-        <div class="design-filters" role="group" aria-label="Template collection">${[['all','All designs'],['basic','Basic'],['premium','Premium']].map(([key,label]) => `<button type="button" data-tier-filter="${key}" aria-pressed="${key === 'all'}">${label}</button>`).join('')}</div>
+        <div class="design-filters" role="group" aria-label="${safe(text('studio.templateFilterCollection','Template collection'))}">${tiers.map(([key,label]) => `<button type="button" data-tier-filter="${key}" aria-pressed="${key === 'all'}">${safe(label)}</button>`).join('')}</div>
         <label class="design-search"><span class="sr-only">Search designs</span><input type="search" placeholder="Search designs"></label>
         <label class="design-layout"><span class="sr-only">Layout</span><select><option value="all">All layouts</option><option value="text">Text only</option><option value="photo">Photo option</option></select></label>
       </div>

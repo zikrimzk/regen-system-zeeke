@@ -32,6 +32,20 @@
 .store-navigation a:hover, .store-navigation a[aria-current="page"] { color: var(--primary); }
 .store-navigation a[aria-current="page"] { border-color: currentColor; }
 .store-navigation .ui-icon { width: 17px; height: 17px; flex: none; }
+.store-load-recovery:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.store-load-recovery p { margin: 0; overflow-wrap: anywhere; }
+.store-load-recovery .btn { min-height: var(--target); }
 
 .store-catalog-header {
   display: grid;
@@ -53,8 +67,9 @@
   padding: clamp(18px, 3vw, 32px);
   padding-inline-end: max(28%, 92px);
   border-radius: var(--radius-panel);
-  color: #fff8ea;
-  background: radial-gradient(ellipse at 95% 0%, #713d44, transparent 72%), #301f2a;
+  --ui-focus: var(--kerjayaku-gold);
+  color: var(--kerjayaku-stage-text);
+  background: var(--kerjayaku-stage);
   box-shadow: inset 0 1px #fff2, var(--workspace-surface-shadow);
 }
 .store-catalog-lead h2 {
@@ -87,21 +102,21 @@
   min-height: 44px;
   gap: 8px;
   border-color: transparent;
-  background: #fff1d0;
-  color: #49232b;
+  background: var(--ui-gold);
+  color: #211900;
   white-space: normal;
 }
 .store-catalog-lead .btn:hover { background: #fff; }
 .store-offer-cta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .store-offer-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
-.store-offer-price s { color: #f4d8dd; font-size: var(--type-small); }
+.store-offer-price s { color: var(--kerjayaku-stage-muted); font-size: var(--type-small); }
 .store-offer-cta strong { font-size: var(--type-section); font-variant-numeric: tabular-nums; }
 
 .k-store-main .token-wallet {
-  background: radial-gradient(ellipse at 100% 0%, #502830, transparent 90%), #221f29;
+  background: var(--ui-feature-panel);
   border: 0;
   border-radius: 16px;
-  color: #f5faf7;
+  color: #fafbff;
   padding: clamp(16px, 3vw, 28px);
 }
 .k-store-main .token-wallet-heading {
@@ -112,12 +127,12 @@
   padding-bottom: 14px;
 }
 .k-store-main .token-wallet-title { gap: clamp(12px, 3vw, 24px); }
-.k-store-main .token-wallet-title h2 { font-size: var(--type-body); font-weight: var(--weight-strong); color: #f5faf7; }
-.k-store-main .token-wallet-title p { margin: 3px 0 0; color: #d3e7de; font-size: var(--type-meta); }
+.k-store-main .token-wallet-title h2 { font-size: var(--type-body); font-weight: var(--weight-strong); color: #fafbff; }
+.k-store-main .token-wallet-title p { margin: 3px 0 0; color: #d6dff5; font-size: var(--type-meta); }
 .k-store-main .token-wallet-title p strong { margin-right: 3px; font-size: var(--type-page); color: #fff0c8; font-variant-numeric: tabular-nums; }
 .k-store-main .token-wallet-heading a.btn {
   background: #f8ecd1;
-  color: #233b33;
+  color: #211900;
   border-color: transparent;
   min-height: 44px;
   white-space: normal;
@@ -129,15 +144,15 @@
   gap: 12px;
   padding-top: 14px;
   margin: 0;
-  border-color: #715661;
+  border-color: #59688c;
 }
 .k-store-main .token-balance-parts > div { min-width: 0; padding: 0; border: 0; }
-.k-store-main .token-balance-parts > div + div { border-inline-start: 1px solid #715661; padding-inline-start: 12px; }
-.k-store-main .token-balance-parts dt { color: #f5faf7; font-size: var(--type-small); }
+.k-store-main .token-balance-parts > div + div { border-inline-start: 1px solid #59688c; padding-inline-start: 12px; }
+.k-store-main .token-balance-parts dt { color: #fafbff; font-size: var(--type-small); }
 .k-store-main .token-balance-parts dd { margin: 3px 0; font-size: var(--type-section); }
 .k-store-main .token-balance-parts dt { font-weight: var(--weight-strong); }
 .k-store-main .token-balance-parts dt span { font-weight: 400; }
-.k-store-main .token-balance-parts :is(dt span,p), .k-store-main .token-reserved { color: #d3e7de; font-size: var(--type-meta); }
+.k-store-main .token-balance-parts :is(dt span,p), .k-store-main .token-reserved { color: #d6dff5; font-size: var(--type-meta); }
 .k-store-main .token-wallet-compact {
   border: 1px solid var(--workspace-glass-line);
   border-radius: var(--radius-panel);
@@ -160,7 +175,7 @@
 .store-catalog-item { display: grid; min-width: 0; scroll-margin-block: 92px; }
 .store-catalog-item > .token-package { height: 100%; }
 .store-catalog-item:target :is(.token-package,.token-offer-row) { outline: 2px solid var(--primary); outline-offset: 2px; }
-.k-store-main .token-package {
+:is(.k-store-main, .public-store-cards) .token-package {
   gap: 10px;
   padding: clamp(16px, 2.2vw, 24px);
   border: 1px solid var(--border);
@@ -169,15 +184,15 @@
   box-shadow: inset 0 1px var(--workspace-edge-light);
   animation: none;
 }
-.k-store-main .token-package:hover { border-color: var(--border-strong); transform: none; box-shadow: var(--workspace-surface-shadow); }
-.k-store-main .token-package .btn { margin-top: auto; }
-.k-store-main .token-package.is-highlighted {
+:is(.k-store-main, .public-store-cards) .token-package:hover { border-color: var(--border-strong); transform: none; box-shadow: var(--workspace-surface-shadow); }
+:is(.k-store-main, .public-store-cards) .token-package .btn { margin-top: auto; }
+:is(.k-store-main, .public-store-cards) .token-package.is-highlighted {
   padding: clamp(16px, 2.2vw, 24px);
   border: 1px solid var(--border);
   box-shadow: inset 0 3px 0 #b29a59, var(--workspace-surface-shadow);
   background: color-mix(in srgb, #b29a59 9%, var(--surface));
 }
-.k-store-main .token-package h3 { font-size: var(--type-dialog); overflow-wrap: anywhere; }
+:is(.k-store-main, .public-store-cards) .token-package h3 { font-size: var(--type-dialog); overflow-wrap: anywhere; }
 .store-product-title p { color: var(--text-2); font-size: var(--type-small); margin-block: 4px 0; }
 .store-product .token-package-price { margin-block: 2px; }
 .store-product .token-package-description { margin-block: 0; }
@@ -197,17 +212,17 @@
   font-weight: var(--weight-strong);
   cursor: pointer;
 }
-.k-store-main .store-benefits-more .token-package-benefits { border: 0; padding-top: 0; }
-.k-store-main .token-package-price strong { font-size: var(--type-page); }
-.k-store-main .token-package-benefits { padding-top: 12px; gap: 8px; }
-.k-store-main .token-package-validity { padding-top: 6px; }
-.k-store-main .token-package-top { min-height: 0; }
+:is(.k-store-main, .public-store-cards) .store-benefits-more .token-package-benefits { border: 0; padding-top: 0; }
+:is(.k-store-main, .public-store-cards) .token-package-price strong { font-size: var(--type-page); }
+:is(.k-store-main, .public-store-cards) .token-package-benefits { padding-top: 12px; gap: 8px; }
+:is(.k-store-main, .public-store-cards) .token-package-validity { padding-top: 6px; }
+:is(.k-store-main, .public-store-cards) .token-package-top { min-height: 0; }
 .k-store-main .token-owned { border-color: var(--border); background: var(--surface); }
-.k-store-main .token-offer-row { animation: none; border-color: var(--border); }
+:is(.k-store-main, .public-store-cards) .token-offer-row { animation: none; border-color: var(--border); }
 .k-store-main :is(.token-empty,.token-owned,.token-wallet,.token-offer-row) { overflow-wrap: anywhere; }
 .k-store-main .token-history-change { white-space: normal; }
 .k-store-main .token-wallet .regen-coin::after,
-.k-store-main .token-package .regen-coin::after,
+:is(.k-store-main, .public-store-cards) .token-package .regen-coin::after,
 .k-checkout .regen-coin::after { animation: none; }
 
 .k-checkout { width: min(520px, calc(100% - 24px)); }
@@ -266,3 +281,8 @@
   .store-navigation a { gap: 4px; }
   .store-navigation .ui-icon { width: 15px; height: 15px; }
 }
+.store-presentation-intro {
+  display: grid; gap: var(--space-2); margin-block: var(--space-4) var(--space-3);
+}
+.store-presentation-intro h2 { margin: 0; color: var(--text); font-size: var(--type-section); overflow-wrap: anywhere; }
+.store-presentation-intro p { max-width: 65ch; margin: 0; color: var(--text-2); overflow-wrap: anywhere; }

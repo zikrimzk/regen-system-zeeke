@@ -37,10 +37,16 @@
 
 ## Enable live checkout after sandbox verification
 
-After sandbox verification, register the live webhook on the live merchant account. Set `HITPAY_MODE=live` and install the live API key and signing salt on production. `HITPAY_MODE=disabled` pauses new checkout links. Existing confirmations can still be accepted while their webhook salt is configured.
+After sandbox verification, register `https://kerjayaku.my/api/webhooks/hitpay/live` in the live merchant dashboard, with `payment_request.completed`, `payment_request.failed` and `charge.updated`. Use the production candidate hostname if it differs. Set `HITPAY_MODE=live`, `HITPAY_API_KEY` to the live business API key, and `HITPAY_LIVE_WEBHOOK_SALT` to the signing salt from that webhook endpoint. A `201` response creates the payment request. The customer then opens its hosted checkout URL on `securecheckout.hit-pay.com` or `checkout.hit-pay.com`. A signed webhook confirms payment. `HITPAY_MODE=disabled` pauses new checkout links. Existing confirmations can still be accepted while their webhook salt is configured.
 
 ReGen stores the purchase amount, currency and benefits as quoted. A valid signed completion for the matching request and successful charge records payment and grants the purchased benefits in the same transaction. Refreshing the return page only reads order status. The checkout URL stays in payment history while the link is valid.
 
 Refunds issued in HitPay appear in both histories. If a refund arrives after the package was delivered, review the account in **User accounts → Packages** and adjust or revoke access there if appropriate. This preserves the administrator’s control over credits that may have been used.
 
 [HitPay online payments](https://docs.hitpayapp.com/apis/guide/online-payments) · [HitPay webhook events and signing](https://docs.hitpayapp.com/apis/guide/events) · [HitPay sandbox](https://docs.hitpayapp.com/apis/guide/sandbox)
+
+## Cancel an abandoned checkout
+
+For an existing installation, import migration `030_payment_order_cancellation.sql` after any earlier missing migrations and before deploying this release. Fresh installations already include its state in `database/schema.sql`.
+
+In candidate Payment History, choose **Cancel payment** on an unpaid checkout and confirm. The checkout is removed from candidate history after HitPay confirms its link was closed. Admin payment history keeps the cancelled record for reconciliation. If cancellation fails or the payment just completed, check the status before paying again. Test both paths in sandbox.

@@ -44,7 +44,18 @@ final class WorkspaceShell
         'conversation'=>'<path d="M20 5H4v11h5l3 4 3-4h5V5ZM8 10h8m-8 3h5"/>',
         'settings'=>'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
         'more'=>'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+        'play'=>'<path d="m8 5 11 7-11 7z"/>',
+        'shuffle'=>'<path d="M3 7h3c4 0 8 10 12 10h3m-4-4 4 4-4 4M3 17h3c1.2 0 2.3-.8 3.5-2m5-6c1.2-1.2 2.3-2 3.5-2h3m-4-4 4 4-4 4"/>',
+        'sound'=>'<path d="M3 9v6h4l5 4V5L7 9H3Zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
+        'mute'=>'<path d="M3 9v6h4l5 4V5L7 9H3Zm13 1 5 5m0-5-5 5"/>',
         'sidebar'=>'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>',
+    ];
+
+    private const SELECTED_TAB_ICONS = [
+        'home'=>'<path d="M3 10.5 11.4 3a1 1 0 0 1 1.2 0l8.4 7.5V19a2 2 0 0 1-2 2h-4v-6.5H9V21H5a2 2 0 0 1-2-2z"/>',
+        'resume'=>'<path fill-rule="evenodd" d="M6 2.5h12a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19V5A2.5 2.5 0 0 1 6 2.5Zm1.5 5v1.6h9V7.5Zm0 4v1.6h9v-1.6Zm0 4v1.6h6v-1.6Z"/>',
+        'letters'=>'<path d="M2.5 8v9.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V8L12 14.5 2.5 8ZM3 6.4l9 6.1 9-6.1A2.5 2.5 0 0 0 19 5H5A2.5 2.5 0 0 0 3 6.4Z"/>',
+        'store'=>'<path d="M5 4h14l2.5 5.5H2.5L5 4Zm-2.5 7H21.5a2.8 2.8 0 0 1-3 2.5 3 3 0 0 1-3-1.5 4 4 0 0 1-7 0 3 3 0 0 1-3 1.5A2.8 2.8 0 0 1 2.5 11ZM5 15h4v5H5Zm10 0h4v5h-4ZM9 20h6v1H9Z"/>',
     ];
 
     public static function icon(string $name): string
@@ -66,13 +77,14 @@ final class WorkspaceShell
             . '<div class="topbar-spacer"></div>'
             . '<div class="workspace-tools"><a class="workspace-token-balance" href="/store" aria-label="'
             . InterfaceText::html('nav.balance') . '">' . self::icon('coin') . '<span data-token-total>…</span></a>'
+            . '<div class="workspace-toolbar" role="group" aria-label="' . InterfaceText::html('nav.workspaceTools') . '">'
             . $bell . self::mochiHeaderControls(false, $active !== 'mochi') . '<div class="topbar-user account-menu"><button type="button" class="account-menu-toggle" id="account-menu-toggle" aria-label="'
             . InterfaceText::html('nav.account') . '" aria-expanded="false" aria-haspopup="menu"><span class="topbar-avatar" id="topbar-avatar">U</span></button>'
             . '<div class="account-menu-panel hidden" id="account-menu-panel" role="menu"><div class="account-menu-identity" role="presentation"><strong class="topbar-user-name" id="topbar-user-name">'
             . InterfaceText::html('nav.account') . '</strong></div>' . $account . InterfaceText::languageLink('account-menu-item', 'menuitem')
             . '<button type="button" class="account-menu-item" data-feedback-open role="menuitem">' . self::icon('feedback') . InterfaceText::html('nav.feedback') . '</button>'
             . '<button type="button" class="account-menu-item" id="account-menu-logout" role="menuitem">' . self::icon('logout') . InterfaceText::html('common.signOut')
-            . '</button></div></div></div></header>';
+            . '</button></div></div></div></div></header>';
     }
 
     public static function studioBack(): string
@@ -110,23 +122,27 @@ final class WorkspaceShell
 
     private static function brand(): string
     {
-        return '<a href="/dashboard" class="topbar-brand" aria-label="' . InterfaceText::html('nav.overview')
+        return '<a href="/dashboard" class="topbar-brand" aria-label="' . InterfaceText::html('nav.kProgress')
             . '">' . Brand::wordmark() . '</a>';
     }
 
-    private static function link(string $key, string $active, string $class = '', bool $menu = false, ?string $shortLabel = null): string
+    private static function link(string $key, string $active, string $class = '', bool $menu = false, ?string $shortLabel = null, bool $tab = false): string
     {
         [$path, $label, $icon] = Navigation::WORKSPACE[$key];
-        return '<a href="' . $path . '"' . ($class ? ' class="' . $class . '"' : '') . ($key === $active ? ' aria-current="page"' : ($key === 'billing' && in_array($active, ['tokens', 'payments'], true) ? ' data-current="true"' : ''))
+        $related = $key === 'billing' && in_array($active, ['tokens', 'payments'], true);
+        $symbol = $tab && ($key === $active || $related) && isset(self::SELECTED_TAB_ICONS[$icon])
+            ? '<svg class="ui-icon ui-icon-filled" viewBox="0 0 24 24" aria-hidden="true">' . self::SELECTED_TAB_ICONS[$icon] . '</svg>'
+            : self::icon($icon);
+        return '<a href="' . $path . '"' . ($class ? ' class="' . $class . '"' : '') . ($key === $active ? ' aria-current="page"' : ($related ? ' data-current="true"' : ''))
             . ($menu ? ' role="menuitem"' : '') . ($key === 'mochi' ? ' data-mochi-room-link' : '')
-            . ' aria-label="' . InterfaceText::html($label) . '" title="' . InterfaceText::html($label) . '">' . self::icon($icon) . '<span>' . InterfaceText::html($shortLabel ?? $label) . '</span></a>';
+            . ' aria-label="' . InterfaceText::html($label) . '" title="' . InterfaceText::html($label) . '">' . $symbol . '<span>' . InterfaceText::html($shortLabel ?? $label) . '</span></a>';
     }
 
     private static function primaryNavigation(string $active): string
     {
-        return self::link('overview', $active) . self::link('studio', $active, shortLabel: 'nav.shortResume')
-            . self::link('letters', $active, shortLabel: 'nav.shortLetters')
-            . self::link('billing', $active)
+        return self::link('overview', $active, tab: true) . self::link('studio', $active, shortLabel: 'nav.shortResume', tab: true)
+            . self::link('letters', $active, shortLabel: 'nav.shortLetters', tab: true)
+            . self::link('billing', $active, tab: true)
             . '<button type="button" data-workspace-more aria-haspopup="dialog" aria-controls="workspace-more" aria-label="' . InterfaceText::html('common.more') . '"'
             . (!in_array($active, ['overview', 'studio', 'letters', 'billing', 'tokens', 'payments'], true) ? ' data-current="true"' : '')
             . '>' . self::icon('more') . '<span>' . InterfaceText::html('common.more') . '</span></button>';
@@ -173,23 +189,26 @@ final class WorkspaceShell
     {{FLOATING_MOCHI_CHAT}}
   </div>
 </aside>
-<section id="mochi-panel" class="mochi-panel" role="dialog" aria-modal="false" aria-labelledby="mochi-panel-title" hidden>
+<dialog id="mochi-panel" class="mochi-panel" aria-labelledby="mochi-panel-title" hidden>
   <header class="mochi-panel-head">
     <div class="mochi-panel-portrait" aria-hidden="true">
       <img src="/img/mochi-coach.webp" width="42" height="42" alt="" decoding="async" loading="lazy">
     </div>
     <div class="mochi-panel-identity">
-      <div class="mochi-panel-name"><h2 id="mochi-panel-title" tabindex="-1">Mochi</h2><span data-mochi-expression>Personal coach</span></div>
-      <p class="mochi-kicker" data-mochi-location>Workspace</p>
+      <div class="mochi-panel-name"><h2 id="mochi-panel-title" tabindex="-1">Mochi</h2><span data-mochi-expression>{{i18n.mochi.coach}}</span></div>
+      <p class="mochi-kicker" data-mochi-location>{{i18n.nav.workspace}}</p>
     </div>
     <div class="mochi-panel-actions">
-      <button type="button" class="mochi-close mochi-options-button" data-mochi-options-button aria-label="Options" title="Options" aria-controls="mochi-options" aria-expanded="false" hidden>
+      <button type="button" class="mochi-close mochi-clear-button" data-mochi-clear aria-label="{{i18n.mochi.clearChat}}" title="{{i18n.mochi.clearChat}}" hidden>
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>
+      </button>
+      <button type="button" class="mochi-close mochi-options-button" data-mochi-options-button aria-label="{{i18n.mochi.chatOptions}}" aria-controls="mochi-options" aria-expanded="false" hidden>
         <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
       </button>
-      <button type="button" class="mochi-close mochi-sleep-button" data-mochi-sleep aria-label="Let Mochi sleep" title="Let Mochi sleep" hidden>
+      <button type="button" class="mochi-close mochi-sleep-button" data-mochi-sleep aria-label="{{i18n.mochi.chatSleep}}" hidden>
         <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a8 8 0 0 1-11-11A8.1 8.1 0 1 0 20 15Z"/></svg>
       </button>
-      <button type="button" class="mochi-close" data-mochi-close aria-label="Close Mochi">
+      <button type="button" class="mochi-close" data-mochi-close aria-label="{{i18n.mochi.chatClose}}">
         <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </button>
     </div>
@@ -226,27 +245,37 @@ final class WorkspaceShell
       <button type="button" class="btn btn-secondary" data-mochi-kenal>Tell Mochi about you</button>
       <button type="button" class="btn btn-secondary" data-mochi-sound aria-pressed="false" hidden>Mochi sounds</button>
       <button type="button" class="btn btn-secondary" data-mochi-live aria-pressed="false" hidden>Live field feedback</button>
+      <button type="button" class="btn btn-secondary" data-mochi-memory aria-pressed="false" hidden>{{i18n.mochi.rememberChat}}</button>
       <a class="btn btn-secondary" href="/mochi" data-mochi-room-link>Visit Mochi’s room</a>
       <button type="button" class="btn btn-secondary" data-mochi-forget hidden>Forget my details</button>
     </div>
-    <p class="mochi-fine">Live replies send your conversation to OpenAI. For writing help, you can share a field or choose to include professional details from your saved resume. Sharing a cover letter field also includes the role, employer and job description. Chat clears when you leave this page.</p>
+    <p class="mochi-fine">{{i18n.mochi.agentPrivacy}}</p>
+    <p class="mochi-fine" data-mochi-lookup-hint hidden>{{i18n.mochi.lookupHint}}</p>
+  </div>
+  <div class="mochi-empty" data-mochi-clear-view hidden>
+    <h3>{{i18n.mochi.clearChat}}</h3>
+    <p>{{i18n.mochi.clearChatPrompt}}</p>
+    <div class="mochi-controls">
+      <button type="button" class="btn btn-secondary" data-mochi-cancel-clear>{{i18n.common.cancel}}</button>
+      <button type="button" class="btn btn-primary" data-mochi-confirm-clear>{{i18n.mochi.clearChat}}</button>
+    </div>
   </div>
   <div class="mochi-chat" data-mochi-chat hidden>
-    <div class="mochi-history" data-mochi-history role="log" aria-label="Mochi conversation" aria-live="polite" aria-relevant="additions"></div>
+    <div class="mochi-history" data-mochi-history role="log" aria-label="{{i18n.mochi.chat}}" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
     <div class="mochi-chat-dock">
       <p class="mochi-field-note" data-mochi-field-note hidden></p>
       <div class="mochi-quick">
-        <button type="button" data-mochi-help>Help me here</button>
-        <button type="button" data-mochi-share hidden>Share this field</button>
-        <button type="button" data-mochi-resume aria-pressed="false" title="Include your saved experience, education, projects and skills" hidden>Use saved resume</button>
-        <button type="button" data-mochi-retry hidden>Try again</button>
+        <button type="button" data-mochi-share hidden>{{i18n.mochi.chatShare}}</button>
+        <button type="button" data-mochi-resume aria-pressed="false" aria-describedby="mochi-context-copy" title="{{i18n.mochi.chatResumeHint}}" hidden>{{i18n.mochi.chatResume}}</button>
+        <button type="button" data-mochi-retry hidden>{{i18n.common.retry}}</button>
         <button type="button" data-mochi-support>{{i18n.mochi.productHelp}}</button>
-        <button type="button" data-mochi-back-chat hidden>Back to coaching</button>
+        <button type="button" data-mochi-back-chat hidden>{{i18n.mochi.chatBack}}</button>
       </div>
+      <p class="sr-only" id="mochi-context-copy">{{i18n.mochi.chatResumeHint}}</p>
       <form class="mochi-composer" data-mochi-compose>
-        <label class="sr-only" for="mochi-message">Message Mochi</label>
-        <textarea id="mochi-message" name="message" maxlength="2400" rows="1" placeholder="Message Mochi…" enterkeyhint="send"></textarea>
-        <button type="submit" aria-label="Send" class="btn btn-primary">
+        <label class="sr-only" for="mochi-message">{{i18n.mochi.chatMessage}}</label>
+        <textarea id="mochi-message" name="message" maxlength="2400" rows="1" enterkeyhint="send"></textarea>
+        <button type="submit" aria-label="{{i18n.mochi.chatSend}}" class="btn btn-primary">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
         </button>
       </form>
@@ -254,7 +283,7 @@ final class WorkspaceShell
     </div>
   </div>
   <p class="mochi-panel-status" data-mochi-status role="status" hidden></p>
-</section>
+</dialog>
 <p class="sr-only" id="mochi-move-help">{{i18n.mochi.move}}</p>
 HTML;
         return str_replace('{{FLOATING_MOCHI_CHAT}}', self::mochiChatButton('mochi-float-chat', 'more'), $html);

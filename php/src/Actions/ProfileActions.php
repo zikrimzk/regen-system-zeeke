@@ -246,6 +246,7 @@ trait ProfileActions
             ['skills', 'Skills', $hasSkills, false],
             ['achievements', 'Achievements', is_array($data['achievements'] ?? null) && $data['achievements'] !== [], true],
             ['certifications', 'Certifications', is_array($data['certifications'] ?? null) && $data['certifications'] !== [], true],
+            ['additional', 'More sections', is_array($data['additional'] ?? null) && $data['additional'] !== [], true],
             ['references', 'References', is_array($data['references'] ?? null) && $data['references'] !== [], true],
         ];
         $sections = [];

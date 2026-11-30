@@ -182,21 +182,31 @@ document.addEventListener('DOMContentLoaded', () => {
     return error;
   }
 
+  function recaptchaFeedback(code) {
+    if (code === 'RECAPTCHA_REJECTED') {
+      return window.ReGenText?.get('auth.captchaRejected', 'We couldn’t verify this attempt. Try again.') ?? 'We couldn’t verify this attempt. Try again.';
+    }
+    if (code === 'RECAPTCHA_UNAVAILABLE') {
+      return window.ReGenText?.get('auth.captchaUnavailable', 'Security verification is unavailable. Try again in a moment.') ?? 'Security verification is unavailable. Try again in a moment.';
+    }
+    return '';
+  }
+
   function loadRecaptchaLibrary(siteKey) {
     if (window.grecaptcha?.ready) return Promise.resolve();
 
     return new Promise((resolve, reject) => {
       let script = document.querySelector('script[data-recaptcha-v3]');
-      const timeout = window.setTimeout(() => {
-        reject(recaptchaError());
-      }, 12000);
-
       const finish = (callback) => {
         window.clearTimeout(timeout);
         callback();
       };
       const onLoad = () => finish(resolve);
-      const onError = () => finish(() => reject(recaptchaError()));
+      const onError = () => finish(() => {
+        script?.remove();
+        reject(recaptchaError());
+      });
+      const timeout = window.setTimeout(onError, 12000);
 
       if (!script) {
         script = document.createElement('script');
@@ -240,24 +250,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function initializeRecaptcha() {
     const status = currentRecaptchaStatus();
-    const config = await Api.getRecaptchaConfig();
-    if (!config.success) throw recaptchaError();
-    if (config.enabled !== true) return { enabled: false, siteKey: '' };
-
-    const siteKey = String(config.siteKey || '').trim();
-    if (!/^[A-Za-z0-9_-]{20,200}$/.test(siteKey)) throw recaptchaError();
-
-    if (status) status.hidden = false;
     try {
+      const config = await Api.getRecaptchaConfig();
+      if (!config.success || (config.required === true && config.enabled !== true)) throw recaptchaError();
+      if (config.enabled !== true) return { enabled: false, siteKey: '' };
+      const siteKey = String(config.siteKey || '').trim();
+      if (!/^[A-Za-z0-9_-]{20,200}$/.test(siteKey)) throw recaptchaError();
       await loadRecaptchaLibrary(siteKey);
       await waitForRecaptchaReady();
+      if (status) {
+        status.hidden = false;
+        status.classList.remove('is-error');
+        status.querySelector('[data-recaptcha-disclosure]').hidden = false;
+        status.querySelector('[data-recaptcha-error]').hidden = true;
+      }
       return { enabled: true, siteKey };
     } catch (error) {
       if (status) {
         status.hidden = false;
         status.classList.add('is-error');
-        const message = status.querySelector('span');
-        if (message) message.textContent = 'Security verification could not load. Refresh this page before continuing.';
+        status.querySelector('[data-recaptcha-disclosure]').hidden = true;
+        status.querySelector('[data-recaptcha-error]').hidden = false;
       }
       throw recaptchaError();
     }
@@ -267,7 +280,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function ensureRecaptchaConfig() {
     if (!recaptchaConfigPromise) {
-      recaptchaConfigPromise = initializeRecaptcha();
+      recaptchaConfigPromise = initializeRecaptcha().catch(error => {
+        recaptchaConfigPromise = null;
+        throw error;
+      });
       recaptchaConfigPromise.catch(() => {});
     }
     return recaptchaConfigPromise;
@@ -375,7 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(country => `<option value="${ZeekeSafe.attr(country)}" ${country === 'Malaysia' ? 'selected' : ''}>${ZeekeSafe.attr(country)}</option>`)
       .join('');
     stateInput.innerHTML = [''].concat(ZeekeLookups.MALAYSIA_STATES)
-      .map(state => `<option value="${ZeekeSafe.attr(state)}">${state ? ZeekeSafe.attr(state) : 'Select state'}</option>`)
+      .map(state => `<option value="${ZeekeSafe.attr(state)}">${ZeekeSafe.attr(state || ReGenText.get('auth.selectState', 'Select state'))}</option>`)
       .join('');
 
     function updateRegistrationLocation() {
@@ -388,6 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stateInput.value = '';
         postcodeInput.value = '';
         postcodeInput.classList.remove('is-error');
+        postcodeInput.removeAttribute('aria-invalid');
         postcodeError?.classList.remove('visible');
       }
     }
@@ -398,6 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
       postcodeInput.value = result.postcode;
       const ok = result.ok && !!stateInput.value && !!postcodeInput.value;
       postcodeInput.classList.toggle('is-error', !ok);
+      postcodeInput.setAttribute('aria-invalid', String(!ok));
       postcodeError?.classList.toggle('visible', !ok);
       return ok;
     };
@@ -423,8 +441,8 @@ document.addEventListener('DOMContentLoaded', () => {
       let text = authCopy('authWeak', 'Weak');
       let pct = '25%';
 
-      if (val.length === 0) { pct = '0%'; text = 'Use at least 10 characters'; color = 'var(--border)'; }
-      else if (val.length < 10) { pct = '18%'; text = 'Too short'; color = 'var(--danger)'; }
+      if (val.length === 0) { pct = '0%'; text = window.ReGenText?.get('auth.minPassword', 'Use at least 10 characters') ?? 'Use at least 10 characters'; color = 'var(--border)'; }
+      else if (val.length < 10) { pct = '18%'; text = authCopy('authTooShort', 'Too short'); color = 'var(--danger)'; }
       else if (score <= 2) { pct = '45%'; text = authCopy('authFair', 'Fair'); color = 'var(--warn)'; }
       else if (score <= 4) { pct = '75%'; text = authCopy('authGood', 'Good'); color = 'var(--accent)'; }
       else { pct = '100%'; text = authCopy('authStrong', 'Strong'); color = 'var(--success)'; }
@@ -437,13 +455,10 @@ document.addEventListener('DOMContentLoaded', () => {
     confirmInput?.addEventListener('input', checkMatch);
 
     function checkMatch() {
-      if (confirmInput.value && pwdInput.value !== confirmInput.value) {
-        matchError.classList.add('visible');
-        confirmInput.classList.add('is-error');
-      } else {
-        matchError.classList.remove('visible');
-        confirmInput.classList.remove('is-error');
-      }
+      const mismatch = Boolean(confirmInput.value) && pwdInput.value !== confirmInput.value;
+      matchError.classList.toggle('visible', mismatch);
+      confirmInput.classList.toggle('is-error', mismatch);
+      confirmInput.setAttribute('aria-invalid', String(mismatch));
     }
   }
 
@@ -526,7 +541,10 @@ document.addEventListener('DOMContentLoaded', () => {
           rememberVerificationEmail(res.email || data.email);
           window.location.assign('/verify-email?state=pending');
         } else {
-          if (res.status === undefined) {
+          const securityMessage = recaptchaFeedback(res.code);
+          if (securityMessage) {
+            errBox.textContent = securityMessage;
+          } else if (res.status === undefined) {
             errBox.textContent = authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
           } else if (res.status === 429) {
             errBox.textContent = authCopy('authRate', 'Too many attempts. Please wait before trying again.');
@@ -539,9 +557,8 @@ document.addEventListener('DOMContentLoaded', () => {
           btn.textContent = window.ReGenText?.get('common.signIn', 'Sign in') ?? 'Sign in';
         }
       } catch (err) {
-        errBox.textContent = err?.code === 'RECAPTCHA_UNAVAILABLE'
-          ? authCopy('authCaptcha', "Security verification couldn't be completed. Refresh and try again.")
-          : authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
+        errBox.textContent = recaptchaFeedback(err?.code)
+          || authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
         errBox.classList.add('visible');
         btn.disabled = false;
         btn.textContent = window.ReGenText?.get('common.signIn', 'Sign in') ?? 'Sign in';
@@ -626,7 +643,10 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        if (res.status === undefined) {
+        const securityMessage = recaptchaFeedback(res.code);
+        if (securityMessage) {
+          errBox.textContent = securityMessage;
+        } else if (res.status === undefined) {
           errBox.textContent = authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
         } else if (res.status === 429) {
           errBox.textContent = authCopy('authRate', 'Too many attempts. Please wait before trying again.');
@@ -642,9 +662,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         errBox.classList.add('visible');
       } catch (err) {
-        errBox.textContent = err?.code === 'RECAPTCHA_UNAVAILABLE'
-          ? authCopy('authCaptcha', "Security verification couldn't be completed. Refresh and try again.")
-          : authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
+        errBox.textContent = recaptchaFeedback(err?.code)
+          || authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
         errBox.classList.add('visible');
       } finally {
         if (!navigating) {

@@ -60,3 +60,4 @@
   .pricing-analytics-grid{grid-template-columns:1fr}
   .pricing-kpi,.pricing-trend,.pricing-money{padding:13px}
 }
+.store-presentation-links { margin-block-end: var(--space-4); flex-wrap: wrap; }

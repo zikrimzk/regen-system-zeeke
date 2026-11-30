@@ -51,8 +51,7 @@ final class AdminAlertService
 
     public function inbox(array $admin,int $page=1): array
     {
-        $modules = (new AdminAccess($this->db))->permissions($admin);
-        $modules = array_values(array_intersect($modules, [...self::CATEGORIES, 'notifications']));
+        $modules = $this->inboxModules($admin);
         if (!$modules) return ['items'=>[], 'unread'=>0, 'total'=>0,'page'=>1,'pageSize'=>20,'preferences'=>$this->preferences((int)$admin['id'])];
         $placeholders = implode(',', array_fill(0,count($modules),'?'));
         $params = [(int)$admin['id'], ...$modules];
@@ -76,6 +75,28 @@ final class AdminAlertService
         $query=$this->db->prepare('UPDATE admin_notifications SET removed_at=UTC_TIMESTAMP() WHERE admin_id=? AND id=? AND removed_at IS NULL');
         $query->execute([$adminId,$id]);
         if($query->rowCount())(new RealtimeEvents($this->db))->publish('alerts','admin',$adminId);
+    }
+
+    public function clear(array $admin): void
+    {
+        $modules = $this->inboxModules($admin);
+        if ($modules === []) return;
+        $adminId = (int) $admin['id'];
+        $placeholders = implode(',', array_fill(0, count($modules), '?'));
+        $query = $this->db->prepare(
+            "UPDATE admin_notifications SET removed_at=UTC_TIMESTAMP()
+             WHERE admin_id=? AND removed_at IS NULL AND module IN ($placeholders)"
+        );
+        $query->execute([$adminId, ...$modules]);
+        if ($query->rowCount()) (new RealtimeEvents($this->db))->publish('alerts', 'admin', $adminId);
+    }
+
+    private function inboxModules(array $admin): array
+    {
+        return array_values(array_intersect(
+            (new AdminAccess($this->db))->permissions($admin),
+            [...self::CATEGORIES, 'notifications']
+        ));
     }
 
     public function incident(string $key, string $severity, string $title, string $details, string $module = 'security'): void

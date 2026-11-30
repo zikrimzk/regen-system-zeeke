@@ -53,8 +53,10 @@ try {
         claim_ends_at=UTC_TIMESTAMP()+INTERVAL 1 DAY WHERE sort_order=2");
     $admin = (int)$db->query("SELECT id FROM admins WHERE role='super_admin' LIMIT 1")->fetchColumn();
     $store = new ReGen\TokenStore($db);
+    $store->savePackage(null, ['name'=>'Extra practice','tokens'=>12,'bonusTokens'=>0,'priceMinor'=>900,'currency'=>'MYR',
+        'active'=>true,'highlighted'=>false,'landingVisible'=>true,'sortOrder'=>4,'cardLayout'=>'hero'], $admin);
     $offer = ['name'=>'Expired practice offer','tokens'=>10,'bonusTokens'=>0,'priceMinor'=>0,'currency'=>'MYR','highlighted'=>false,
-        'active'=>true,'sortOrder'=>3,'cardLayout'=>'row','claimEnabled'=>true,'claimLimit'=>8,
+        'active'=>true,'landingVisible'=>true,'sortOrder'=>3,'cardLayout'=>'row','claimEnabled'=>true,'claimLimit'=>8,
         'claimStartsAt'=>gmdate('Y-m-d\TH:i:s\Z',time()-172800),'claimEndsAt'=>gmdate('Y-m-d\TH:i:s\Z',time()-86400)];
     $store->savePackage(null,$offer,$admin);
     $store->savePackage(null,['name'=>'Hidden QA plan','active'=>false]+$offer,$admin);

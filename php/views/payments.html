@@ -19,20 +19,29 @@
   <main class="token-store-main payments-main k-store-main k-store-history" id="main-content" tabindex="-1">
     <header class="payment-page-header" id="payment-history-heading" hidden>
       <h1>{{i18n.nav.payments}}</h1>
-      <button type="button" class="btn btn-secondary" id="refresh-payments">Refresh</button>
+      <button type="button" class="btn btn-secondary" id="refresh-payments">{{i18n.payments.refresh}}</button>
     </header>
     {{STORE_NAVIGATION}}
     <section id="payment-return" aria-live="polite" hidden></section>
-    <p id="payment-status" role="status">Loading payments…</p>
-    <section id="payment-history-view" aria-label="Your payments" hidden>
+    <p id="payment-status" role="status">{{i18n.payments.loading}}</p>
+    <section id="payment-history-view" aria-label="{{i18n.payments.yourPayments}}" hidden>
       <form id="payment-filters" class="payment-filters">
-        <label>Search payments<input type="search" name="q" maxlength="80" placeholder="Package name or order reference"></label>
-        <label>Status<select name="status"><option value="">All statuses</option></select></label>
-        <label>Date range<select name="days"><option value="">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
-        <div class="payment-filter-actions"><button type="submit" class="btn btn-primary">Apply</button><button type="button" class="btn btn-secondary" id="reset-payment-filters">Clear</button></div>
+        <label>{{i18n.payments.search}}<input type="search" name="q" maxlength="80" placeholder="{{i18n.payments.searchHint}}"></label>
+        <label>Status<select name="status"><option value="">{{i18n.payments.allStatuses}}</option></select></label>
+        <label>{{i18n.payments.dateRange}}<select name="days"><option value="">{{i18n.payments.allTime}}</option><option value="7">{{i18n.payments.week}}</option><option value="30">{{i18n.payments.month}}</option><option value="90">{{i18n.payments.quarter}}</option></select></label>
+        <div class="payment-filter-actions"><button type="submit" class="btn btn-primary">{{i18n.payments.apply}}</button><button type="button" class="btn btn-secondary" id="reset-payment-filters">{{i18n.payments.clear}}</button></div>
       </form>
       <div id="payment-history" aria-busy="true"></div>
     </section>
+    <dialog class="payment-cancel-dialog" id="payment-cancel-dialog" aria-labelledby="payment-cancel-title" aria-describedby="payment-cancel-hint">
+      <h2 id="payment-cancel-title">{{i18n.payments.cancelTitle}}</h2>
+      <p id="payment-cancel-hint">{{i18n.payments.cancelHint}}</p>
+      <p id="payment-cancel-feedback" role="status" hidden></p>
+      <div class="payment-result-actions">
+        <button type="button" class="btn btn-secondary" data-keep-checkout autofocus>{{i18n.payments.keepCheckout}}</button>
+        <button type="button" class="btn btn-danger" data-confirm-payment-cancel>{{i18n.payments.cancel}}</button>
+      </div>
+    </dialog>
   </main>
 </body>
 </html>

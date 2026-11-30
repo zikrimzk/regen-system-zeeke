@@ -11,7 +11,7 @@ final class ReadinessController
     {
         try {
             if ((new SchemaReadiness($db ?? Database::connection()))->coreMissing() === []) {
-                Http::json(['success' => true, 'message' => 'ReGen API ready']);
+                Http::json(['success' => true, 'message' => 'Kerjayaku API ready']);
             }
             throw new \RuntimeException('Core schema postconditions are missing.');
         } catch (\Throwable $error) {

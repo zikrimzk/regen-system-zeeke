@@ -66,7 +66,7 @@ trait AuthActions
                     if ((string) $error->getCode() === '23000') {
                         Http::json([
                             'success' => false,
-                            'message' => 'This ReGen account or Google account is already linked elsewhere.',
+                            'message' => 'This Kerjayaku account or Google account is already linked elsewhere.',
                         ], 409);
                     }
                     throw $error;
@@ -198,6 +198,7 @@ trait AuthActions
         Http::json([
             'success' => true,
             'enabled' => $this->recaptcha->enabled(),
+            'required' => RecaptchaService::requiredForEnvironment((string) Config::get('app.env', 'production')),
             'siteKey' => $this->recaptcha->publicSiteKey(),
         ]);
     }
@@ -235,6 +236,7 @@ trait AuthActions
             if ($required) {
                 Http::json([
                     'success' => false,
+                    'code' => 'RECAPTCHA_UNAVAILABLE',
                     'message' => ucfirst($context) . ' protection is temporarily unavailable. Please try again later.',
                 ], 503);
             }
@@ -244,6 +246,7 @@ trait AuthActions
         if ($action !== $expectedAction) {
             Http::json([
                 'success' => false,
+                'code' => 'RECAPTCHA_REJECTED',
                 'message' => 'We could not verify this ' . $context . ' request. Please refresh and try again.',
             ], 403);
         }
@@ -251,12 +254,14 @@ trait AuthActions
         if ($status === RecaptchaService::RESULT_UNAVAILABLE) {
             Http::json([
                 'success' => false,
+                'code' => 'RECAPTCHA_UNAVAILABLE',
                 'message' => ucfirst($context) . ' protection is temporarily unavailable. Please try again later.',
             ], 503);
         }
         if ($status !== RecaptchaService::RESULT_VALID) {
             Http::json([
                 'success' => false,
+                'code' => 'RECAPTCHA_REJECTED',
                 'message' => 'We could not verify this ' . $context . ' request. Please refresh and try again.',
             ], 403);
         }

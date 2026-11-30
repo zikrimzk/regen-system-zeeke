@@ -10,8 +10,9 @@ window.ReGenCommerce=(()=>{
   const paymentStatuses={
     paid:'Paid',pending:'Awaiting payment',creating:'Opening checkout',failed:'Payment failed',
     refunded:'Refunded',partially_refunded:'Partially refunded',unavailable:'Checkout unavailable',link_expired:'Checkout link expired',
+    cancelled:'Cancelled',
   };
-  const paymentBadge=status=>`<span class="payment-badge" data-state="${safe(status)}">${safe(paymentStatuses[status]||'Unknown')}</span>`;
+  const paymentBadge=(status,label=paymentStatuses[status]||'Unknown')=>`<span class="payment-badge" data-state="${safe(status)}">${safe(label)}</span>`;
   const colors={emerald:'Emerald',gold:'Gold',sapphire:'Sapphire',amethyst:'Amethyst',rose:'Rose',slate:'Slate'};let serial=0;
   const color=value=>Object.hasOwn(colors,value)?value:'emerald';
   const coin=(size='small',tint='emerald')=>`<span class="regen-coin coin-${['small','medium','large'].includes(size)?size:'small'} coin-${color(tint)}" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="23"/><path class="coin-mark" d="M23 44V20m0 15 17-15M30 30l12 14"/><path d="M32 2v4m0 52v4M2 32h4m52 0h4M11 11l3 3m36 36 3 3m0-42-3 3M14 50l-3 3"/></svg></span>`;
@@ -69,7 +70,8 @@ window.ReGenCommerce=(()=>{
       ? `<button class="btn btn-primary" type="button" data-start-checkout>${safe(storeText('checkout', 'Continue to payment'))}</button>`
       : `<p class="token-checkout-state">${safe(storeText('checkoutUnavailable', 'Checkout is currently unavailable.'))}</p>`;
     const featured = options.catalog && item.highlighted && item.card_layout !== 'row';
-    const action=isClaim?(claim.state==='available'?(publicView?'<a class="btn btn-primary" href="/store">Claim free package ↗</a>':`<button class="btn btn-primary" type="button" data-claim-package="${Number(item.id)}" data-package-version="${Number(item.version)}">Claim free package</button>`):`<button class="btn btn-secondary" type="button" disabled>${safe(states[claim.state]||'Unavailable')}</button>`):(publicView?`<a class="btn btn-primary" href="/store">${cta} ↗</a>`:detail?payAction:`<button class="btn ${featured?'btn-primary':'btn-secondary'}" type="button" data-view-package="${Number(item.id)}">${cta}</button>`);
+    const publicAction = (label, primary) => `<a class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" href="/store" aria-label="${safe(label)} · ${safe(item.name)}">${safe(label)}</a>`;
+    const action=isClaim?(claim.state==='available'?(publicView?publicAction('Claim free package',true):`<button class="btn btn-primary" type="button" data-claim-package="${Number(item.id)}" data-package-version="${Number(item.version)}">Claim free package</button>`):`<button class="btn btn-secondary" type="button" disabled>${safe(states[claim.state]||'Unavailable')}</button>`):(publicView?publicAction(item.offer_cta||text('view', 'View package'),featured||!options.catalog):detail?payAction:`<button class="btn ${featured?'btn-primary':'btn-secondary'}" type="button" data-view-package="${Number(item.id)}">${cta}</button>`);
     const badge=isClaim?'<span class="token-package-badge">Free claim</span>':promotion&&(item.badge||item.discount_percent)?`<span class="token-package-badge">${safe(item.badge||'Save '+item.discount_percent+'%')}</span>`:'';
     const amount=`${!isClaim&&item.discount_percent?`<s>${safe(money(item.compare_price_minor,item.currency))}</s>`:''}<strong>${isClaim?safe(text('free', 'Free')):safe(money(item.display_price_minor,item.currency))}</strong>`;
     const validity = featureCount ? (item.validity_days

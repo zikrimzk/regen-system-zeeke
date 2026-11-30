@@ -244,8 +244,10 @@ window.ReGenAI = (() => {
     const before = clean(field?.value, field?.tagName === 'TEXTAREA');
     const next = clean(after, field?.tagName === 'TEXTAREA');
     if (!field || !next || before === next) return null;
-    return { label, before, after: next, apply: () => {
-      if (field.isConnected && clean(field.value, field.tagName === 'TEXTAREA') === before) setField(field, next);
+    return { label, field, before, after: next, apply: () => {
+      if (!field.isConnected || clean(field.value, field.tagName === 'TEXTAREA') !== before) return false;
+      setField(field, next);
+      return true;
     } };
   }
 
@@ -254,20 +256,23 @@ window.ReGenAI = (() => {
     const before = ReGenPoints.lines(field.value)[index];
     const next = clean(after);
     if (!before || !next || before === next) return null;
-    return {label, before, after:next, apply:() => {
+    return {label, field, before, after:next, apply:() => {
+      if (!field.isConnected) return false;
       const lines = ReGenPoints.lines(field.value);
       // DO NOT OVERWRITE A POINT EDITED WHILE AN AI SUGGESTION WAS PENDING.
-      if (lines[index] !== before) return;
+      if (lines[index] !== before) return false;
       lines[index] = next;
       field.value = ReGenPoints.format(lines);
       field.dispatchEvent(new Event('input', {bubbles:true}));
+      return true;
     }};
   }
 
   function collectChanges(root, section, suggestion) {
     const changes = [];
+    const labelFor = name => ReGenText.get('section.' + name);
     if (section === 'summary') {
-      const item = change('Professional summary', root.querySelector('#s-summary'), suggestion.summary);
+      const item = change(labelFor(section), root.querySelector('#s-summary'), suggestion.summary);
       return item ? [item] : [];
     }
 
@@ -282,14 +287,15 @@ window.ReGenAI = (() => {
         : section === 'projects'
           ? '.proj-bullet-input'
           : '.extra-bullet-input';
-      const sectionLabel = section === 'experience' ? 'Experience' : section === 'projects' ? 'Project' : 'Activity';
+      const sectionLabel = labelFor(section);
+      const pointLabel = ReGenText.get('refine.point');
       (suggestion.entries || []).forEach((entry) => {
         const card = cards[Number(entry.index)];
         if (!card) return;
         const bullets = card.querySelectorAll(bulletSelector);
         (entry.bullets || []).forEach((bullet) => {
           const item = pointChange(
-            `${sectionLabel} ${Number(entry.index) + 1} · Bullet ${Number(bullet.index) + 1}`,
+            `${sectionLabel} ${Number(entry.index) + 1} · ${pointLabel} ${Number(bullet.index) + 1}`,
             bullets[0], Number(bullet.index),
             bullet.text
           );
@@ -324,7 +330,7 @@ window.ReGenAI = (() => {
     }
 
     const fields = root.querySelectorAll(section === 'achievements' ? '.ach-input' : '.cert-input');
-    const label = section === 'achievements' ? 'Achievement' : 'Certification';
+    const label = labelFor(section);
     (suggestion.items || []).forEach((item) => {
       const next = pointChange(`${label} ${Number(item.index) + 1}`, fields[0], Number(item.index), item.text);
       if (next) changes.push(next);
@@ -332,48 +338,58 @@ window.ReGenAI = (() => {
     return changes;
   }
 
-  function renderSuggestion(card, root, section, suggestion) {
+  function renderSuggestion(card, root, section, suggestion, original) {
     const panel = card.querySelector('.ai-section-result');
     const list = card.querySelector('.ai-change-list');
     if (!panel || !list) return;
-    const changes = collectChanges(root, section, suggestion);
+    const t = key => ReGenText.get('refine.' + key);
+    const changes = collectChanges(root, section, suggestion).filter(item => original.get(item.field) === item.field.value);
     list.replaceChildren();
     if (!changes.length) {
       setResultExpanded(card, false);
-      setStatus(card, 'Your current wording already matches this suggestion. Add a specific fact or try again.');
+      setStatus(card, t('noChanges'));
       return;
     }
 
-    changes.forEach((item) => {
+    const selections = changes.map((item) => {
       const row = document.createElement('article');
       row.className = 'ai-change-item';
-      const title = document.createElement('div');
+      const title = document.createElement('label');
       title.className = 'ai-change-label';
-      title.textContent = item.label;
+      const choice = document.createElement('input');
+      choice.type = 'checkbox';
+      choice.checked = changes.length === 1;
+      title.append(choice, document.createTextNode(item.label));
       const comparison = document.createElement('div');
       comparison.className = 'ai-change-comparison';
       const before = document.createElement('div');
       before.className = 'ai-change-before';
-      before.innerHTML = '<span>Current</span><p></p>';
-      before.querySelector('p').textContent = item.before || 'Not added yet';
+      before.innerHTML = '<span></span><p></p>';
+      before.firstElementChild.textContent = t('current');
+      before.querySelector('p').textContent = item.before || t('blank');
       const after = document.createElement('div');
       after.className = 'ai-change-after';
-      after.innerHTML = '<span>Suggested</span><p></p>';
+      after.innerHTML = '<span></span><p></p>';
+      after.firstElementChild.textContent = t('suggested');
       after.querySelector('p').textContent = item.after;
       comparison.append(before, after);
       row.append(title, comparison);
       list.appendChild(row);
+      return {item, choice};
     });
 
     setResultExpanded(card, true);
-    setStatus(card, `${changes.length} suggested change${changes.length === 1 ? '' : 's'} ready for review.`, 'success');
+    setStatus(card, t('choose'), 'success');
     const apply = card.querySelector('.ai-apply-all');
     if (apply) {
+      const updateSelection = () => { apply.disabled = !selections.some(({choice}) => choice.checked); };
+      list.onchange = updateSelection;
+      updateSelection();
       apply.onclick = () => {
-        changes.forEach(item => item.apply());
+        const selected = selections.filter(({choice}) => choice.checked);
+        const applied = selected.filter(({item}) => item.apply()).length;
         setResultExpanded(card, false);
-        setStatus(card, 'Suggestions applied. Review the section and adjust any wording before continuing.', 'success');
-        App.showToast('Suggestions applied.', 'success');
+        setStatus(card, t(applied === selected.length ? 'applied' : applied ? 'partiallyApplied' : 'stale'), applied ? 'success' : 'error');
         card.querySelector('.ai-section-request')?.focus();
       };
     }
@@ -389,9 +405,11 @@ window.ReGenAI = (() => {
     setLoading(card, true);
     setStatus(card, 'Reviewing this section...');
     setResultExpanded(card, false);
+    const data = buildSectionData(root, section);
+    const original = new Map([...root.querySelectorAll('input,textarea')].map(field => [field, field.value]));
     const result = await Api.suggestResumeSection({
       section,
-      data: buildSectionData(root, section),
+      data,
       expectedCost: Number(availability.quota?.costs?.refine ?? availability.costs?.refine ?? 1),
       previousSuggestion: card._regenSuggestion || null,
     });
@@ -407,7 +425,7 @@ window.ReGenAI = (() => {
       return;
     }
     card._regenSuggestion = result.suggestion;
-    if (card.isConnected) renderSuggestion(card, root, section, result.suggestion);
+    if (card.isConnected) renderSuggestion(card, root, section, result.suggestion, original);
   }
 
   function createCard(root, section) {
@@ -438,11 +456,11 @@ window.ReGenAI = (() => {
       <p class="ai-section-status" role="status"></p>
       <div class="ai-section-result hidden" id="${resultId}" role="region" aria-labelledby="${resultTitleId}">
         <div class="ai-result-head">
-          <h4 id="${resultTitleId}">Review suggestions</h4>
+          <h4 id="${resultTitleId}">${ReGenText.get('refine.review')}</h4>
         </div>
         <div class="ai-change-list"></div>
         <div class="ai-result-actions">
-          <button type="button" class="btn btn-primary ai-apply-all">Use Suggestions</button>
+          <button type="button" class="btn btn-primary ai-apply-all" disabled>${ReGenText.get('refine.applySelected')}</button>
           <button type="button" class="btn btn-secondary ai-regenerate">${ReGenIcons.icon('retry')} Regenerate</button>
           <button type="button" class="btn btn-ghost ai-dismiss">Keep current</button>
         </div>

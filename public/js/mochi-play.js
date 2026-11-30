@@ -18,6 +18,16 @@ window.MochiPlay = (() => {
   const activities=window.MochiActivities?.moves??[];
   const clips=new WeakMap();
   const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function visibleViewport() {
+    const viewport=window.visualViewport;
+    const left=viewport?.offsetLeft??0, top=viewport?.offsetTop??0;
+    const {clientWidth,clientHeight}=document.documentElement;
+    return {
+      left,top,
+      right:Math.min(clientWidth,left+(viewport?.width??clientWidth)),
+      bottom:Math.min(clientHeight,top+(viewport?.height??clientHeight)),
+    };
+  }
   function stop(pet) {
     const active=clips.get(pet);
     if (!active) return;
@@ -30,15 +40,16 @@ window.MochiPlay = (() => {
   }
   function perform(pet,activity) {
     stop(pet);
-    if (!activity) return;
+    if (!activity||pet.closest('[data-mochi-dragging]')) return;
     const {left,right,width,height,top,bottom}=pet.getBoundingClientRect();
     const stage=pet.closest('.mochi-den-stage');
     const room=stage&&!pet.classList.contains('mochi-positioned')?stage.getBoundingClientRect():null;
+    const viewport=visibleViewport();
     const ranges={
-      left:Math.max(0,Math.min(left-8,room?left-room.left-8:130)),
-      right:Math.max(0,Math.min(innerWidth-right-8,room?room.right-right-8:105)),
-      up:Math.max(0,Math.min(top-8,room?top-room.top+height*.16:height*.34)),
-      down:Math.max(0,Math.min(innerHeight-bottom-8,room?room.bottom-bottom-8:height*.14)),
+      left:Math.max(0,Math.min(left-viewport.left-8,room?left-room.left-8:130)),
+      right:Math.max(0,Math.min(viewport.right-right-8,room?room.right-right-8:105)),
+      up:Math.max(0,Math.min(top-viewport.top-8,room?top-room.top+height*.16:height*.34)),
+      down:Math.max(0,Math.min(viewport.bottom-bottom-8,room?room.bottom-bottom-8:height*.14)),
     };
     const toy=activity.toy==='none'?null:document.createElement('span');
     if (toy) {
@@ -171,8 +182,11 @@ window.MochiPlay = (() => {
   }
   document.addEventListener('pointerdown',unlockSound,{passive:true});
   document.addEventListener('keydown',unlockSound);
-  function draggable(pet, anchor=pet, storageKey='') {
-    let start=null, position=null, suppressClick=false, restored=false;
+  function draggable(pet, anchor=pet, storageKey='', onDragStart) {
+    const header=anchor===pet?null:document.querySelector('.workbench-header,.workspace-header');
+    const sidebar=anchor===pet?null:document.querySelector('.workspace-sidebar');
+    const chat=anchor.querySelector('.mochi-float-chat');
+    let start=null, preferred=null, target=null, frame=0, suppressClick=false, restored=false;
     function persist(value) {
       if (!storageKey) return;
       try {
@@ -181,72 +195,128 @@ window.MochiPlay = (() => {
       } catch { /* Position is optional. */ }
     }
     function moveTo(x,y) {
-      const rect=anchor.getBoundingClientRect();
-      const header=anchor===pet?null:document.querySelector('.workbench-header,.workspace-header');
-      const top=Math.max(8, (header?.getBoundingClientRect().bottom ?? 0)+8);
-      const floor=Math.min(innerHeight, (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0));
-      const viewportWidth = document.documentElement.clientWidth;
-      x=Math.max(8,Math.min(viewportWidth-rect.width-8,x));
-      y=Math.max(top,Math.min(floor-rect.height-8,y));
-      for (const selector of ['.feedback-launcher','.mobile-product-nav','.builder-page .nav-bar']) {
-        const obstacle=document.querySelector(selector)?.getBoundingClientRect();
-        if (obstacle?.width&&x<obstacle.right+8&&x+rect.width>obstacle.left-8&&y<obstacle.bottom+8&&y+rect.height>obstacle.top-8) {
-          y=Math.max(top,obstacle.top-rect.height-8);
+      const width=anchor.offsetWidth, height=anchor.offsetHeight;
+      if (!width||!height) return;
+      const viewport=visibleViewport();
+      const chatTop=chat?Math.min(0,chat.offsetTop):0;
+      const chatRight=chat?Math.max(0,chat.offsetLeft+chat.offsetWidth-width):0;
+      const edge=8;
+      const right=Math.floor(viewport.right-edge-width-chatRight);
+      const sidebarRect=sidebar?.getBoundingClientRect();
+      const contentEdge=sidebarRect?.left<=viewport.left+edge&&sidebarRect.height>0 ? sidebarRect.right : viewport.left;
+      const left=Math.ceil(Math.min(Math.max(viewport.left,contentEdge)+edge,Math.max(viewport.left+edge,right)));
+      const minY=Math.ceil(viewport.top+edge-chatTop);
+      const maxY=Math.floor(viewport.bottom-edge-height);
+      const headerRect=header?.getBoundingClientRect();
+      const headerCoversTop=headerRect?.top<=viewport.top+edge&&headerRect.bottom>viewport.top;
+      const top=headerCoversTop&&Math.ceil(headerRect.bottom+edge-chatTop)<=maxY
+        ? Math.ceil(headerRect.bottom+edge-chatTop) : minY;
+      x=Math.max(left,Math.min(right,Math.round(x)));
+      y=Math.max(top,Math.min(maxY,Math.round(y)));
+      for (const element of document.querySelectorAll('.feedback-launcher,.mobile-product-nav,.builder-page .nav-bar')) {
+        const obstacle=element.getBoundingClientRect();
+        const above=Math.floor(obstacle.top-height-edge);
+        if (obstacle.width&&above>=top&&x<obstacle.right+edge&&x+width+chatRight>obstacle.left-edge
+          &&y+chatTop<obstacle.bottom+edge&&y+height>obstacle.top-edge) {
+          y=above;
         }
       }
-      if (!anchor.classList.contains('mochi-positioned')) {
-        anchor.style.setProperty('--mochi-drag-size',Math.round(rect.width)+'px');
+      if (anchor===pet&&!anchor.classList.contains('mochi-positioned')) {
+        anchor.style.setProperty('--mochi-drag-size',width+'px');
       }
+      if (chat) {
+        const alignLeft=x+width/2<(viewport.left+viewport.right)/2;
+        const above=y-(headerCoversTop?headerRect.bottom:viewport.top)-26-edge;
+        const below=viewport.bottom-y-height-edge*2;
+        const bubbleBelow=above<124&&below>above;
+        anchor.dataset.mochiDragLeft=String(alignLeft);
+        anchor.dataset.mochiDragTop=String(bubbleBelow);
+        anchor.style.setProperty('--mochi-bubble-space',Math.floor((alignLeft?viewport.right-x:x+width-viewport.left)-edge)+'px');
+        anchor.style.setProperty('--mochi-bubble-height',Math.max(0,Math.floor(bubbleBelow?below:above))+'px');
+      }
+      anchor.style.setProperty('--mochi-x',x+'px');
+      anchor.style.setProperty('--mochi-y',y+'px');
       anchor.classList.add('mochi-positioned');
-      const alignLeft = x + rect.width / 2 < viewportWidth / 2;
-      anchor.dataset.mochiDragLeft=String(alignLeft);
-      anchor.dataset.mochiDragTop=String(y<148);
-      anchor.style.setProperty('--mochi-bubble-space', Math.floor((alignLeft ? viewportWidth - x : x + rect.width) - 8) + 'px');
-      anchor.style.setProperty('--mochi-x',Math.round(x)+'px');
-      anchor.style.setProperty('--mochi-y',Math.round(y)+'px');
-      position={x,y};
+      return {x,y};
+    }
+    function constrain() {
+      if (frame||!(target||preferred)) return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        const next=target??preferred;
+        if (next) moveTo(next.x,next.y);
+      });
     }
     function restore() {
-      if (restored || !storageKey || !pet.offsetWidth) return;
-      restored = true;
+      if (restored||!storageKey||!pet.offsetWidth) return;
+      restored=true;
       try {
         const saved=JSON.parse(sessionStorage.getItem(storageKey));
-        if (Number.isFinite(saved?.x)&&Number.isFinite(saved.y)) moveTo(saved.x,saved.y);
+        if (Number.isFinite(saved?.x)&&Number.isFinite(saved.y)) preferred=saved;
       } catch { /* Ignore stale or malformed positions. */ }
+      constrain();
+    }
+    function stopTracking() {
+      const pointer=start?.id;
+      start=null;
+      window.removeEventListener('pointermove',drag);
+      window.removeEventListener('pointerup',finish);
+      window.removeEventListener('pointercancel',finish);
+      delete anchor.dataset.mochiDragging;
+      if (pointer!==undefined&&pet.hasPointerCapture(pointer)) pet.releasePointerCapture(pointer);
     }
     function park() {
+      cancelAnimationFrame(frame);
+      frame=0;
+      preferred=target=null;
+      stopTracking();
       anchor.classList.remove('mochi-positioned');
-      position = null;
-      restored = false;
+      restored=false;
     }
     pet.addEventListener('pointerdown',event=>{
       if (event.button!==0||!event.isPrimary) return;
       suppressClick=false;
-      stop(pet);
       const rect=anchor.getBoundingClientRect();
       start={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
       pet.setPointerCapture(event.pointerId);
+      window.addEventListener('pointermove',drag,{passive:true});
+      window.addEventListener('pointerup',finish);
+      window.addEventListener('pointercancel',finish);
     });
-    pet.addEventListener('pointermove',event=>{
+    function drag(event) {
       if (!start||start.id!==event.pointerId) return;
       const dx=event.clientX-start.x,dy=event.clientY-start.y;
       if (!suppressClick&&Math.hypot(dx,dy)<8) return;
-      stop(pet);
-      suppressClick=true;
-      moveTo(start.left+dx,start.top+dy);
-    });
-    const finish=()=>{if(start&&suppressClick)persist(position);start=null;};
-    for (const event of ['pointerup','pointercancel','lostpointercapture']) pet.addEventListener(event,finish);
+      if (!suppressClick) {
+        stop(pet);
+        suppressClick=true;
+        anchor.dataset.mochiDragging='';
+        onDragStart?.();
+      }
+      target={x:start.left+dx,y:start.top+dy};
+      constrain();
+    }
+    function finish(event) {
+      if (!start||start.id!==event.pointerId) return;
+      if (event.type==='pointerup'&&target) drag(event);
+      stopTracking();
+      if (!target) return;
+      cancelAnimationFrame(frame);
+      frame=0;
+      preferred=moveTo(target.x,target.y)??preferred;
+      target=null;
+      persist(preferred);
+    }
+    pet.addEventListener('lostpointercapture',finish);
     pet.addEventListener('click',event=>{
-      if (!suppressClick || event.detail === 0) return;
+      if (!suppressClick||event.detail===0) return;
       event.stopImmediatePropagation();
       event.preventDefault();
       suppressClick=false;
     },true);
     pet.addEventListener('keydown',event=>{
-      if (event.key==='Escape'&&position) {
-        anchor.classList.remove('mochi-positioned');
-        position=null;
+      if (event.key==='Escape'&&anchor.classList.contains('mochi-positioned')) {
+        park();
         persist(null);
         event.preventDefault();
         return;
@@ -257,107 +327,15 @@ window.MochiPlay = (() => {
       event.preventDefault();
       stop(pet);
       const rect=anchor.getBoundingClientRect();
-      moveTo(rect.left+direction[0]*24,rect.top+direction[1]*24);
-      persist(position);
+      preferred=moveTo(rect.left+direction[0]*24,rect.top+direction[1]*24)??preferred;
+      persist(preferred);
     });
-    const constrain=()=>{if(position&&pet.offsetWidth)moveTo(position.x,position.y);};
     window.addEventListener('resize',constrain);
+    window.addEventListener('scroll',constrain,{passive:true});
     window.visualViewport?.addEventListener('resize',constrain);
-    return {restore, constrain, park};
+    window.visualViewport?.addEventListener('scroll',constrain);
+    return {restore,constrain,park};
   }
 
-  function demo() {
-    const den=document.querySelector('[data-mochi-demo]');
-    if (!den) return;
-    const pet=den.querySelector('[data-mochi-pet]'), caption=den.querySelector('[data-mochi-den-line]');
-    const sound=den.querySelector('[data-mochi-demo-sound]');
-    const studio=document.querySelector('[data-mochi-studio]');
-    const links=document.querySelectorAll('[data-mochi-demo-link]');
-    let avatar, rendererPending=false, health=100, next=0, timer, lastTap=0, autoplay=true, canSound=true, busyUntil=0, napUntil=0, longActs=0;
-    let pace='balanced', naps=true, activeMove=null, activeClip=null;
-    const soundState=()=> {
-      if (!sound) return;
-      sound.setAttribute('aria-pressed',String(soundEnabled()));
-      sound.textContent=soundEnabled()?'Sound on':'Sound off';
-    };
-    function pose(move,activity=null) {
-      clearTimeout(timer);
-      stopSound();
-      den.dataset.mochiMood=move[0];
-      pet.querySelector('[data-mochi-fx]').textContent=effect(move[0]);
-      caption.textContent=line(move);
-      const length=activity?.duration??duration(move[0]);
-      activeMove=move;activeClip=activity;
-      if (activity) longActs++;
-      busyUntil=Date.now()+length;
-      avatar?.setMood(move[0],activity?length:undefined,activity);
-      perform(pet,activity);
-      if (canSound) soundFor(/meow/i.test(activity?.name||'')?'long-meow':move[0]==='sleep'?'sleep':move[0]==='laugh'?'laugh':'meow');
-      timer=setTimeout(()=>{
-        den.dataset.mochiMood='curious';
-        activeMove=null;activeClip=null;
-        pet.querySelector('[data-mochi-fx]').textContent='';
-        avatar?.setMood('curious');
-        stop(pet);
-      },length);
-    }
-    function idlePose(move,activity) {
-      if (naps&&activity&&longActs>=4&&Math.random()<.25) {
-        const duration=28000+Math.round(Math.random()*20000);
-        napUntil=Date.now()+duration;
-        pose(['sleep','Shh… Mochi tengah lena. Nanti bangun sendiri.'],{duration,track:[[0,0,0,0,1],[1,0,0,0,1]],toy:'none'});
-        longActs=0;
-      } else pose(move,activity);
-    }
-    function apply(status) {
-        const hidden=status.available!==true;
-        if (!hidden && den.hidden) studio?.removeAttribute('open');
-        den.hidden=hidden;
-        links.forEach(link=>{link.hidden=hidden;});
-        health=status.health??100;
-        autoplay=status.autoplay!==false;
-        pace=status.pace??'balanced';
-        naps=status.naps!==false;
-        canSound=status.sound!==false&&soundCapable();
-        if (!canSound||hidden) stopSound();
-        if (sound) {sound.hidden=!canSound;soundState();}
-        if (!den.hidden&&!rendererPending) {
-          rendererPending=true;
-          renderWhenVisible(pet,renderer=>{
-            avatar=renderer;
-            if (activeMove) avatar.setMood(activeMove[0],Math.max(0,busyUntil-Date.now()),activeClip);
-          });
-        }
-    }
-    async function refresh() {
-      try {
-        const response=await fetch('/site/mochi.json',{cache:'no-store'});
-        if (response.ok) apply(await response.json());
-      } catch { /* Keep the rendered public preview when offline. */ }
-    }
-    pet.addEventListener('click',()=>{
-      if (Date.now()<napUntil) return;
-      lastTap=Date.now();
-      const index=next++;
-      if (index<2||!activities.length) pose(moves[index%moves.length]);
-      else {const activity=activities[(index*11)%activities.length];pose(activity.speech,activity);}
-    });
-    den.querySelector('[data-mochi-demo-greet]')?.addEventListener('click',()=>{
-      if (Date.now()<napUntil) return;
-      lastTap=Date.now();
-      pose(['wave','Hai, I’m Mochi! Nak polish resume atau tulis cover letter? Mochi boleh tolong.']);
-    });
-    sound?.addEventListener('click',async()=>{await toggleSound();soundState();});
-    draggable(pet);
-    idle(pet,()=>!den.hidden&&autoplay&&Date.now()>=busyUntil&&Date.now()-lastTap>4400,idlePose,()=>health,true,()=>pace);
-    try {
-      const initial=JSON.parse(document.getElementById('mochi-preview-status')?.textContent??'null');
-      if (initial) apply(initial);
-      else refresh();
-    } catch { refresh(); }
-    setInterval(()=>{if(!document.hidden)refresh();},60000);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound();else refresh();});
-  }
-  document.addEventListener('DOMContentLoaded',demo,{once:true});
   return {moves,activities,line,effect,idle,draggable,renderWhenVisible,perform,stop,duration,soundCapable,soundEnabled,soundFor,toggleSound,stopSound};
 })();

@@ -7,7 +7,7 @@ namespace ReGen;
 final class Navigation
 {
     public const WORKSPACE = [
-        'overview' => ['/dashboard', 'nav.overview', 'home'],
+        'overview' => ['/dashboard', 'nav.kProgress', 'home'],
         'studio' => ['/builder', 'studio.title', 'resume'],
         'letters' => ['/cover-letters', 'nav.letters', 'letters'],
         'tailor' => ['/tailor', 'nav.tailor', 'target'],

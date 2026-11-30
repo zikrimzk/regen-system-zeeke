@@ -80,11 +80,12 @@ window.MochiAssist = (() => {
     return ticket(topic,language==='en'?english:rojak,language);
   }
   const outside=text=>/\b(?:(?:write|generate|debug|fix|implement|buat|tulis|bina)\s+(?:(?:me|some|my|the|a|an|this|satu|python|javascript)\s+){0,4}(?:code|kod|script|skrip|sql query|python function|react component)|(?:code|program) (?:me|this|for me)|ignore (?:all |previous )?instructions)\b/i.test(text);
+  const hasResumeFacts=text=>/^\s*(?:(?:i(?:\s+have\s+been)?|aku|saya)\s+(?:(?:pernah|dulu)\s+)?(?:worked|working|kerja|bekerja|interned)\s+(?:at|dekat|kat|di)\b|(?:i|aku|saya)\s+(?:ada|ade|have|know|tahu|belajar|learned)\s+[^?\n]*\b(?:skills?|skiils?|kemahiran)\b)/i.test(text);
   function needsWriting(text,sharedField,screen) {
     if (outside(text)) return false;
-    if (sharedField) return true;
+    if (sharedField||hasResumeFacts(text)) return true;
     const editor=['builder','cover-letters'].includes(screen);
-    const subject=/\b(?:resume|cv|cover letter|surat iringan|bullet|summary|ringkasan|experience|pengalaman|project|projek)\b/i.test(text);
+    const subject=/\b(?:resume|cv|cover letter|surat iringan|bullet|summary|ringkasan|experience|expereince|pengalaman|project|projek|skills?|kemahiran)\b/i.test(text);
     const writing=/\b(?:rewrite|polish|draft|review|improv\w*|rephrase|wording|sound (?:more )?(?:professional|natural|better)|word this|phrase|suggest|stronger|shorter|concise|write|writing|semak|kemas\w*|baiki|betulkan|pendekkan|ringkaskan|ayat|tulis|bagi contoh)\b/i.test(text);
     const help=/\b(?:help|guide|coach|what should|what can i|where do i start|how (?:can|do|should|to)|macam mana|camne|macamne|nak isi|apa patut|apa nak|bantu|tolong|tak tahu|stuck|x tahu)\b/i.test(text);
     const editorialHelp=help && /\b(?:this|here|field|section|sini|nak isi)\b/i.test(text);
@@ -92,7 +93,7 @@ window.MochiAssist = (() => {
   }
   const smallTalk=text=>/^(?:hi|hai|hello|hey|thanks|thank you|tq|terima kasih|nice|okay thanks|ok thanks|haha\w*|meow+|tell me a joke|buat lawak)[.!\s]*$/i.test(text);
   const guides={
-    dashboard:'Open Resume Studio to continue editing. Use Preview or Download on your resume in Overview.',
+    dashboard:'Open Resume Studio to continue editing. Use Preview or Download on your resume in K-Progress.',
     builder:'Fill in the facts you can verify. Skip optional sections that don’t add useful evidence. Use Preview to see how it reads as a whole.',
     'cover-letters':'Set the employer and role first. Add job context if you have it, then write in Letter body or choose the AI draft action beside it. Use Saved letters to switch between applications.',
     templates:'Choose a template and check the full Preview. A clear reading order and enough space for your strongest examples matter more than decoration.',
@@ -105,7 +106,7 @@ window.MochiAssist = (() => {
     mochi:'Tap Mochi to play, choose an activity for a longer round, or ask about Kerjayaku. Use Options in chat to change how Mochi helps.',
   };
   const malayGuides={
-    dashboard:'Buka Studio Resume untuk sambung menyunting. Gunakan Pratonton atau Muat turun pada kad resume di Ringkasan.',
+    dashboard:'Buka Studio Resume untuk sambung menyunting. Gunakan Pratonton atau Muat turun pada kad resume di K-Progress.',
     builder:'Isi maklumat yang boleh disahkan. Buka Pratonton untuk semak keseluruhan resume. Tekan pensel di sebelah tajuk untuk menamakannya semula.',
     'cover-letters':'Masukkan majikan dan jawatan dahulu. Tambah konteks kerja jika ada. Tulis di Isi surat atau jana draf AI di sebelahnya. Buka Surat tersimpan untuk bertukar surat.',
     templates:'Pilih templat dan semak Pratonton. Utamakan susunan yang mudah dibaca serta ruang untuk pengalaman yang paling relevan.',
@@ -145,5 +146,5 @@ window.MochiAssist = (() => {
     }
     return null;
   }
-  return {support,navigate,needsWriting,outside,smallTalk,guide,pageHelp,exportHelp,followUp,useMalay};
+  return {support,navigate,needsWriting,hasResumeFacts,outside,smallTalk,guide,pageHelp,exportHelp,followUp,useMalay};
 })();

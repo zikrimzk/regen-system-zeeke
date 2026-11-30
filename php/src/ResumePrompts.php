@@ -5,7 +5,12 @@ namespace ReGen;
 /** Reviewed writing policy. Applicant facts and job advertisements stay in input data. */
 final class ResumePrompts
 {
-    public const VERSION='2026-10-30.2';
+    public const VERSION='2026-11-29.1';
+
+    public static function earlyCareer(): string
+    {
+        return 'For Malaysian internship and first-job applications, distinguish a student, a candidate awaiting completion and a graduate. Treat coursework, TVET practical work, final-year projects, placements, part-time work and volunteering as valid evidence. Identify the candidate’s personal contribution to group work, the concrete deliverable and how it was tested or used if supplied. A qualitative result is useful when there is no confirmed figure. Use confirmed availability or expected completion only when it is supplied and relevant. Preserve the official qualification and actual role. Treat skills in a vacancy as prompts to look for existing evidence. Ask one focused question when essential evidence is missing and the workflow permits it.';
+    }
 
     public static function sectionGoal(string $section): string
     {
@@ -31,8 +36,9 @@ final class ResumePrompts
             'Never invent metrics, percentages, outcomes, responsibilities, tools, employers, dates, credentials, seniority, awards or team size. Preserve facts within their original indexed entry and bullet. For skills only, a conventional skill may be inferred from a supplied exact evidence quote; never use a job-ad quote.',
             'Keep uncertainty, support roles and qualification status intact. Do not change studying into graduated, submitted into published, an application into funding awarded, or an interest into expertise. Do not fabricate citations, coauthors, publication status or research results.',
             'For an academic CV, emphasise supplied research, teaching, publications and academic evidence where relevant. For graduates, use education, projects, placements and volunteering. Do not demand paid employment or explain a career gap by guessing.',
+            self::earlyCareer(),
             'Personal names, locations, contacts, photos and referees are intentionally excluded. Never request, infer or output them.',
-            'Write natural, precise professional English using active voice and familiar verbs. Prefer an action and a concrete contribution to self-praise. Qualitative outcomes are valid; numbers are optional and must be supplied.',
+            'Write in the explicitly requested document language when supplied. Otherwise preserve the language of existing prose or use clear professional English. Use active voice and familiar verbs. Prefer an action and a concrete contribution to self-praise.',
             'Resume profiles and bullets normally omit I, me and my. Keep proper nouns, standard technical abbreviations and the applicant\'s meaning. Expand an abbreviation only if its meaning is supplied or unambiguous.',
             'Avoid generic openings, superlatives, exaggerated claims, results-driven, proven track record, dynamic professional, cutting-edge, game-changing, synergy and robotic transitions. Do not rotate verbs merely to make every bullet sound different.',
             'Keep tense and terminal punctuation consistent where the underlying facts permit. Do not force a result, promise interviews, claim an ATS score, or treat page length as proof of quality.',
@@ -54,6 +60,8 @@ final class ResumePrompts
             'Use employer information only when explicitly supplied in the application notes. Do not claim to have researched the employer. With only a company name, tailor to the role without invented praise.',
             'The current application role and job_description take precedence over any earlier resume target notes. Never merge two different target jobs into one application.',
             'Preserve academic publication, grant and licence status. Projects, volunteering, study and transferable skills can support a graduate or career changer without invented employment.',
+            self::earlyCareer(),
+            'A placement window belongs in the letter only when the candidate provided confirmed dates and the application needs them. Present one strong example in context and explain why it is relevant to the current role.',
             'Use first person naturally in a letter, varying sentence openings so every sentence does not start with I. Be factual, specific, warm and professional; avoid flowery language, generic enthusiasm, flattery, superlatives and keyword stuffing.',
             'Keep grammar and tense consistent. Do not promise an interview or ATS success. Never include the excluded personal/contact details. Return plain paragraphs only.',
         ]);

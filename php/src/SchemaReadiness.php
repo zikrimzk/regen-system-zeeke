@@ -5,7 +5,7 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–027. */
+/** Read-only schema postconditions for migrations 002–028. */
 final class SchemaReadiness
 {
     private const CORE = [
@@ -34,7 +34,7 @@ final class SchemaReadiness
         'ai_bonus_wallets' => '', 'ai_bonus_ledger' => '', 'user_feedback' => '', 'feedback_rewards' => '',
         'feedback_reviews' => '', 'admin_access_assignments' => '', 'admin_notification_preferences' => '',
         'security_incidents' => '', 'template_controls' => '', 'template_selection_events' => '',
-        'campaigns' => '', 'campaign_claims' => '', 'campaign_receipts' => '', 'realtime_events' => '',
+        'campaigns' => 'action_target', 'campaign_claims' => '', 'campaign_receipts' => '', 'realtime_events' => '',
         'realtime_outbox' => '', 'realtime_delivery_state' => '', 'token_access_purchases' => '',
         'user_feature_entitlements' => '', 'feature_use_credits' => '', 'package_use_reservations' => '',
         'package_template_unlocks' => '', 'user_template_library' => '', 'package_grant_operations' => '',
@@ -75,6 +75,13 @@ final class SchemaReadiness
         return $missing;
     }
 
+    public function paymentCancellationReady(): bool
+    {
+        $type = $this->db->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payment_orders' AND COLUMN_NAME='state'")->fetchColumn();
+        return is_string($type) && str_contains($type, "'cancelled'");
+    }
+
     public function payments(): array
     {
         $missing = $this->missing(self::PAYMENT);
@@ -90,10 +97,12 @@ final class SchemaReadiness
             }
         }
         $mode = HitPay::mode();
-        $configured = HitPay::available();
+        $separateRuntime = Config::get('app.surface') === 'admin';
         return [
-            'schemaReady' => $missing === [], 'missing' => $missing, 'configured' => $configured,
-            'mode' => in_array($mode, HitPay::MODES, true) ? $mode : 'disabled',
+            'schemaReady' => $missing === [], 'missing' => $missing,
+            'configured' => $separateRuntime ? null : HitPay::available(),
+            'mode' => $separateRuntime ? null : (in_array($mode, HitPay::MODES, true) ? $mode : 'disabled'),
+            'candidateOrigin' => HitPay::returnOrigin(),
             'providerVerified' => false,
         ];
     }

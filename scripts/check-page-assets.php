@@ -5,7 +5,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $root=dirname(__DIR__);
 if(($argv[1]??'')==='--render'){
     $file=$argv[2]??'';$base=$argv[3]??$root;
-    if(!in_array($file,['admin.html','dashboard.html','mochi.html','maintenance.html','upcoming.html','builder.html','cover-letters.html','store.html','token-activity.html','payments.html'],true))exit(2);
+    if(!in_array($file,['admin.html','admin-login.html','landing.html','privacy.html','login.html','register.html','verify-email.html','reset-password.html','dashboard.html','mochi.html','maintenance.html','upcoming.html','builder.html','templates.html','cover-letters.html','store.html','token-activity.html','payments.html','profile.html','support.html','notifications.html','feedback.html'],true))exit(2);
     $_SERVER['REQUEST_URI'] = $argv[4] ?? '/';
     parse_str((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $_GET);
     ReGen\PageRenderer::render($base,$file);
@@ -34,7 +34,7 @@ try{
 $check(str_contains($html, 'id="regen-admin-navigation"') && str_contains($html, 'data-view="support" hidden'), 'Administrator navigation is initially hidden pending scoped permissions.');
 $overview=$render('dashboard.html',$root,'/dashboard?lang=ms');
 $check(str_contains($overview, '<html lang="ms">') && str_contains($overview, 'data-workspace-view="overview"'), 'Overview uses the selected language.');
-$check(str_contains($overview, '<title>Ringkasan | Kerjayaku.</title>') && !str_contains($overview, '{{WORKSPACE_H1}}'), 'Overview resolves the localized browser title.');
+$check(str_contains($overview, '<title>K-Progress | Kerjayaku.</title>') && !str_contains($overview, '{{WORKSPACE_H1}}'), 'K-Progress keeps its product name in Bahasa Melayu.');
 $check(!str_contains($overview, '/js/mochi-avatar.js') && !str_contains($overview, '/js/support-attachments.js'), 'Overview skips the room renderer and support attachment scripts.');
 $check(ReGen\Routes::returnTarget('/resumes?lang=ms') === '/dashboard?lang=ms', 'Legacy resume library opens Overview with the query intact.');
 $upcoming=$render('upcoming.html',$root,'/jobs/saved?lang=ms');
@@ -77,4 +77,16 @@ foreach ([$studio, $letter] as $workbench) {
 $html=$render('maintenance.html',$root);
 $check(str_contains($html,'/js/maintenance.js?v=')&&str_contains($html,'/js/realtime.js?v='),'Maintenance must retain live status and automatic restoration scripts.');
 $check(!str_contains($html,'/js/service-centre.js')&&!str_contains($html,'/js/feedback.js'),'Maintenance must not load protected workspace notification code that can redirect back to itself.');
+foreach (['dashboard','builder','templates','cover-letters','mochi','profile','support','notifications','feedback','store','token-activity','payments','upcoming','login','register','verify-email','reset-password'] as $view) {
+    $check(str_contains($render($view.'.html',$root),'/css/candidate-ui.css?v='), 'Candidate UI must load on '.$view);
+}
+$policy = $render('privacy.html', $root, '/privacy?lang=ms');
+$check(str_contains($policy, '<html lang="ms"') && str_contains($policy, '<h1 id="policy-title">Dasar privasi</h1>')
+    && str_contains($policy, 'lang="ms" data-language-switch aria-current="page"'), 'Privacy policy marks the active language and localises the notice.');
+$check(!str_contains($policy, '{{PRIVACY_') && !str_contains($policy, '/js/realtime.js') && !str_contains($policy, '/js/service-centre.js'),
+    'The public privacy policy is complete without authenticated workspace scripts.');
+$check(str_contains($render('register.html', $root), 'class="product-link" href="/privacy"'), 'Registration links to the policy before the form.');
+foreach (['landing','privacy','admin','admin-login'] as $view) {
+    $check(!str_contains($render($view.'.html',$root),'/css/candidate-ui.css'), 'Candidate UI must stay out of '.$view);
+}
 echo "Runtime asset invalidation and shared navigation checks passed ($checks assertions; local fixtures).\n";

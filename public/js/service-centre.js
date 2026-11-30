@@ -79,7 +79,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   if(page==='reset') {
     const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';history.replaceState(null,'',location.pathname);
     const form=document.getElementById('reset-password-form');
-    if(!/^[A-Za-z0-9_-]{43}$/.test(token)){form.hidden=true;message('This password reset link is invalid. Ask support for a new link.',true);return;}
+    if(!/^[A-Za-z0-9_-]{43}$/.test(token)){message(ReGenText.get('auth.resetInvalid'),true);return;}
+    form.hidden=false;
+    const language = document.querySelector('[data-language-switch]');
+    language?.addEventListener('click', () => {
+      const target = new URL(language.href);
+      target.hash = 'token=' + token;
+      language.href = target.href;
+    });
     form.onsubmit=async event=>{event.preventDefault();if(!form.reportValidity())return;const button=form.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;const result=await request('/api/auth/password-reset','POST',{token,password:form.elements.password.value,confirmPassword:form.elements.confirmPassword.value});button.disabled=false;message(result.message,!result.success);if(result.success){form.reset();form.hidden=true;}};
     return;
   }
@@ -116,7 +123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(lastNotificationId!==null&&newest>lastNotificationId){
         if(page==='notifications')notifications();
         if(data.preferences.in_app_enabled&&window.ReGenLive?.isLeader!==false)window.dispatchEvent(new CustomEvent('regen:user-notification',{detail:data.latest}));
-        if(window.ReGenLive?.isLeader!==false&&data.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification('ReGen update',{body:data.latest.title,tag:'regen-user-'+newest});
+        if(window.ReGenLive?.isLeader!==false&&data.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification('Kerjayaku update',{body:data.latest.title,tag:'regen-user-'+newest});
       }
       lastNotificationId=newest;
     })().finally(()=>{alertRequest=null;if(alertsNeedRefresh){alertsNeedRefresh=false;checkAlerts();}});
@@ -137,7 +144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('pagehide',()=>{clearInterval(alertTimer);alertTimer=null;notificationChannel?.close();notificationChannel=null;});
   window.addEventListener('pageshow',event=>{if(event.persisted)startNotificationUpdates();});
   startNotificationUpdates();
-  if(['support','notifications'].includes(page)){
+  if(page==='support'){
     const labels={live:'Live updates',polling:'Automatic updates',paused:'Updates paused while this tab is hidden',offline:'You are offline',delayed:'Updates delayed · retrying automatically'};
     const indicator=document.createElement('p');indicator.className='service-live-state';indicator.textContent=labels[window.ReGenLive?.state]||'Connecting updates';indicator.dataset.state=window.ReGenLive?.state||'connecting';indicator.setAttribute('role','status');document.querySelector('.service-page-head>div')?.append(indicator);
     window.addEventListener('regen:live-status',event=>{indicator.dataset.state=event.detail.state;indicator.textContent=labels[event.detail.state]||'Connecting updates';});
@@ -190,13 +197,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     content.querySelector('#support-create').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;const clientContext={page:location.pathname,displayMode:matchMedia('(display-mode: standalone)').matches||navigator.standalone?'standalone':'browser',width:innerWidth,height:innerHeight,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};const result=await request('/api/support/tickets','POST',ReGenAttachments.payload(form,{clientContext}));button.disabled=false;if(!result.success){message(result.message,true);return;}message('Request #'+result.id+' received. You can follow its progress here. A confirmation email has been queued if support emails are enabled.');ticket(result.id);};
     content.querySelector('[name="subject"]').focus();
   }
+  if (page === 'support') window.ReGenMochiSupport = {
+    async prepare(draft) {
+      if (!draft || !['technical','account','ai','resume','cover_letter','billing','other'].includes(draft.category)) return false;
+      let form=content.querySelector('#support-create');
+      if (!form) {
+        if (content.querySelector('#support-reply')) return false;
+        await newTicket(draft.category);
+        form=content.querySelector('#support-create');
+      }
+      if (!form || form.elements.subject.value || form.elements.body.value) return false;
+      form.elements.subject.value=draft.subject;
+      form.elements.category.value=draft.category;
+      form.elements.body.value=draft.body;
+      form.elements.subject.focus();
+      return true;
+    },
+  };
   async function ticket(id, messagePage=1,live=false) {
     const same=openTicketId===id;const existing=content.querySelector('#support-reply');const focused=existing?.contains(document.activeElement);const scroll=window.scrollY;
     const serial=++requestNumber;const response=await request('/api/support/tickets/'+id+'?messagePage='+messagePage);if(serial!==requestNumber)return;
     if(!response.success){errorPanel(response.message,()=>ticket(id));return;}
     if(same&&existing?.elements.body){replyDrafts.set(id,existing.elements.body.value);replyFiles.set(id,ReGenAttachments.files(existing));}openTicketId=id;openTicketPage=messagePage;
     const t=response.ticket;
-    content.innerHTML=`<div class="service-actions" style="margin:0 0 20px"><button class="btn btn-secondary" id="back-to-tickets">← All requests</button></div><section class="service-panel"><p class="service-eyebrow">Request #${t.id}</p><h2 style="margin-top:12px">${safe(t.subject)}</h2><div class="service-ticket-meta"><span class="service-pill">${safe(t.status.replaceAll('_',' '))}</span><span>Opened ${safe(date(t.created_at))}</span></div><div class="service-thread">${response.messages.map(m=>`<article class="service-reply${m.author_type==='admin'?' is-staff':''}"><header><strong>${m.author_type==='admin'?'ReGen support':'You'}</strong><time>${safe(date(m.created_at))}</time></header><p>${safe(m.body)}</p>${ReGenAttachments.render(m.attachments)}</article>`).join('')}</div></section>${t.status==='closed'?'<section class="service-panel service-closed"><h2>This request is closed</h2><p>The conversation is read-only. Contact support with a new request if you need more help. Our team can reopen this request when needed.</p></section>':`<section class="service-panel"><h2>Add a reply</h2><p>Replying reopens a resolved request so our support team can follow up.</p><form class="service-form" id="support-reply" style="margin-top:20px"><label>Your message<textarea name="body" rows="5" maxlength="10000" required></textarea></label><div class="service-actions"><button class="btn btn-primary" type="submit">Send reply</button></div></form></section>`}`;
+    content.innerHTML=`<div class="service-actions" style="margin:0 0 20px"><button class="btn btn-secondary" id="back-to-tickets">← All requests</button></div><section class="service-panel"><p class="service-eyebrow">Request #${t.id}</p><h2 style="margin-top:12px">${safe(t.subject)}</h2><div class="service-ticket-meta"><span class="service-pill">${safe(t.status.replaceAll('_',' '))}</span><span>Opened ${safe(date(t.created_at))}</span></div><div class="service-thread">${response.messages.map(m=>`<article class="service-reply${m.author_type==='admin'?' is-staff':''}"><header><strong>${m.author_type==='admin'?'Kerjayaku support':'You'}</strong><time>${safe(date(m.created_at))}</time></header><p>${safe(m.body)}</p>${ReGenAttachments.render(m.attachments)}</article>`).join('')}</div></section>${t.status==='closed'?'<section class="service-panel service-closed"><h2>This request is closed</h2><p>The conversation is read-only. Contact support with a new request if you need more help. Our team can reopen this request when needed.</p></section>':`<section class="service-panel"><h2>Add a reply</h2><p>Replying reopens a resolved request so our support team can follow up.</p><form class="service-form" id="support-reply" style="margin-top:20px"><label>Your message<textarea name="body" rows="5" maxlength="10000" required></textarea></label><div class="service-actions"><button class="btn btn-primary" type="submit">Send reply</button></div></form></section>`}`;
     const reply=content.querySelector('#support-reply');if(reply&&replyDrafts.has(id)){reply.elements.body.value=replyDrafts.get(id);if(live&&focused){reply.elements.body.focus({preventScroll:true});window.scrollTo({top:scroll,behavior:'instant'});}}
     if(reply){await supportConfigReady;attachmentLimits=response.attachmentLimits||attachmentLimits;ReGenAttachments.picker(reply,attachmentLimits,replyFiles.get(id)||[],true);}
     content.querySelector('#back-to-tickets').onclick=tickets;
@@ -208,8 +232,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   function notificationAction(item) {
     if(item.category==='announcement'&&item.link==='/notifications')return '';
     const link=item.link==='/notifications'?(item.category==='support'?'/support':'/profile'):item.link;
-    const label=link.includes('campaign=')?'Announcement details':item.category==='support'?'Open request':'Review account';
-    return `<a href="${safe(link)}" data-notification-open="${item.id}">${label} <span aria-hidden="true">↗</span></a>`;
+    const label=link==='/builder'?t('openResumeStudio')
+      : /^\/(?:store\/)?payments\?order=/.test(link)?t('viewPayment')
+      : link.includes('campaign=')?'Announcement details':item.category==='support'?'Open request':'Review account';
+    return `<a href="${safe(link)}" data-notification-open="${item.id}">${safe(label)} <span aria-hidden="true">↗</span></a>`;
   }
   async function notifications() {
     const serial=++requestNumber;const response=await request('/api/notifications?page='+currentPage);if(serial!==requestNumber)return;

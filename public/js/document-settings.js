@@ -49,7 +49,7 @@ window.DocumentSettings = (() => {
 
       <label>Document type<select id="writing-documentType"><option value="resume">Job resume</option><option value="academic-cv">Academic CV</option></select></label>
 
-      <label>Career stage<select id="writing-careerStage"><option value="auto">Use my existing context</option><option value="graduate">Student or graduate</option><option value="experienced">Experienced professional</option><option value="career-change">Changing careers</option></select></label>
+      <label>${ReGenText.get('studio.careerStage')}<select id="writing-careerStage"><option value="auto">${ReGenText.get('studio.careerStageAuto')}</option><option value="graduate">${ReGenText.get('studio.careerStageGraduate')}</option><option value="experienced">${ReGenText.get('studio.careerStageExperienced')}</option><option value="career-change">${ReGenText.get('studio.careerStageChange')}</option></select></label>
 
       <label>Opening profile<select id="writing-profileType"><option value="summary">Professional summary</option><option value="objective">Career objective</option></select></label>
 
@@ -57,7 +57,7 @@ window.DocumentSettings = (() => {
 
       <p class="settings-description" id="writing-type-guide"></p>
 
-      <label class="writing-job-label" for="writing-jobDescription">Job description or application requirements <span class="text-muted">(optional)</span></label><textarea class="form-textarea" id="writing-jobDescription" rows="5" maxlength="6000" placeholder="Paste the role requirements. Add only public job information, without personal contact details."></textarea><p class="settings-description">AI uses these notes to focus your existing evidence. A requirement never becomes a skill or qualification automatically.</p>
+      <label class="writing-job-label" for="writing-jobDescription">${ReGenText.get('studio.jobRequirements')} <span class="text-muted">(${ReGenText.get('common.optional').toLocaleLowerCase(ReGenText.locale)})</span></label><textarea class="form-textarea" id="writing-jobDescription" rows="5" maxlength="6000" placeholder="${ZeekeSafe.attr(ReGenText.get('studio.jobRequirementsHint'))}"></textarea><p class="settings-description">${ReGenText.get('studio.jobRequirementsUse')}</p>
 
       </details>${isLetter ? `<p class="settings-shared">${t('sharedSettings')}</p>` : ''}
 
@@ -94,7 +94,7 @@ window.DocumentSettings = (() => {
     const choices={font:'template',size:'11',spacing:'balanced',color:'black',nameSize:'template',headingSize:'template',lineHeight:'template',margins:'balanced',headingStyle:'template',dates:'right',photoShape:'portrait',photoPosition:'right',photoFocus:'top',headerAlign:'template',headingRule:'template',letterSubject:'show',letterSignoff:'formal'};
     const currentAppearance=()=>Object.fromEntries(Object.keys(choices).map(key=>[key,dialog.querySelector('#document-'+key).value]));
     const proof = LiveDocumentPreview.create(dialog.querySelector('#settings-pdf-pages'),
-      isLetter ? Api.letterDraftPdf : Api.documentDraft);
+      isLetter ? Api.letterDraftPdf : (payload, options) => Api.documentDraft(payload, {...options, previewSettings:true}));
     const writingValues = () => Object.fromEntries(['documentType','careerStage','profileType','dateOrder','jobDescription']
       .map(key => [key, dialog.querySelector('#writing-' + key).value]));
     function showProof(immediate = false) {

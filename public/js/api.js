@@ -110,7 +110,11 @@ const Api = (() => {
     body: JSON.stringify(data),
     timeoutMs: 12000,
   });
-  const logout   = () => _fetch('/api/auth/logout', { method: 'POST' });
+  const logout = async () => {
+    const result = await _fetch('/api/auth/logout', { method: 'POST' });
+    if (result.success) window.dispatchEvent(new Event('regen:logged-out'));
+    return result;
+  };
   const getMe    = () => _fetch('/api/auth/me');
   const getProfile = () => _fetch('/api/profile');
   const updateProfile = (data) => _fetch('/api/profile', { method: 'PATCH', body: JSON.stringify(data) });
@@ -126,9 +130,9 @@ const Api = (() => {
   const getOverview = () => _fetch('/api/dashboard?view=overview');
   const createResume = (title = '', templateId = '') => _fetch('/api/dashboard', { method: 'POST', body: JSON.stringify({ title, templateId }) });
   const getTemplates = () => _fetch('/api/templates');
-  const listCoverLetters = () => _fetch('/api/cover-letters');
+  const listCoverLetters = (signal) => signal ? _request('/api/cover-letters', {signal}) : _fetch('/api/cover-letters');
   const getLetterStudio = letter => _fetch('/api/cover-letters?view=studio&letter=' + encodeURIComponent(letter));
-  const getCoverLetter = (id) => _fetch(`/api/cover-letters/${id}`);
+  const getCoverLetter = (id, signal) => signal ? _request(`/api/cover-letters/${id}`, {signal}) : _fetch(`/api/cover-letters/${id}`);
   const saveCoverLetter = (id, data) => _fetch(id ? `/api/cover-letters/${id}` : '/api/cover-letters', { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) });
   const deleteCoverLetter = (id) => _fetch(`/api/cover-letters/${id}`, { method: 'DELETE' });
   const suggestCoverLetter = (id, data) => _fetch(`/api/cover-letters/${id}/ai-suggest`, { method: 'POST', body: JSON.stringify(data), timeoutMs: 90000 });
@@ -141,9 +145,13 @@ const Api = (() => {
   function getResumeId() { return _resumeId; }
 
   const getResume   = () => _fetch(`/api/resume/${_resumeId}`);
-  const saveSection = (section, data) => _fetch(`/api/resume/${_resumeId}/section`, {
-    method: 'POST', body: JSON.stringify({ section, data })
-  });
+  function saveSection(section, data) {
+    if (section === 'personal' && data) {
+      const {photoBase64, photoPath, ...details} = data;
+      data = details;
+    }
+    return _fetch(`/api/resume/${_resumeId}/section`, {method: 'POST', body: JSON.stringify({section, data})});
+  }
   const getAIStatus = (summary = false) => _fetch(summary ? '/api/ai/status?view=summary' : '/api/ai/status', { timeoutMs: 8000 });
   const assistResumeSection = data => _fetch(`/api/resume/${_resumeId}/ai-assist`, { method: 'POST', body: JSON.stringify(data), timeoutMs: 34000 });
   const suggestResumeSection = (data) => _fetch(`/api/resume/${_resumeId}/ai-suggest`, {
@@ -174,7 +182,7 @@ const Api = (() => {
 
   // ── URLS ──────────────────────────────────────────────────────
   const documentUrl = () => `/api/pdf/${_resumeId}/document`;
-  async function requestDraftPdf(url, payload, {signal, interactive = false} = {}) {
+  async function requestDraftPdf(url, payload, {signal, interactive = false, onRevision} = {}) {
     const send = interactive ? (window.ReGenTokens?.fetch || fetch) : fetch;
     const response = await send(url, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store', signal,
@@ -188,11 +196,15 @@ const Api = (() => {
       error.status = response.status;
       throw error;
     }
-    return new Uint8Array(await response.arrayBuffer());
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    onRevision?.(response.headers.get('X-Document-Revision'));
+    return bytes;
   }
   function documentDraft(resumeData, options) {
-    const {photoBase64, photoPath, ...personal} = resumeData.personal || {};
-    return requestDraftPdf(documentUrl(), {resumeData: {...resumeData, personal}}, options);
+    const {templateId, appearance, sectionOrder, writing, ...content} = resumeData;
+    const {photoBase64, photoPath, ...personal} = content.personal || {};
+    const settings = options?.previewSettings ? {appearance, sectionOrder, writing} : {};
+    return requestDraftPdf(documentUrl(), {resumeData: {...content, ...settings, personal}}, options);
   }
   const letterDraftPdf = (data, options) => requestDraftPdf('/api/cover-letters/document', data, options);
   const previewUrl = () => `/api/pdf/${_resumeId}/preview`;
@@ -216,7 +228,7 @@ const Api = (() => {
     }
   };
 
-  async function downloadPdf(button, filename = 'resume.pdf', resumeId = _resumeId) {
+  async function downloadPdf(button, filename = 'resume.pdf', resumeId = _resumeId, expectedRevision = '') {
     const originalText = button?.textContent;
     const originalHtml = button?.innerHTML;
     if (button) {
@@ -225,10 +237,16 @@ const Api = (() => {
     }
 
     try {
-      const res = await (window.ReGenTokens?.fetch||fetch)(`/api/pdf/${resumeId}/generate`, { credentials: 'same-origin' });
+      const res = await (window.ReGenTokens?.fetch||fetch)(`/api/pdf/${resumeId}/generate`, {
+        credentials: 'same-origin', cache:'no-store', headers: expectedRevision ? {'X-Document-Revision':expectedRevision} : {},
+      });
       if (!res.ok) {
         if (res.status === 401) window.dispatchEvent(new CustomEvent('regen:session-expired'));
         const details = await res.json().catch(() => ({}));
+        if (details.code === 'DOCUMENT_CHANGED') return {success:false,code:details.code,message:details.message};
+        if (res.status === 402 && details.code === 'TOKEN_ACCESS_REQUIRED' && window.ReGenTokens) {
+          return {success:false,handled:true};
+        }
         if(['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED'].includes(details.code)&&window.ReGenTokens?.showAccess)return {success:false,handled:true,message:details.message};
         throw new Error(details.message || 'PDF download failed. Please try again.');
       }
@@ -265,7 +283,13 @@ const Api = (() => {
     getMochiStatus:()=>_fetch('/api/mochi/status', {timeoutMs:6000}),
     commentWithMochi:(input,signal)=>_fetch('/api/mochi/comment',{method:'POST',body:JSON.stringify(input),signal,timeoutMs:9500}),
     saveMochiPreferences:input=>_fetch('/api/mochi/preferences',{method:'PUT',body:JSON.stringify(input),timeoutMs:7000}),
-    chatWithMochi:(input,signal)=>_fetch('/api/mochi/chat',{method:'POST',body:JSON.stringify(input),signal,timeoutMs:28000}),
+    setMochiConversation:enabled=>_fetch('/api/mochi/conversation',{
+      method:'PUT',body:JSON.stringify({enabled}),timeoutMs:7000,
+    }),
+    chatWithMochi:(input,signal)=>_fetch('/api/mochi/chat',{
+      method:'POST',body:JSON.stringify(input),signal,timeoutMs:['draftFields','agent'].includes(input.intent) ? 58000 : 28000,
+    }),
+    applyMochiProposal:input=>_fetch('/api/mochi/apply',{method:'POST',body:JSON.stringify(input)}),
     getFeaturePrices:()=>_fetch('/api/store/prices'),
     getTokenActivity:(page=1)=>_fetch('/api/store/activity?page='+encodeURIComponent(page)),
     getNotificationPreferences:()=>_fetch('/api/notifications/preferences'),
@@ -274,6 +298,7 @@ const Api = (() => {
     getTokenStore:(page=1,historyPage=1,heroPage=1,rowPage=1,grantPage=1,feature='')=>_fetch(`/api/store?view=sections&heroPage=${heroPage}&rowPage=${rowPage}&grantPage=${grantPage}&feature=${encodeURIComponent(feature)}`),
     startCheckout:data=>_fetch('/api/store/checkout',{method:'POST',body:JSON.stringify(data)}),
     getPayments:(page=1,order='',filters={})=>_fetch('/api/store/payments?'+new URLSearchParams({...filters,page,...(order?{order}:{})})),
+    cancelPayment:reference=>_fetch('/api/store/payments/cancel',{method:'POST',body:JSON.stringify({reference})}),
     claimPackage:(id,version)=>_fetch(`/api/store/packages/${Number(id)}/claim`,{method:'POST',body:JSON.stringify({version})}),
     purchaseFeatureAccess:data=>_fetch('/api/store/access',{method:'POST',body:JSON.stringify(data)}),
     refundFeatureCredit:id=>_fetch(`/api/store/credits/${id}/refund`,{method:'POST',body:'{}'}),
@@ -338,6 +363,8 @@ window.ReGenIcons = (() => {
     logout: '<path d="M9 4H4v16h5M10 12h11m-4-4 4 4-4 4"/>',
     template: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
     letter: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
+    coin: '<circle cx="12" cy="12" r="9"/><path d="M9 16V8m0 5 6-5m-4 4 4 4"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
     download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
     personal: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
     education: '<path d="m2 8 10-5 10 5-10 5-10-5zm4 3v6c4 3 8 3 12 0v-6M22 8v9"/>',
@@ -353,6 +380,7 @@ window.ReGenIcons = (() => {
     settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
     arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     arrowLeft: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
+    announcement: '<path d="M3 10v4a1 1 0 0 0 1 1h4l10 4V5L8 9H4a1 1 0 0 0-1 1Z"/><path d="m7 15 2 5h3l-2-4m11-6v4"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     retry: '<path d="M20 6v5h-5"/><path d="M19 11a7 7 0 1 0 1 5"/>',
     sparkles: '<path d="m12 3 1.2 3.3L16.5 7.5l-3.3 1.2L12 12l-1.2-3.3-3.3-1.2 3.3-1.2z"/><path d="m18.5 13 0.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/><path d="m6 13 1.1 2.9L10 17l-2.9 1.1L6 21l-1.1-2.9L2 17l2.9-1.1z"/>',
@@ -479,7 +507,12 @@ window.ZeekeAccountMenu = (() => {
     const avatar = document.getElementById('topbar-avatar');
     const logout = document.getElementById('account-menu-logout');
     if (!toggle || !panel || !avatar) return;
-    panel.querySelectorAll('.account-menu-item').forEach(item => {if(!item.querySelector('svg'))item.insertAdjacentHTML('afterbegin',ReGenIcons.icon(item.id === 'account-menu-logout' ? 'logout' : 'personal'));});
+    panel.querySelectorAll('.account-menu-item').forEach(item => {
+      if (item.querySelector('svg')) return;
+      const symbol = item.hasAttribute('data-language-switch') ? 'globe'
+        : item.id === 'account-menu-logout' ? 'logout' : 'personal';
+      item.insertAdjacentHTML('afterbegin', ReGenIcons.icon(symbol));
+    });
 
     if (nameEl) nameEl.textContent = userName || 'User';
     avatar.dataset.initials = initials || 'U';
@@ -488,25 +521,38 @@ window.ZeekeAccountMenu = (() => {
 
     if (!toggle.dataset.accountBound) {
       toggle.dataset.accountBound = 'true';
+      const items = () => [...panel.querySelectorAll('[role="menuitem"]:not([disabled],[hidden])')];
+      const open = (last = false) => {
+        window.dispatchEvent(new CustomEvent('regen:menu-open', {detail:{owner:'account'}}));
+        panel.classList.remove('hidden');
+        toggle.setAttribute('aria-expanded', 'true');
+        const commands = items();
+        (last ? commands.at(-1) : commands[0])?.focus({preventScroll: true});
+      };
       toggle.addEventListener('click', (event) => {
         event.stopPropagation();
-        const isOpen = !panel.classList.contains('hidden');
-        if (!isOpen) window.dispatchEvent(new CustomEvent('regen:menu-open',{detail:{owner:'account'}}));
-        panel.classList.toggle('hidden', isOpen);
-        toggle.setAttribute('aria-expanded', String(!isOpen));
+        if (panel.classList.contains('hidden')) open();
+        else close(toggle, panel);
       });
 
       document.addEventListener('click', () => close(toggle, panel));
       window.addEventListener('regen:menu-open', event => { if (event.detail?.owner !== 'account') close(toggle,panel); });
+      toggle.closest('.account-menu')?.addEventListener('focusout', event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(toggle, panel);
+      });
       toggle.addEventListener('keydown', event => {
         if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
-        event.preventDefault();panel.classList.remove('hidden');toggle.setAttribute('aria-expanded','true');
-        const items=[...panel.querySelectorAll('[role=menuitem]')];(event.key==='ArrowUp'?items.at(-1):items[0])?.focus();
+        event.preventDefault();
+        open(event.key === 'ArrowUp');
       });
       panel.addEventListener('keydown', event => {
         if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
-        event.preventDefault();const items=[...panel.querySelectorAll('[role=menuitem]:not([disabled])')],index=items.indexOf(document.activeElement);
-        const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next]?.focus();
+        event.preventDefault();
+        const commands = items();
+        const index = commands.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? commands.length - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : -1) + commands.length) % commands.length;
+        commands[next]?.focus({preventScroll: true});
       });
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && !panel.classList.contains('hidden')) { close(toggle, panel);toggle.focus(); }
@@ -517,15 +563,16 @@ window.ZeekeAccountMenu = (() => {
         close(toggle,panel);
         const dialog=document.createElement('dialog');signOutDialog=dialog;
         dialog.className='workspace-signout-dialog';dialog.setAttribute('aria-labelledby','workspace-signout-title');
-        dialog.innerHTML='<form><h2 id="workspace-signout-title">Sign out of ReGen?</h2><p>Your session will end. Make sure your latest changes are saved before signing out.</p><p class="workspace-signout-error" role="status"></p><footer><button type="button" class="btn btn-secondary">Cancel</button><button type="submit" class="btn btn-primary">Sign out</button></footer></form>';
+        const copy = key => ZeekeSafe.attr(ReGenText.get('common.' + key));
+        dialog.innerHTML=`<form><h2 id="workspace-signout-title">${copy('signOutTitle')}</h2><p>${copy('signOutHint')}</p><p class="workspace-signout-error" role="status"></p><footer><button type="button" class="btn btn-secondary">${copy('cancel')}</button><button type="submit" class="btn btn-primary">${copy('signOut')}</button></footer></form>`;
         dialog.querySelector('[type="button"]').onclick=()=>dialog.close();
         dialog.addEventListener('close',()=>{dialog.remove();signOutDialog=null;toggle.focus();},{once:true});
         dialog.querySelector('form').onsubmit=async event=>{
           event.preventDefault();const button=dialog.querySelector('[type="submit"]');if(button.disabled)return;
-          button.disabled=true;button.textContent='Signing out…';
+          button.disabled=true;button.textContent=ReGenText.get('common.signingOut');
           const result=await Api.logout();
           if(result.success){window.location.replace('/login');return;}
-          button.disabled=false;button.textContent='Sign out';dialog.querySelector('[role="status"]').textContent=result.message||'Could not sign out. Try again.';
+          button.disabled=false;button.textContent=ReGenText.get('common.signOut');dialog.querySelector('[role="status"]').textContent=result.message||ReGenText.get('common.signOutFailed');
         };
         document.body.append(dialog);dialog.showModal();dialog.querySelector('[type="button"]').focus();
       });

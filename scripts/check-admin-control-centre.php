@@ -2,8 +2,8 @@
 declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require dirname(__DIR__).'/vendor/autoload.php';
-use ReGen\{Config,AdminRepository,AdminAccess,UserRepository,AiQuotaService,FeaturePolicy,SupportRepository,NotificationService,EmailVerificationService,ResumeRepository,CoverLetterRepository,RecoveryService,PasswordResetService,OperationsMonitor,AccountRepository};
-Config::load(dirname(__DIR__));
+use ReGen\{Config,AdminRepository,AdminAccess,AdminAlertService,UserRepository,AiQuotaService,FeaturePolicy,SupportRepository,NotificationService,EmailVerificationService,ResumeRepository,CoverLetterRepository,RecoveryService,PasswordResetService,OperationsMonitor,AccountRepository};
+Config::load(getenv('REGEN_HTTP_FIXTURE_CONFIG') ?: dirname(__DIR__));
 if(!in_array(Config::get('app.env'),['development','test','testing'],true)||!in_array(Config::get('db.host'),['localhost','127.0.0.1','::1'],true))throw new RuntimeException('Checks require a local development database.');
 $connect=static fn(?string $name=null):PDO=>new PDO('mysql:host='.Config::get('db.host').';port='.Config::get('db.port').($name?';dbname='.$name:'').';charset=utf8mb4',(string)Config::get('db.user'),(string)Config::get('db.password'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
 $server=$connect();$name='regen_admin_test_'.bin2hex(random_bytes(6));$server->exec('CREATE DATABASE `'.$name.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');$count=0;$keep=in_array('--keep-fixture',$argv,true);$passed=false;
@@ -19,10 +19,40 @@ try{
     $check(count($access->permissions($super))===count(AdminAccess::MODULES)+1,'Super admin must have all modules.');
     $reject(fn()=>$access->save($delegate,['admins']),'Delegated permissions cannot include admin management.');
     $access->save($delegate,['support']);$check($access->permissions($admins->findById($delegate))===['support'],'Module assignment must persist.');
+    $alerts = new AdminAlertService($db);
+    $alertAccount = $admins->findById($delegate);
+    $seedAlert = $db->prepare('INSERT INTO admin_notifications (admin_id,module,title,body,dedupe_key,read_at) VALUES (?,?,?,?,?,?)');
+    $seedAlert->execute([$delegate,'support','Unread request','Fixture alert','test-clear-unread',null]);
+    $seedAlert->execute([$delegate,'support','Read request','Fixture alert','test-clear-read',gmdate('Y-m-d H:i:s')]);
+    $seedAlert->execute([$delegate,'security','Restricted alert','Fixture alert','test-clear-restricted',null]);
+    $seedAlert->execute([(int) $super['id'],'support','Another inbox','Fixture alert','test-clear-other',null]);
+    $check($access->allows($alertAccount,'/api/admin/alerts','DELETE') && $alerts->inbox($alertAccount)['total']===2,
+        'A scoped administrator can clear their own visible alerts.');
+    $alerts->clear($alertAccount);
+    $alerts->clear($alertAccount);
+    $check($alerts->inbox($alertAccount)['total']===0
+        && (int)$db->query("SELECT COUNT(*) FROM admin_notifications WHERE dedupe_key IN ('test-clear-restricted','test-clear-other') AND removed_at IS NULL")->fetchColumn()===2,
+        'Clearing the inbox hides read and unread alerts while preserving restricted and other accounts’ alerts.');
     $access->save($delegate,[]);$check($access->permissions($admins->findById($delegate))===[],'Revocation must take effect immediately.');
     $check(AdminAccess::moduleForRoute('/api/admin/users/3/delete')==='users'&&AdminAccess::moduleForRoute('/api/admin/settings/ai')==='ai'&&AdminAccess::moduleForRoute('/api/admin/unknown')==='unassigned','Every admin API must map to a module or deny access.');
     $users=new UserRepository($db);$alice=$users->create(['firstName'=>'Amina','lastName'=>'Rahman','email'=>'amina@qa.regen.local','password'=>'Qa-User-567890']);$bob=$users->create(['firstName'=>'Daniel','lastName'=>'Tan','email'=>'daniel@qa.regen.local','password'=>'Qa-User-567890']);
     $uid=(int)$alice['id'];$bid=(int)$bob['id'];$db->prepare('UPDATE users SET email_verified_at=UTC_TIMESTAMP() WHERE id IN (?,?)')->execute([$uid,$bid]);
+    $db->prepare("UPDATE users SET account_status='suspended', email_verified_at=NULL WHERE id=?")->execute([$bid]);
+    $check($admins->users('qa.regen.local',1,25,'suspended','unverified')['total']===1,'Account filters intersect with search.');
+    $check($admins->users('Amina',1,25,'suspended')['total']===0,'An account outside the selected status stays out of results.');
+    $db->prepare("UPDATE users SET account_status='active',email_verified_at=UTC_TIMESTAMP() WHERE id=?")->execute([$bid]);
+    $access->assign($delegate,['capabilities'=>['users.view'],'purpose'=>'Read account records for fixture checks','version'=>0],(int)$super['id']);
+    $reader=$admins->findById($delegate);
+    $check($access->allows($reader,'/api/admin/users/'.$uid.'/sessions','GET')&&!$access->allows($reader,'/api/admin/users/'.$uid.'/sessions/1/revoke','POST'),'A reader may inspect recorded sessions but cannot sign out a device.');
+    $statement=$db->prepare("INSERT INTO account_sessions (user_id,session_hash,device_label,browser_label,ip_hash,last_seen_at) VALUES (?,?,'Fixture phone','Fixture browser',REPEAT('0',64),UTC_TIMESTAMP())");
+    $statement->execute([$uid,str_repeat('a',64)]);$device=(int)$db->lastInsertId();
+    $statement->execute([$uid,str_repeat('b',64)]);$otherDevice=(int)$db->lastInsertId();
+    $accounts=new AccountRepository($db);
+    $reject(fn()=>$accounts->revokeManagedSession($bid,$device,(int)$super['id']),'A session cannot be revoked against a different account.');
+    $check($accounts->revokeManagedSession($uid,$device,(int)$super['id']),'The selected device must be signed out.');
+    $check(!$accounts->revokeManagedSession($uid,$device,(int)$super['id']),'Signing out an already revoked device is idempotent.');
+    $check($db->query('SELECT revoked_at FROM account_sessions WHERE id='.$otherDevice)->fetchColumn()===null,'A device action must leave other sessions intact.');
+    $check((int)$db->query("SELECT COUNT(*) FROM audit_logs WHERE event_type='admin.user_session_revoked'")->fetchColumn()===1,'A device action must generate one audit event.');
     $beforeUser=$admins->userById($uid);$userChange=['firstName'=>'Amina','lastName'=>'Rahman','phone'=>'123456789','status'=>'active','aiTokenLimit'=>null];
     $check($admins->updateUser($uid,$userChange,$beforeUser['version']),'Current account version must save.');
     $reject(fn()=>$admins->updateUser($uid,$userChange,$beforeUser['version']),'A stale account panel must not overwrite a concurrent change.');

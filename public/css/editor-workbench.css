@@ -77,12 +77,15 @@ body.user-workspace.studio-workbench {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.studio-workbench .studio-icon:is(:hover,[aria-pressed="true"],[aria-expanded="true"]) { background: var(--workbench-pane); color: var(--text); }
-.studio-workbench .studio-icon[aria-pressed="true"], .studio-workbench .studio-icon[aria-expanded="true"] { color: var(--primary); }
+.studio-workbench .studio-icon:is([aria-pressed="true"],[aria-expanded="true"]):where(:not(.mochi-header-toggle)) { background: var(--workbench-pane); color: var(--primary); }
+@media (hover: hover) {
+  .studio-workbench .studio-icon:hover:where(:not(:disabled,[aria-disabled="true"])) { background: var(--workbench-pane); color: var(--text); }
+}
 .studio-workbench .studio-icon.studio-primary { background: var(--color-action); color: var(--color-on-action); font-weight: var(--weight-strong); }
-.studio-workbench .studio-icon.studio-primary:hover { background: var(--color-action-hover); }
+.studio-workbench .studio-icon.studio-primary:hover:where(:not(:disabled,[aria-disabled="true"])) { background: var(--color-action-hover); }
 .studio-workbench .studio-icon:disabled { opacity: .55; cursor: default; }
 .studio-workbench .studio-icon[hidden], .studio-workbench .studio-icon[data-package-hidden] { display: none; }
+.builder-page:has(.builder-left.is-final) :is(#studio-save,#studio-review) { display: none; }
 
 body.user-workspace.builder-page.studio-workbench .builder-layout,
 .studio-workbench .studio-start { grid-row: 2; }
@@ -211,6 +214,8 @@ body.builder-page.studio-start-page .workbench-header { display: flex !important
     justify-content: space-between;
     gap: 2px;
   }
+  .builder-page .workbench-tools { flex-wrap: wrap; }
+  .builder-page .studio-commands { margin-inline-start: auto; }
   .studio-workbench .workbench-tools .studio-commands { flex-wrap: nowrap; gap: 2px; }
   .studio-workbench .studio-mobile-modes { gap: 2px; }
   .studio-workbench .studio-mode-switch { padding: 0; gap: 0; background: transparent; }
@@ -343,7 +348,7 @@ body.builder-page.studio-start-page .workbench-header { display: flex !important
   border: 0; border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer;
 }
 .settings-command .ui-icon { width: 19px; height: 19px; }
-.live-appearance-dialog .settings-command:hover,
+.live-appearance-dialog .settings-command:hover:where(:not(:disabled,[aria-disabled="true"])),
 .live-appearance-dialog .settings-command[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
 .live-appearance-dialog #save-document-settings { background: var(--primary); color: var(--on-primary,white); }
 .live-appearance-dialog #toggle-settings-preview { display: none; }

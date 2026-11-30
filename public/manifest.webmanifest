@@ -1,7 +1,7 @@
 {
     "id": "/",
-    "name": "ReGen Resume and Cover Letter Builder",
-    "short_name": "ReGen",
+    "name": "Kerjayaku Resume and Cover Letter Builder",
+    "short_name": "Kerjayaku",
     "description": "Your resume and matching cover letters, in one considered workspace. Powered by Zeeke Software Solution.",
     "lang": "en",
     "start_url": "/login?source=installed",
@@ -15,19 +15,19 @@
     ],
     "icons": [
         {
-            "src": "/img/app-icon-192.png",
+            "src": "/img/app-icon-192.png?v=kerjayaku-k1",
             "sizes": "192x192",
             "type": "image/png",
             "purpose": "any"
         },
         {
-            "src": "/img/app-icon-512.png",
+            "src": "/img/app-icon-512.png?v=kerjayaku-k1",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "any"
         },
         {
-            "src": "/img/app-icon-maskable.png",
+            "src": "/img/app-icon-maskable.png?v=kerjayaku-k1",
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable"
@@ -39,7 +39,7 @@
             "url": "/dashboard",
             "icons": [
                 {
-                    "src": "/img/app-icon-192.png",
+                    "src": "/img/app-icon-192.png?v=kerjayaku-k1",
                     "sizes": "192x192"
                 }
             ]
@@ -49,7 +49,7 @@
             "url": "/cover-letters",
             "icons": [
                 {
-                    "src": "/img/app-icon-192.png",
+                    "src": "/img/app-icon-192.png?v=kerjayaku-k1",
                     "sizes": "192x192"
                 }
             ]
@@ -62,18 +62,18 @@
     "dir": "ltr",
     "screenshots": [
         {
-            "src": "/img/app-preview-wide.jpg",
+            "src": "/img/app-preview-wide.jpg?v=kerjayaku-k1",
             "sizes": "1440x1000",
             "type": "image/jpeg",
             "form_factor": "wide",
-            "label": "ReGen resume editor \u2014 fictional sample"
+            "label": "K-Progress on desktop, with a fictional resume"
         },
         {
-            "src": "/img/app-preview-narrow.jpg",
+            "src": "/img/app-preview-narrow.jpg?v=kerjayaku-k1",
             "sizes": "390x843",
             "type": "image/jpeg",
             "form_factor": "narrow",
-            "label": "ReGen resume editor \u2014 fictional sample"
+            "label": "K-Progress on mobile, with a fictional resume"
         }
     ]
 }

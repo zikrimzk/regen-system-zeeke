@@ -29,23 +29,60 @@ window.ReGenAdminModules = context => {
     const button=form.querySelector('[type="submit"]');
     if (button?.disabled) return;
     const original=button?.textContent;
+    const feedback=form.querySelector('[data-admin-error]');
+    if (feedback) feedback.textContent='';
     if(button){button.disabled=true;button.textContent='Saving…';}
     const response=await api(url,{method,body:JSON.stringify(body)});
     if(button){button.disabled=false;button.textContent=original;}
-    if(!response.success){toast('Could not save',response.message||'Try again.','error',7000);return false;}
+    if(!response.success){
+      if (feedback) feedback.textContent=response.message||'Try again.';
+      else toast('Could not save',response.message||'Try again.','error',7000);
+      return false;
+    }
     toast(success,response.message||'Changes saved.');
     if(after)await after(response); return true;
   }
+  let dialogId=0;
   function dialog(title, body, onSubmit, submitLabel = 'Save changes') {
     const element=document.createElement('dialog'); element.className='control-dialog';
-    element.innerHTML=`<form method="post"><header><div><p class="admin-eyebrow">Administration</p><h2>${safe(title)}</h2></div><button class="dialog-close" type="button" aria-label="Close dialog">×</button></header><div class="control-dialog-body">${body}</div><footer><button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button class="btn btn-primary" type="submit">${safe(submitLabel)}</button></footer></form>`;
-    element.setAttribute('aria-label',title); document.body.append(element);
+    const headingId='admin-dialog-title-'+(++dialogId);
+    const opener=document.activeElement;
+    element.innerHTML=`<form method="post"><header><h2 id="${headingId}" tabindex="-1">${safe(title)}</h2><button class="dialog-close" type="button" aria-label="${safe(ReGenText.get('common.close'))}">×</button></header><div class="control-dialog-body">${body}</div><footer><p class="admin-modal-message" data-admin-error role="alert"></p><div class="admin-dialog-actions"><button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button class="btn btn-primary" type="submit">${safe(submitLabel)}</button></div></footer></form>`;
+    element.setAttribute('aria-labelledby',headingId); document.body.append(element);
     const form=element.querySelector('form');
     const close=()=>element.close();
-    element.querySelector('.dialog-close').onclick=close; element.querySelector('[data-cancel]').onclick=close;
-    element.addEventListener('close',()=>element.remove(),{once:true});
-    form.addEventListener('submit',async event=>{event.preventDefault();if(!form.reportValidity())return;await onSubmit(form,close);});
-    element.showModal(); return element;
+    let submitting=false, lastEdited=null;
+    function requestClose(){
+      if (submitting) return;
+      if (!lastEdited || !element.classList.contains('campaign-management-dialog')) {
+        close(); return;
+      }
+      const warning=form.querySelector('[data-discard-warning]');
+      warning.hidden=false;
+      warning.querySelector('[data-keep-editing]').focus();
+    }
+    element.querySelector('.dialog-close').onclick=requestClose;
+    element.querySelector('[data-cancel]').onclick=requestClose;
+    element.addEventListener('cancel',event=>{event.preventDefault();requestClose();});
+    element.addEventListener('close',()=>{
+      element.remove();
+      if (opener?.isConnected) opener.focus({preventScroll:true});
+    },{once:true});
+    form.addEventListener('input',event=>{lastEdited=event.target;});
+    form.querySelector('[data-keep-editing]')?.addEventListener('click',event=>{
+      event.currentTarget.closest('[data-discard-warning]').hidden=true;
+      (lastEdited || form.querySelector('[data-cancel]')).focus();
+    });
+    form.querySelector('[data-discard-changes]')?.addEventListener('click',close);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if (submitting || form.querySelector('[type="submit"]').hidden || !form.reportValidity()) return;
+      submitting=true;
+      try { await onSubmit(form,close); } finally { submitting=false; }
+    });
+    element.showModal();
+    element.querySelector('h2').focus({preventScroll:true});
+    return element;
   }
 
   async function analytics() {
@@ -148,7 +185,7 @@ window.ReGenAdminModules = context => {
   async function security() {
     const data=await load('security','/api/admin/security');if(!data)return;
     root.innerHTML=`<div class="metric-grid">${metric('Recorded security events',number(data.counts.reduce((n,r)=>n+Number(r.count),0)),'Last 24 hours')}${metric('Temporary network blocks',number(data.blocks.length),'Currently active')}${metric('Monitoring scope','Application','Authentication, request guards and permissions')}</div>`+
-      note('This monitor reports events detected by ReGen. Infrastructure firewall events, operating-system threats, antivirus state and DDoS telemetry require your hosting provider’s monitoring. A network identity can represent several people on a shared connection.')+
+      note('This monitor reports events detected by Kerjayaku. Infrastructure firewall events, operating-system threats, antivirus state and DDoS telemetry require your hosting provider’s monitoring. A network identity can represent several people on a shared connection.')+
       panel('Active restrictions','Temporary network blocks expire automatically.',table(['Network','Reason','Expires',''],data.blocks.map(b=>`<tr><td>${safe(b.label)}</td><td>${safe(b.reason)}</td><td>${safe(formatDate(b.expires_at))}</td><td><button class="table-action" data-unblock="${b.identity_hash}">Remove block</button></td></tr>`).join('')))+
       panel('Security events','Recent sign-in failures, rejected requests and denied administrator actions.',table(['Time','Event','Actor','Network identity',''],data.events.map(e=>`<tr><td>${safe(formatDate(e.created_at))}</td><td>${safe(e.event_type)}</td><td>${safe(e.actor_type)} ${e.actor_id?'#'+Number(e.actor_id):''}</td><td><code>${safe(e.ip_hash.slice(0,12))}</code><small>${safe(e.user_agent)}</small></td><td><button class="table-action" data-block="${e.ip_hash}">Restrict network</button></td></tr>`).join('')));
     insights.mountIncidents(data.incidents || []);
@@ -163,7 +200,7 @@ window.ReGenAdminModules = context => {
     if (h.schema && h.payments) {
       const missing = h.schema.missing.concat(h.payments.missing);
       root.insertAdjacentHTML('beforeend', panel('Schema and payments', 'Read-only checks of this installation.',
-        `<dl class="control-facts"><div><dt>Application schema</dt><dd>${h.schema.ready ? 'Ready' : 'Needs attention'}</dd></div><div><dt>Payment schema</dt><dd>${h.payments.schemaReady ? 'Ready' : 'Needs attention'}</dd></div><div><dt>HitPay configuration</dt><dd>${h.payments.configured ? safe(h.payments.mode) : 'Unavailable'}</dd></div><div><dt>Provider and callback</dt><dd>Awaiting environment verification</dd></div></dl>` +
+        `<dl class="control-facts"><div><dt>Application schema</dt><dd>${h.schema.ready ? 'Ready' : 'Needs attention'}</dd></div><div><dt>Payment schema</dt><dd>${h.payments.schemaReady ? 'Ready' : 'Needs attention'}</dd></div><div><dt>HitPay configuration</dt><dd>${h.payments.configured === null ? 'Managed on the candidate deployment' : h.payments.configured ? safe(h.payments.mode) : 'Unavailable'}</dd></div><div><dt>Provider and callback</dt><dd>Awaiting environment verification</dd></div></dl>` +
         (missing.length ? `<details><summary>Missing schema requirements</summary><ul>${missing.map(item => `<li>${safe(item)}</li>`).join('')}</ul></details>` : '')));
     }
     root.querySelector('#health-refresh').onclick=health;
@@ -198,6 +235,9 @@ window.ReGenAdminModules = context => {
     });
   }
 
+  const adminText = key => ReGenText.get('admin.'+key);
+  const adminCopy = key => safe(adminText(key));
+
   async function enhanceUser(user) {
     const host=document.getElementById('drawer-body');
     const section=document.createElement('section');section.className='drawer-section';section.innerHTML='<h3>Account insight</h3><p>Loading current quota and devices…</p>';host.append(section);
@@ -206,6 +246,19 @@ window.ReGenAdminModules = context => {
     if(!data.success){section.innerHTML='<p>'+safe(data.message)+'</p>';return;}
     section.dataset.userPanel='account';
     section.innerHTML=`<h3>Account operations</h3><div class="drawer-operation-grid"><button type="button" class="drawer-operation" data-user-reset><strong>Send password reset</strong><span>Email a single-use link to the verified account.</span></button>${!user.email_verified_at?'<button type="button" class="drawer-operation" data-user-verify><strong>Resend verification</strong><span>Send a fresh email verification link.</span></button>':''}</div>${context.can('recovery.manage')?'<button type="button" class="btn btn-secondary control-user-snapshot" data-user-snapshot>Create document recovery point</button>':''}${context.admin()?.role==='super_admin'?'<button type="button" class="btn btn-danger control-user-snapshot" data-user-delete>Permanently delete account</button>':''}`;
+    const record = document.createElement('section');
+    record.className = 'drawer-section';
+    const lastSeen = data.sessions?.[0]?.last_seen_at;
+    const facts = [
+      ['Account', '#'+Number(user.id)],
+      [adminText('userVerification'), adminText(data.user.email_verified_at ? 'userVerified' : 'userUnverified')],
+      [adminText('userLastDevice'), lastSeen ? formatDate(lastSeen) : adminText('userNoDeviceActivity')],
+      [adminText('userResumeCount'), number(data.resumes?.length ?? 0)],
+      [adminText('userLetterCount'), number(data.coverLetters?.length ?? 0)],
+    ];
+    record.innerHTML = `<h3>${adminCopy('userOverview')}</h3><dl class="control-facts">` +
+      facts.map(([label,value])=>`<div><dt>${safe(label)}</dt><dd>${safe(value)}</dd></div>`).join('')+'</dl>';
+    host.insertBefore(record,host.querySelector('.admin-section-label'));
     const quota=document.createElement('section');quota.className='drawer-section';quota.dataset.userPanel='ai';quota.innerHTML=`<h3>Current AI allowance</h3><p>${number(data.quota.used)} base tokens used · ${number(data.quota.remaining)} total tokens remaining</p><p>${data.quota.renewable===false?'This account uses a fixed base allowance.':'Base tokens renew according to the system policy.'}</p>`;host.append(quota);
     if(!context.can('users.manage'))section.querySelectorAll('[data-user-reset],[data-user-verify]').forEach(button=>button.disabled=true);
     for(const [selector,operation,title] of [['[data-user-reset]','password-reset','Send password reset?'],['[data-user-verify]','verification','Resend email verification?']])section.querySelector(selector)?.addEventListener('click',()=>openConfirmation({title,message:'An email will be sent to '+user.email+'.',submitLabel:'Send email',type:'standard',onConfirm:async()=>{const result=await api('/api/admin/users/'+user.id+'/'+operation,{method:'POST',body:'{}'});if(!result.success)throw new Error(result.message);toast('Email accepted',result.message);}}));
@@ -248,7 +301,54 @@ window.ReGenAdminModules = context => {
     const revoke=document.getElementById('revoke-user-sessions');if(revoke){revoke.classList.add('control-user-snapshot');panels.devices.append(revoke);}
     for(const element of panels.account.querySelectorAll('.drawer-operation-grid'))if(!element.children.length)element.parentElement.remove();
     const deviceList=document.createElement('section');deviceList.className='drawer-section';panels.devices.prepend(deviceList);
-    const devices=async(page=1)=>{deviceList.innerHTML='<p>Loading recorded devices…</p>';const data=await api('/api/admin/users/'+user.id+'/sessions?page='+page);if(!deviceList.isConnected)return;if(!data.success){deviceList.innerHTML='<p>'+safe(data.message)+'</p>';return;}deviceList.innerHTML='<h3>Sign-in devices</h3><p>Browser and device labels are inferred from sign-in requests.</p>'+`<div class="control-device-list">${data.items.map(item=>`<div><strong>${safe(item.device_label+' · '+item.browser_label)}</strong><small>${safe(formatDate(item.last_seen_at))} · ${item.revoked_at?'Signed out':'Not revoked'}</small></div>`).join('')||'<p>No recorded devices.</p>'}</div><nav class="admin-pagination"><button type="button" class="btn btn-secondary" data-prev ${page<=1?'disabled':''}>Previous</button><span>Page ${page} of ${Math.max(1,Math.ceil(data.total/10))}</span><button type="button" class="btn btn-secondary" data-next ${page*10>=data.total?'disabled':''}>Next</button></nav>`;deviceList.querySelector('[data-prev]').onclick=()=>devices(page-1);deviceList.querySelector('[data-next]').onclick=()=>devices(page+1);};devices();
+    let deviceRequest = 0;
+    async function devices(page=1, returnFocus=false) {
+      const token = ++deviceRequest;
+      deviceList.setAttribute('aria-busy','true');
+      deviceList.innerHTML = `<p role="status">${adminCopy('deviceLoading')}</p>`;
+      const data = await api('/api/admin/users/'+user.id+'/sessions?page='+page);
+      if (token!==deviceRequest || !deviceList.isConnected) return;
+      deviceList.setAttribute('aria-busy','false');
+      if (!data.success) {
+        deviceList.innerHTML = `<p role="status">${safe(data.message)}</p><button type="button" class="btn btn-secondary" data-retry-devices>Retry</button>`;
+        deviceList.querySelector('[data-retry-devices]').onclick = () => devices(page,true);
+        return;
+      }
+      const labels = {signed_out:'deviceSignedOut',expired:'deviceExpired',not_revoked:'deviceRecorded'};
+      const canRevoke = context.can('users.manage');
+      const rows = data.items.map(item=>`<div class="managed-device">
+        <div><strong>${safe(item.device_label+' · '+item.browser_label)}</strong>
+        <small>${safe(formatDate(item.last_seen_at))} · ${adminCopy(labels[item.state] || 'deviceUnknown')}</small></div>
+        ${canRevoke && item.state==='not_revoked'?`<button type="button" class="btn btn-secondary" data-revoke-device="${Number(item.id)}">${adminCopy('deviceSignOut')}</button>`:''}
+      </div>`).join('');
+      deviceList.innerHTML = `<h3 tabindex="-1">${adminCopy('deviceTitle')}</h3>
+        <div class="control-device-list">${rows||`<p>${adminCopy('deviceEmpty')}</p>`}</div>
+        ${data.total>data.pageSize?`<nav class="admin-pagination" aria-label="Device pages">
+          <button type="button" class="btn btn-secondary" data-prev ${data.page<=1?'disabled':''}>Previous</button>
+          <span>Page ${data.page} of ${Math.ceil(data.total/data.pageSize)}</span>
+          <button type="button" class="btn btn-secondary" data-next ${data.page*data.pageSize>=data.total?'disabled':''}>Next</button></nav>`:''}`;
+      deviceList.querySelector('[data-prev]')?.addEventListener('click',()=>devices(data.page-1,true));
+      deviceList.querySelector('[data-next]')?.addEventListener('click',()=>devices(data.page+1,true));
+      deviceList.querySelectorAll('[data-revoke-device]').forEach(button=>{
+        const session = data.items.find(item=>String(item.id)===button.dataset.revokeDevice);
+        const name = session.device_label+' · '+session.browser_label;
+        button.setAttribute('aria-label',adminText('deviceSignOut')+' · '+name);
+        button.onclick = () => openConfirmation({
+          title:adminText('deviceSignOutTitle'),
+          message:adminText('deviceSignOutHelp').replace('{device}',name),
+          submitLabel:adminText('deviceSignOut'),type:'standard',
+          onConfirm:async()=>{
+            const result = await api('/api/admin/users/'+user.id+'/sessions/'+session.id+'/revoke',{method:'POST',body:'{}'});
+            if (!result.success) throw new Error(result.message);
+            toast(adminText(result.revoked?'deviceSignedOut':'deviceAlreadySignedOut'));
+            await devices(data.page,true);
+          },
+        });
+      });
+      if (returnFocus) requestAnimationFrame(()=>deviceList.querySelector('h3')?.focus({preventScroll:true}));
+    }
+    revoke?.addEventListener('admin:sessions-revoked',()=>devices(1,true));
+    devices();
     if(panels.activity){
       const activity=async(page=1)=>{
         if(!context.can('audit.view')){panels.activity.innerHTML='<section class="drawer-section"><h3>Account activity</h3><p>Activity log read access is required to inspect account events.</p></section>';return;}
@@ -265,5 +365,12 @@ window.ReGenAdminModules = context => {
   const insights=window.ReGenAdminInsights({...context,dialog,submit,panel,table,field,note,metric});
   const templateViews=window.ReGenAdminTemplates({...context,dialog,submit,panel,table,field,note,metric});
   const campaignViews=window.ReGenAdminCampaigns({...context,dialog,submit,panel,table,field,note,metric});
-  return {refreshSupport:()=>currentTicket?ticketDetail(Number(currentTicket.id),currentMessagePage,true):support(),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),...campaignViews,analytics,features,notifications,support,security,health,recovery,...insights.views,...templateViews,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings,enhanceUser:async user=>{await enhanceUser(user);await insights.enhanceUser(user);await organizeUser(user);}};
+  return {refreshSupport:()=>currentTicket?ticketDetail(Number(currentTicket.id),currentMessagePage,true):support(),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),...campaignViews,analytics,features,notifications,support,security,health,recovery,...insights.views,...templateViews,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings,enhanceUser:async user=>{
+    const drawer = document.getElementById('admin-drawer');
+    const sameAccount = () => drawer.open && drawer.dataset.id === String(user.id);
+    await enhanceUser(user);
+    if (!sameAccount()) return;
+    await insights.enhanceUser(user);
+    if (sameAccount()) await organizeUser(user);
+  }};
 };

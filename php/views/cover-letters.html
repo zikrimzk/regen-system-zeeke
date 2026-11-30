@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="/css/main.css?v=20261105r15"><link rel="stylesheet" href="/css/workspace.css?v=20261105r15">
   <meta name="robots" content="noindex,nofollow">
   <link rel="stylesheet" href="/css/product.css?v=20261105r15">
-  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ReGen"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="{{BRAND_NAME}}"><meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/appearance.css?v=20261105r15">
@@ -97,7 +97,7 @@
             <button type="button" class="studio-icon" data-close-library title="{{i18n.common.close}}" hidden>{{icon.close}}<span class="sr-only">{{i18n.common.close}}</span></button>
           </div>
         </header>
-        <label class="letter-search-label" id="letter-search-field" for="letter-search" hidden><span class="sr-only">{{i18n.letter.find}}</span><input type="search" id="letter-search" placeholder="{{i18n.letter.search}}"></label>
+        <label class="letter-search-label" id="letter-search-field" for="letter-search" hidden>{{icon.search}}<span class="sr-only">{{i18n.letter.find}}</span><input type="search" id="letter-search" placeholder="{{i18n.letter.search}}" enterkeyhint="search"></label>
         <button type="button" class="letter-title-toggle" id="letter-full-titles" aria-pressed="false" hidden>{{i18n.letter.fullTitles}}</button>
         <div class="letter-list" id="letter-list"></div>
         <nav class="letter-pagination" id="letter-pagination" aria-label="{{i18n.letter.libraryPages}}" hidden></nav>

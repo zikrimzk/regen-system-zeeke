@@ -10,7 +10,7 @@ final class AdminRoutes
         // [path pattern below /api/admin, HTTP methods, required capabilities]
         ['/me|/alerts|/preferences|/work-queues', 'GET', []],
         ['/alerts/read|/auth/logout|/session/active', 'POST', []],
-        ['/alerts/\d+', 'DELETE', []],
+        ['/alerts(?:/\d+)?', 'DELETE', []],
         ['/password|/profile|/preferences', 'PUT', []],
         ['/dashboard', 'GET', ['overview.view']],
         ['/reports', 'GET', ['reports.view']],
@@ -19,6 +19,7 @@ final class AdminRoutes
         ['/users|/users/\d+(?:/sessions|/bonus|/packages)?', 'GET', ['users.view']],
         ['/users/\d+/export', 'GET POST', ['users.export']],
         ['/users|/users/\d+/(?:verification|password-reset|delete|revoke-sessions|reset-quota)', 'POST', ['users.manage']],
+        ['/users/\d+/sessions/\d+/revoke', 'POST', ['users.manage']],
         ['/users/\d+', 'PATCH', ['users.manage']],
         ['/users/\d+/bonus', 'POST', ['users.manage', 'ai.manage']],
         ['/users/\d+/packages/catalogue', 'GET', ['users.view', 'users.packages']],

@@ -64,7 +64,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   const proofToggle = document.getElementById('letter-proof-toggle');
   const proof = LiveDocumentPreview.create(document.getElementById('letter-working-paper'), Api.letterDraftPdf);
-  const fullProof = LiveDocumentPreview.create(document.getElementById('letter-pdf-pages'), Api.letterDraftPdf);
+  let reviewedLetter;
+  const fullProof = LiveDocumentPreview.create(document.getElementById('letter-pdf-pages'), Api.letterDraftPdf, (payload, revision) => {
+    reviewedLetter = {id: activeId, body: JSON.stringify(payload.letter), revision};
+  });
   const reading = document.getElementById('letter-writing-mode');
   const previewButton = document.getElementById('preview-letter');
   const workbench = document.getElementById('main-content');
@@ -106,9 +109,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   function draftPdf() {
     const {job_description, company_details, ...letter} = data();
-    return {letter, appearance: resume?.appearance};
+    return {letter};
   }
-  function updateProof(immediate = false) {
+  function updateProof(immediate = false, force = false) {
     if (!previewReady) return;
     const allowed = signedIn && LiveDocumentPreview.allowed();
     const focused = document.body.classList.contains('studio-focus-mode');
@@ -125,8 +128,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     proofToggle.setAttribute('aria-expanded', String(!previewPanel.hidden));
     accessNote.hidden = allowed;
     if (!allowed || previewPanel.hidden) proof.clear();
-    else if (!previewDialog.open) proof.update(draftPdf(), {immediate});
-    if (allowed && previewDialog.open) fullProof.update(draftPdf(), {immediate});
+    else if (!previewDialog.open) proof.update(draftPdf(), {immediate, force});
+    if (allowed && previewDialog.open) fullProof.update(draftPdf(), {immediate, force});
   }
   proofToggle.addEventListener('click', () => {
     if (focusToggle.getAttribute('aria-pressed') === 'true') {
@@ -246,11 +249,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateProof(true);
     document.dispatchEvent(new Event('regen:letter-loaded'));
   }
-  async function refreshList() {
-    const result = await Api.listCoverLetters();
+
+  window.ReGenMochiLetter = {
+    context: () => signedIn && previewReady ? {id:Number(activeId || 0), body:value('body')} : null,
+    canNavigate: () => !dirty && !busy,
+    async apply(proposal, request, original) {
+      if (proposal.documentId !== Number(activeId || 0) || !previewReady || busy || !signedIn) return {reason:'dirty'};
+      const body = form.elements.namedItem('body');
+      if (!proposal.token) {
+        if (activeId || dirty || body.value !== (original ?? '')) return {reason:'dirty'};
+        const editable=['company','role','job_description','company_details','body'];
+        for (const name of editable) {
+          if (typeof proposal.fields[name]!=='string') continue;
+          const field=form.elements.namedItem(name);
+          field.value=proposal.fields[name];
+          field.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+        return {success:true, draft:true};
+      }
+      if (dirty || body.value !== proposal.previous) return {reason:'dirty'};
+      setBusy(true);
+      try {
+        const result = await request();
+        if (result.success) {
+          body.value = result.data;
+          for (const name of ['company','role','job_description','company_details']) {
+            if (typeof result.letterFields?.[name]==='string') form.elements.namedItem(name).value=result.letterFields[name];
+          }
+          savedFingerprint = fingerprint(data());
+          revision++;
+          updateDraftLabel();
+          updateWordCount();
+          updateProof(true);
+          void refreshList();
+        }
+        return result;
+      } finally {
+        setBusy(false);
+      }
+    },
+  };
+  async function refreshList(signal) {
+    const result = await Api.listCoverLetters(signal);
+    if (signal?.aborted) return;
     if (!result.success) throw new Error(result.message || 'Unable to load cover letters.');
     letters = result.data || [];
     template = result.template || template;
+    if (result.settings && JSON.stringify(result.settings) !== JSON.stringify(resume)) {
+      resume = result.settings;
+      updateProof(true, true);
+    }
     renderList();
   }
   async function save() {
@@ -422,20 +470,31 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('download-letter').onclick = async () => {
     if (busy) return;
+    let refreshPreview = false;
     setBusy(true);
     try {
       if (!value('body')) { status('Write your letter or apply a ReGen suggestion before downloading.', true); return; }
       if (!await save()) return;
-      const response = await (window.ReGenTokens?.fetch||fetch)(`/api/cover-letters/${activeId}/pdf`, { credentials: 'same-origin' });
+      const expected = reviewedLetter?.id === activeId && reviewedLetter.body === JSON.stringify(draftPdf().letter) ? reviewedLetter.revision : '';
+      const response = await (window.ReGenTokens?.fetch||fetch)(`/api/cover-letters/${activeId}/pdf`, {
+        credentials: 'same-origin', cache:'no-store', headers: expected ? {'X-Document-Revision':expected} : {},
+      });
       if (!response.ok) {
         if (response.status === 401) window.dispatchEvent(new CustomEvent('regen:session-expired'));
         const details = await response.json().catch(() => ({}));
+        if (details.code === 'DOCUMENT_CHANGED') {
+          reviewedLetter = null;
+          refreshPreview = true;
+        }
         throw new Error(details.message || 'Unable to download this letter. Please try again.');
       }
       if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The server did not return a PDF. Please try again.');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a'); link.href = url; link.download = (response.headers.get('content-disposition')||'').match(/filename="([^"]+)"/i)?.[1]||'Cover_Letter.pdf'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) { status(error.message, true); } finally { setBusy(false); }
+    } catch (error) { status(error.message, true); } finally {
+      setBusy(false);
+      if (refreshPreview && !previewDialog.open && !previewButton.disabled) previewButton.click();
+    }
   };
   function applyAiStatus(ai) {
     aiAvailable = ai.success && ai.enabled === true;
@@ -462,7 +521,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const appearance = document.getElementById('letter-design-settings');
     DocumentSettings.init({
       button:appearance, read:() => resume, letterDraft:data, template:() => template,
-      apply:settings => { Object.assign(resume, settings); updateProof(true); status(''); },
+      apply:settings => { Object.assign(resume, settings); updateProof(true, true); status(''); },
     });
     document.getElementById('letter-workspace').hidden = false;
     quickTools.hidden = false;
@@ -474,12 +533,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     const missingDraft = /^\d+$/.test(requested) && !result.studio.letter;
     status(missingDraft ? label('letter.libraryNoMatches') : '', missingDraft);
   } catch (error) { status(error.message || label('letter.loadError'), true); retryLoad.hidden = false; }
-  let liveRefresh;
-  window.addEventListener('offline', () => { if (dirty) saveState.textContent = label('letter.offlineState'); });
+  let liveRefresh, liveRequest;
+  function stopLiveRefresh() {
+    clearTimeout(liveRefresh);
+    liveRequest?.abort();
+  }
+  window.addEventListener('offline', () => {
+    stopLiveRefresh();
+    if (dirty) saveState.textContent = label('letter.offlineState');
+  });
   window.addEventListener('online', () => { scheduleSave(); updateProof(true); });
   window.addEventListener('regen:session-expired', () => {
     signedIn = false;
     clearTimeout(saveTimer);
+    stopLiveRefresh();
     if (previewDialog.open) previewDialog.close();
     updateProof();
     if (dirty) saveState.textContent = label('letter.sessionState');
@@ -504,19 +571,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (topic && !['documents','profile'].includes(topic)) return;
     clearTimeout(liveRefresh);
     liveRefresh = setTimeout(async () => {
-      if (busy || saveRequest) return;
+      if (busy || saveRequest || !signedIn || !navigator.onLine) return;
+      liveRequest?.abort();
+      const request = new AbortController();
+      liveRequest = request;
+      const {signal} = request;
       try {
-        await refreshList();
-        if (activeId && !dirty && !busy) {
+        await refreshList(signal);
+        if (!signal.aborted && activeId && !dirty && !busy) {
           const currentRevision = revision;
           const currentId = activeId;
-          const current = await Api.getCoverLetter(currentId);
-          if (current.success && currentId === activeId && revision === currentRevision && !dirty && !busy
+          const current = await Api.getCoverLetter(currentId, signal);
+          if (!signal.aborted && current.success && currentId === activeId && revision === currentRevision && !dirty && !busy
             && fingerprint(current.data) !== savedFingerprint) loadLetter(current.data);
         }
-      } catch (error) { status(error.message, true); }
+      } catch (error) {
+        if (!signal.aborted) status(error.message, true);
+      } finally {
+        if (liveRequest === request) liveRequest = null;
+      }
     }, 150);
   };
-  window.addEventListener('regen:live-change',updateLetters);window.addEventListener('regen:reconcile',updateLetters);window.addEventListener('pagehide',()=>clearTimeout(liveRefresh));
+  window.addEventListener('regen:live-change',updateLetters);
+  window.addEventListener('regen:reconcile',updateLetters);
+  window.addEventListener('pagehide',stopLiveRefresh);
 
 });

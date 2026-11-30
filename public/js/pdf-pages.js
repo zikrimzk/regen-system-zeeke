@@ -83,7 +83,7 @@ window.PdfPages = (() => {
     state.densityQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
     state.densityQuery.addEventListener('change', state.onDensity, {once: true});
   }
-  async function render(container, source, {zoom = 1, scrollRoot = null, onPageCount = null} = {}) {
+  async function render(container, source, {zoom = 1, scrollRoot = null, onPageCount = null, onRevision = null} = {}) {
     if (!container) return; clear(container);
     const state = {container, abort: new AbortController(), pdf: null, loading: null, renderTask: null,
       items: [], zoom: safeZoom(zoom), rendering: true, dirty: false, timer: null, resize: null, onResize: null,
@@ -95,10 +95,11 @@ window.PdfPages = (() => {
       if(!library){const attempt=libraryAttempts++;library=import('/lib/pdfjs/pdf.min.mjs?v='+encodeURIComponent(libraryVersion)+(attempt?'&retry='+attempt:'')).catch(error=>{library=null;throw error;});}
       const pdfjs = await library; if (!current(state)) return;
       pdfjs.GlobalWorkerOptions.workerSrc = '/lib/pdfjs/pdf.worker.min.mjs?v='+encodeURIComponent(libraryVersion);
-      let data = source;
+      let data = source, revision = null;
       if (typeof source === 'string') {
         const response = await (window.ReGenTokens?.fetch||fetch)(source, {credentials: 'same-origin', cache: 'no-store', signal: state.abort.signal});
         if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The preview could not be loaded. Please try again.');
+        revision = response.headers.get('X-Document-Revision');
         data = new Uint8Array(await response.arrayBuffer());
       }
       if (!current(state)) return;
@@ -146,13 +147,14 @@ window.PdfPages = (() => {
         status.textContent = number === state.pdf.numPages ? '' : `Preparing page ${number + 1} of ${state.pdf.numPages}…`;
       }
       status.remove();
+      onRevision?.(revision);
       return true;
     } catch (error) {
       if (!current(state)) return;
       console.error('PDF preview failed:',error);
       status.textContent = 'The PDF preview could not be loaded. Try again or reopen the document.';
       const retry = document.createElement('button'); retry.className = 'btn btn-secondary'; retry.textContent = 'Retry preview';
-      retry.onclick = () => render(container, source, {zoom: state.zoom, scrollRoot, onPageCount}); container.append(retry);
+      retry.onclick = () => render(container, source, {zoom: state.zoom, scrollRoot, onPageCount, onRevision}); container.append(retry);
     } finally {
       state.rendering = false;
       if (current(state)) {

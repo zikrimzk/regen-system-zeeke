@@ -65,7 +65,7 @@ final class Application
             $appUrl,
             (string) Config::get('app.env', 'production'),
             (string) Config::get('mail.from_email', ''),
-            (string) Config::get('mail.from_name', 'ReGen'),
+            Brand::display((string) Config::get('mail.from_name', Brand::PRODUCT)),
             (string) Config::get('mail.reply_to', ''),
             (int) Config::get('email_verification.ttl', 3600),
             null,
@@ -130,10 +130,6 @@ final class Application
             && (Session::authenticated() || Session::adminAuthenticated())
         ) {
             Http::requireCsrfToken(Session::csrfToken());
-        }
-
-        if (in_array($method, ['GET', 'HEAD'], true) && $path === '/favicon.ico') {
-            Http::redirect('/img/favicon-logo.png', 308);
         }
 
         if ($method === 'GET' && $path === '/api/health') {
@@ -383,18 +379,47 @@ final class Application
         $chatAllowed = $account['mode'] !== 'play-only' && ($unlimited || ($chatBenefit['uses'] ?? 0) > 0);
         $access = $legacy || isset($benefits[MochiPolicy::PLAY]) || $chatBenefit !== null;
         $profiles = new MochiProfile($this->db);
-        $coach = $this->mochiCoach ?? new MochiCoach(new OpenAIService(
-            (string) Config::get('openai.api_key', ''),
-            (string) Config::get('mochi.model', MochiCoach::DEFAULT_MODEL),
-        ));
+        $conversations = new MochiConversation($this->db);
+        $coach = $this->mochiCoach;
+        if ($coach === null) {
+            $apiKey = (string) Config::get('openai.api_key', '');
+            $model = (string) Config::get('mochi.model', MochiCoach::DEFAULT_MODEL);
+            $agentModel = (string) Config::get('mochi.agent_model', $model);
+            $coach = new MochiCoach(
+                new OpenAIService($apiKey, $model),
+                $agentModel === $model ? null : new OpenAIService($apiKey, $agentModel),
+            );
+        }
         if ($path === '/api/mochi/status' && $method === 'GET') {
+            $memoryAvailable = $access && $conversations->available();
             Http::json(['success'=>true, 'access'=>$access, 'available'=>$available, 'chatAllowed'=>$chatAllowed,
                 'health'=>$settings['health'], 'autoplay'=>$settings['autoplay'], 'sound'=>$settings['sound'],
                 'scheduled'=>$settings['start'] !== '',
                 'editorReactions'=>$settings['editorReactions'], 'playOnly'=>$account['mode']==='play-only',
                 'pace'=>$settings['pace'],'naps'=>$settings['naps'],'liveFeedback'=>$settings['liveFeedback'],'feedbackSeconds'=>$settings['feedbackSeconds'],
                 'liveAvailable'=>$chatAllowed && $dailyTokens > 0 && $settings['dailyBudget'] > 0 && $coach->enabled(),
-                'profile'=>$access ? $profiles->get($userId) : null, 'csrfToken'=>Session::csrfToken()]);
+                'profile'=>$access ? $profiles->get($userId) : null, 'csrfToken'=>Session::csrfToken(),
+                'chatScope'=>$access ? MochiDocumentActions::chatScope($userId) : null,
+                'memoryAvailable'=>$memoryAvailable,
+                'conversation'=>$memoryAvailable ? MochiConversation::view($conversations->find($userId)) : null,
+                'publicLookup'=>$chatAllowed && Config::get('mochi.public_lookup', false),
+                'daily'=>$chatAllowed ? $policy->allowance($userId,$dailyTokens,$settings['dailyBudget']) : null,
+                'documentGeneration'=>DocumentWriteGuard::generation($this->db, $userId)]);
+        }
+        if ($path === '/api/mochi/conversation' && $method === 'PUT') {
+            if (Http::contentLength() > 1024) Http::json(['success'=>false], 413);
+            $enabled = Http::jsonBody()['enabled'] ?? null;
+            if (!is_bool($enabled)) Http::json(['success'=>false], 422);
+            RateLimiter::enforce('mochi-conversation-minute', (string)$userId, 15, 60);
+            $memoryAvailable = $conversations->available();
+            if (!$enabled) {
+                if ($memoryAvailable) $conversations->clear($userId);
+                unset($_SESSION['mochiProposalKey']);
+                Http::json(['success'=>true,'conversation'=>null,'chatScope'=>$access ? MochiDocumentActions::chatScope($userId) : null]);
+            }
+            if (!$memoryAvailable) Http::json(['success'=>false,'reason'=>'unavailable'],503);
+            if (!$available || !$chatAllowed) Http::json(['success'=>false,'reason'=>'chat_package'],403);
+            Http::json(['success'=>true,'conversation'=>MochiConversation::view($conversations->enable($userId))]);
         }
         if (!$available) Http::json(['success'=>false, 'reason'=>'unavailable'], 503);
         if (!$access) Http::json(['success'=>false, 'reason'=>'package'], 403);
@@ -411,12 +436,63 @@ final class Application
             } catch (\DomainException $error) {
                 Http::json(['success'=>false, 'message'=>$error->getMessage()],422);
             }
+            if (($body['action'] ?? null) === 'forget') {
+                if ($conversations->available()) $conversations->clear($userId);
+                unset($_SESSION['mochiProposalKey']);
+            }
             Http::json(['success'=>true, 'profile'=>$profile]);
         }
+        if ($path === '/api/mochi/apply' && $method === 'POST') {
+            if ($account['mode'] === 'play-only' || (!$legacy && $chatBenefit === null)) {
+                Http::json(['success'=>false, 'reason'=>'chat_package'], 403);
+            }
+            RateLimiter::enforce('mochi-apply-minute', (string)$userId, 15, 60);
+            $lock = "CONCAT('regen:mochi:', LEFT(SHA2(DATABASE(),256),16), ':', $userId)";
+            if ((int)$this->db->query("SELECT GET_LOCK($lock,0)")->fetchColumn() !== 1) {
+                Http::json(['success'=>false,'reason'=>'busy'],409);
+            }
+            try {
+                $result = (new MochiDocumentActions($this->db, $this->resumes))->apply($userId, Http::jsonBody(), MochiDocumentActions::sessionKey());
+            } finally {
+                $this->db->query("SELECT RELEASE_LOCK($lock)")->fetchColumn();
+            }
+            $reason = $result['reason'] ?? null;
+            Http::json(['success'=>$reason === null, ...$result], match ($reason) {
+                null=>200, 'access'=>403, 'stale','expired','busy'=>409, default=>422,
+            });
+        }
         if ($method !== 'POST' || !in_array($path,['/api/mochi/comment','/api/mochi/chat'],true)) Http::json(['success'=>false], 404);
-        if (!$chatAllowed) Http::json(['success'=>false, 'reason'=>'chat_package'], 403);
         $isChat = $path === '/api/mochi/chat';
         $responseKey = $isChat ? 'reply' : 'comment';
+        $body = Http::jsonBody();
+        $memoryRequest = $isChat && array_key_exists('conversationId', $body);
+        $stored = null;
+        $fingerprint = '';
+        $requestId = '';
+        if ($memoryRequest) {
+            $id = $body['conversationId'];
+            $requestId = $body['requestId'] ?? null;
+            if (($body['intent'] ?? '') !== 'agent' || !is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id)
+                || !is_string($requestId) || !preg_match('/^[a-f0-9]{32}$/D', $requestId)
+                || !is_int($body['conversationRevision'] ?? null) || $body['conversationRevision'] < 0) {
+                Http::json(['success'=>false],422);
+            }
+            if (!$conversations->available()) Http::json(['success'=>false,'reason'=>'unavailable'],503);
+            $stored = $conversations->find($userId);
+            if (($stored['id'] ?? null) !== $id) Http::json(['success'=>false,'reason'=>'conversation_changed'],409);
+            $requestContext = array_intersect_key($body, array_flip([
+                'message','screen','section','resumeId','letterId','useSavedResume','focusField','lastPassage','language',
+            ]));
+            ksort($requestContext);
+            $fingerprint = hash('sha256', json_encode($requestContext, JSON_THROW_ON_ERROR));
+            $receipt = $stored['state']['receipts'][$requestId] ?? null;
+            if ($receipt !== null) {
+                if ($receipt['fingerprint'] !== $fingerprint) Http::json(['success'=>false,'reason'=>'request_conflict'],409);
+                Http::json(['success'=>true,...$receipt['response'],'conversation'=>MochiConversation::view($stored)]);
+            }
+            if ($stored['revision'] !== $body['conversationRevision']) Http::json(['success'=>false,'reason'=>'conversation_changed'],409);
+        }
+        if (!$chatAllowed) Http::json(['success'=>false, 'reason'=>'chat_package'], 403);
         $profile = $profiles->get($userId);
         if ((int)($profile['napUntil'] ?? 0)>time()) {
             Http::json(['success'=>false, 'reason'=>'nap'],409);
@@ -424,14 +500,57 @@ final class Application
         if ($profile['asleep'] || (!$isChat && (!$profile['live'] || !$settings['liveFeedback']))) {
             Http::json(['success'=>false, 'reason'=>$profile['asleep'] ? 'asleep' : 'off'],409);
         }
-        if (!$coach->enabled()) Http::json(['success'=>true, $responseKey=>null, 'reason'=>'unavailable']);
-        if ($dailyTokens === 0 || $settings['dailyBudget'] === 0) Http::json(['success'=>true, $responseKey=>null, 'reason'=>'daily']);
-        $input = $isChat ? MochiCoach::chatInput(Http::jsonBody()) : MochiCoach::input(Http::jsonBody());
+        if ($stored !== null) $body['history'] = $stored['state']['turns'] ?? [];
+        $input = $isChat ? MochiCoach::chatInput($body) : MochiCoach::input($body);
         if ($input === null) Http::json(['success'=>false], 422);
-        if ($isChat && !(isset($input['conversation']) ? MochiCoach::conversationRequest($input) : MochiCoach::writingRequest($input))) {
+        if ($isChat && !((isset($input['agent']) || isset($input['conversation'])) ? MochiCoach::conversationRequest($input) : MochiCoach::writingRequest($input))) {
             Http::json(['success'=>true,'reply'=>null,'reason'=>'local']);
         }
-        RateLimiter::enforce($isChat ? 'mochi-chat-minute' : 'mochi-user-minute', (string)$userId, $isChat ? 10 : 1, $isChat ? 60 : $settings['feedbackSeconds']);
+        $documents = isset($input['agent']) ? new MochiDocumentActions($this->db, $this->resumes) : null;
+        if ($stored !== null) {
+            $input['task'] = $stored['state']['task'] ?? [];
+            $input['suspendedTasks'] = array_values($stored['state']['suspended'] ?? []);
+        } elseif ($documents) {
+            $input['task'] = MochiTaskState::unseal($body['taskSeal'] ?? null, MochiDocumentActions::sessionKey());
+        }
+        $requested = $input['requestedSection'] ?? null;
+        if ($documents && empty($input['agentResumeId']) && $input['screen'] !== 'builder' && $input['screen'] !== 'cover-letters'
+            && MochiTaskState::isTarget($input['task'], $requested, null, $input['agentLetterId'])) {
+            $input['agentResumeId'] = $input['task']['resumeId'];
+        }
+        $targets = $documents?->targets($userId,$input);
+        if (!empty($input['agentResumeId']) && !$targets['resume']) Http::json(['success'=>false,'reason'=>'target_access'],403);
+        if ($documents && $targets['resume']) $input['agentResumeId'] ??= (int)$targets['resume']['id'];
+        $navigation = $requested && $documents ? $documents->navigation($requested,$targets,$userId) : null;
+        $localResult = null;
+        if ($requested === 'review') {
+            RateLimiter::enforce('mochi-local-minute',(string)$userId,20,60);
+            $language = $profile['language'] === 'auto' ? $input['language'] : $profile['language'];
+            $localResult = MochiWorkspaceIntent::review($navigation ? $targets['resume'] : null,$language);
+        }
+        if (!$localResult && $navigation && isset($input['agent']) && !isset($input['publicTerm'])) {
+            $language = $profile['language'] === 'auto' ? $input['language'] : $profile['language'];
+            $intake = MochiWorkspaceIntent::intake($input,$language);
+            if ($intake) {
+                RateLimiter::enforce('mochi-local-minute',(string)$userId,20,60);
+                $localResult = $intake;
+            }
+        }
+        if (isset($input['publicTerm']) && !Config::get('mochi.public_lookup', false)) {
+            RateLimiter::enforce('mochi-local-minute',(string)$userId,20,60);
+            $localResult = ['kind'=>'advice','mood'=>'curious','reply'=>$input['language'] === 'ms'
+                ? 'Carian awam belum tersedia. Semak ejaan pada laman rasmi atau dokumen asal.'
+                : 'Public search is unavailable. Check the spelling on the official site or your original document.'];
+        }
+        if ($localResult && $stored === null) {
+            Http::json(['success'=>true,...$localResult,'navigation'=>$navigation,'daily'=>$policy->allowance($userId,$dailyTokens,$settings['dailyBudget'])]);
+        }
+        if (!$localResult) RateLimiter::enforce($isChat ? 'mochi-chat-minute' : 'mochi-user-minute', (string)$userId, $isChat ? 10 : 1, $isChat ? 60 : $settings['feedbackSeconds']);
+        if (!$localResult && (!$coach->enabled() || $dailyTokens === 0 || $settings['dailyBudget'] === 0)) {
+            Http::json(['success'=>true,$responseKey=>null,'reason'=>$coach->enabled() ? 'daily' : 'unavailable',
+                'navigation'=>$navigation,'daily'=>$policy->allowance($userId,$dailyTokens,$settings['dailyBudget'])]);
+        }
+        $proposalKey = $documents ? MochiDocumentActions::sessionKey() : '';
         // A slow model must not hold the session lock and delay editor saves.
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         $lock = "CONCAT('regen:mochi:', LEFT(SHA2(DATABASE(),256),16), ':', $userId)";
@@ -439,18 +558,71 @@ final class Application
             Http::json(['success'=>true, $responseKey=>null, 'reason'=>'busy']);
         }
         $reservation = null;
+        $agentTask = null;
+        $started = microtime(true);
+        $recoverable = null;
+        $previousAbortSetting = ignore_user_abort($stored !== null);
         try {
-            if (!$unlimited && !($reservation = $packages->reserve($userId, MochiPolicy::CHAT))) {
+            if ($stored !== null) {
+                $recoverable = $conversations->begin($userId,$stored,$requestId,$fingerprint,$input['message']);
+                if ($recoverable === null) {
+                    $result = [$responseKey=>null,'reason'=>'conversation_changed'];
+                }
+            }
+            if (isset($result)) {
+                // Another tab advanced or cleared the conversation before the reservation.
+            } elseif ($localResult !== null) {
+                $result = $localResult;
+            } elseif (!$unlimited && !($reservation = $packages->reserve($userId, MochiPolicy::CHAT))) {
                 $result = [$responseKey=>null, 'reason'=>'chat_package'];
             } elseif (!$policy->takeToken($userId, $dailyTokens, $settings['dailyBudget'])) {
                 $result = [$responseKey=>null, 'reason'=>'daily'];
             } else {
-                if ($isChat && $input['useSavedResume']) {
-                    $resume = $this->resumes->getPrimaryByUser($userId);
+                if ($isChat && $input['useSavedResume'] && !isset($input['publicTerm'])) {
+                    $resume = $targets === null ? $this->resumes->getPrimaryByUser($userId) : $targets['resume'];
                     $input['savedResume'] = $resume
                         ? json_decode($this->ats->safeAiContext($resume['resume_data']),true) : null;
+                    if ($targets !== null) {
+                        $input['savedPassages'] = MochiSavedContext::passages($targets, $input);
+                        $input['savedRecords'] = MochiSavedContext::records($targets);
+                        if ($targets['letter']) {
+                            $input['savedLetterTarget'] = array_map(
+                                MochiCoach::redact(...),
+                                array_intersect_key($targets['letter'], ['role'=>true, 'company'=>true]),
+                            );
+                        }
+                    }
+                }
+                if ($documents) {
+                    $input['workspaceFeatures'] = (new FeaturePolicy($this->db))->all();
+                    $input['destinations'] = $documents->destinations($targets,$userId);
                 }
                 $result = $isChat ? $coach->chat($input, $profile, $userId) : $coach->respond($input, $profile, $userId);
+                $agentTask = $result['agentTask'] ?? null;
+                unset($result['agentTask']);
+                if ($documents && isset($result['agentDestination'])) {
+                    $navigation = $documents->navigation($result['agentDestination'],$targets,$userId);
+                    unset($result['agentDestination']);
+                }
+                if ($documents && $agentTask === null && isset($result['agentDraft'])) {
+                    $draft = $result['agentDraft'];
+                    $activeTask = $input['task'];
+                    $prior = MochiTaskState::isTarget($activeTask, $draft['section'], $input['agentResumeId'], $input['agentLetterId']) ? $activeTask : [];
+                    $agentTask = MochiTaskState::next($prior,$draft['section'],MochiTaskState::fromDraft($draft),[],true,$input);
+                }
+                if ($documents && !$navigation && ($result['sectionHint'] ?? null) === 'additional') {
+                    $navigation = $documents->navigation('additional',$targets,$userId);
+                    if ($navigation) $navigation['confirm'] = true;
+                }
+                unset($result['sectionHint']);
+                if ($documents && isset($result['agentDraft'])) {
+                    $navigation = $documents->navigation($result['agentDraft']['section'],$targets,$userId);
+                    $taskScope = $stored !== null && $agentTask !== null && $agentTask['status'] === 'awaiting_review'
+                        ? ['conversation'=>$stored['id'],'task'=>$agentTask['id'],'version'=>$agentTask['version']] : null;
+                    $result['proposal'] = $documents->review($result['agentDraft'], $targets, $proposalKey, $userId, $taskScope);
+                    if ($result['proposal']['mode'] === 'newLetter' && $navigation) $navigation['href'] = $result['proposal']['url'];
+                    unset($result['agentDraft']);
+                }
             }
         } catch (OpenAIServiceException $error) {
             $result = [$responseKey=>null, 'reason'=>$error->httpStatus() === 429 ? 'busy' : 'unavailable'];
@@ -459,11 +631,34 @@ final class Application
                 $completed = isset($result[$responseKey])
                     && (!$isChat || !in_array($result['kind'] ?? null,['question','outside'],true));
                 if ($reservation) $packages->settle($reservation, $completed);
+                if ($recoverable !== null && isset($result)) {
+                    $payload = $result + ['navigation'=>$navigation,
+                        'daily'=>$policy->allowance($userId,$dailyTokens,$settings['dailyBudget'])];
+                    unset($payload['diagnostic']);
+                    if (!$conversations->finish($userId,$recoverable,$payload,$agentTask)) {
+                        $result = [$responseKey=>null,'reason'=>'conversation_changed'];
+                        $navigation = null;
+                    }
+                }
             } finally {
                 $this->db->query("SELECT RELEASE_LOCK($lock)")->fetchColumn();
+                ignore_user_abort((bool)$previousAbortSetting);
             }
         }
-        Http::json(['success'=>true, ...($result ?? [$responseKey=>null, 'reason'=>'unavailable'])]);
+        if ($isChat && isset($input['agent'])) {
+            error_log('[Mochi] ' . json_encode(['request'=>$requestId ?: null,'revision'=>$stored['revision'] ?? null,
+                'section'=>$agentTask['section'] ?? $requested,'fields'=>array_keys($agentTask['facts'] ?? []),
+                'outcome'=>$result['diagnostic'] ?? $result['reason'] ?? $result['kind'] ?? 'unavailable',
+                'elapsedMs'=>(int) round((microtime(true) - $started) * 1000), 'packageUse'=>($reservation && $completed) ? 'settled' : 'none'],
+                JSON_UNESCAPED_SLASHES));
+        }
+        unset($result['diagnostic']);
+        if ($documents && $stored === null && $agentTask !== null) {
+            $result['taskSeal'] = MochiTaskState::seal($agentTask, $proposalKey);
+        }
+        Http::json(['success'=>true, ...($result ?? [$responseKey=>null, 'reason'=>'unavailable']),
+            'navigation'=>$navigation,'daily'=>$policy->allowance($userId,$dailyTokens,$settings['dailyBudget']),
+            ...($stored !== null ? ['conversation'=>MochiConversation::view($conversations->find($userId))] : [])]);
     }
 
 

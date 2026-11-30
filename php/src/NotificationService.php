@@ -13,7 +13,7 @@ final class NotificationService
     public function notify(int $userId, string $category, string $title, string $body, string $link = '/notifications', ?string $dedupe = null, bool $email = true): int
     {
         if (!in_array($category, ['security','account','support','announcement'], true)) throw new \InvalidArgumentException('Invalid notification category.');
-        if (!preg_match('#^/(?:dashboard|notifications(?:\?campaign=\d+)?|support(?:\?ticket=\d+)?|payments\?order=RG-[a-f0-9]{32})$#D', $link)) $link = '/notifications';
+        if (!preg_match('#^/(?:dashboard|builder|notifications(?:\?campaign=\d+)?|support(?:\?ticket=\d+)?|(?:store/)?payments\?order=RG-[a-f0-9]{32})$#D', $link)) $link = '/notifications';
         $q = $this->db->prepare('INSERT IGNORE INTO user_notifications (user_id, category, title, body, link, dedupe_key) VALUES (?, ?, ?, ?, ?, ?)');
         $q->execute([$userId, $category, mb_substr($title,0,180), mb_substr($body,0,10000), $link, $dedupe]);
         if (!$q->rowCount()) return 0;
@@ -29,14 +29,14 @@ final class NotificationService
         $body = "Your package is ready.\n\nPackage: ".$package."\nPayment: ".$format($amount);
         if ($refunded > 0) $body .= "\nRefunded: ".$format($refunded);
         $body .= "\nOrder reference: ".$reference;
-        $this->queueAccountEmail($userId, 'Your ReGen payment receipt', $body, '/payments?order='.$reference, self::RECEIPT_PREFIX.$reference);
+        $this->queueAccountEmail($userId, 'Your Kerjayaku payment receipt', $body, '/store/payments?order='.$reference, self::RECEIPT_PREFIX.$reference);
     }
 
     public function welcome(int $userId): void
     {
-        $this->queueAccountEmail($userId, 'Welcome to ReGen',
-            "Your account is ready. Open your dashboard to start a resume, choose a template, and fill in the sections that matter for your next application.",
-            '/dashboard', self::WELCOME_PREFIX.$userId);
+        $this->queueAccountEmail($userId, 'Welcome to Kerjayaku',
+            "Ready for your next application? Start with one project, internship or role you’re proud of. Add it to your resume and choose a layout that fits.\n\nYou can start from your phone, come back to edit, or ask Mochi what to work on next.",
+            '/builder', self::WELCOME_PREFIX.$userId);
     }
 
     private function queueAccountEmail(int $userId, string $title, string $body, string $link, string $key): void
@@ -50,7 +50,11 @@ final class NotificationService
     public function preferences(int $userId): array
     {
         $q = $this->db->prepare('SELECT account_email,support_email,announcement_email,security_email,in_app_enabled,browser_enabled FROM notification_preferences WHERE user_id=? AND consent_updated_at IS NOT NULL'); $q->execute([$userId]);
-        $row = $q->fetch() ?: ['account_email'=>0,'support_email'=>0,'announcement_email'=>0,'security_email'=>0,'in_app_enabled'=>0,'browser_enabled'=>0];
+        // Use service defaults only until the account saves its own choices.
+        $row = $q->fetch() ?: [
+            'account_email'=>true, 'support_email'=>true, 'announcement_email'=>false,
+            'security_email'=>true, 'in_app_enabled'=>true, 'browser_enabled'=>false,
+        ];
         return array_map(static fn($value)=>(bool)$value, $row);
     }
     public function savePreferences(int $userId, array $data): void
@@ -151,7 +155,7 @@ final class NotificationService
                 $this->db->prepare("UPDATE email_outbox SET status='sending',attempts=attempts+1,available_at=UTC_TIMESTAMP() WHERE id=?")->execute([$row['id']]);
                 $permanent=false;
                 $kind = $receipt ? 'payment_receipt' : ($welcome ? 'welcome' : 'notification_'.$row['category']);
-                try { $ok=$mailer->sendNotification($row['email'],$row['title'],$row['body'],$row['link'],$receipt,$welcome); }
+                try { $ok=$mailer->sendNotification($row['email'],$row['title'],$row['body'],$row['link'],$receipt,$welcome,$row['category']); }
                 catch (MailDeliveryUncertain) {
                     $this->db->prepare("UPDATE email_outbox SET status='uncertain' WHERE id=?")->execute([$row['id']]);
                     $result['failed']++; continue;

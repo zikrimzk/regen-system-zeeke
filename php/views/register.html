@@ -73,7 +73,7 @@
   <link rel="stylesheet" href="/css/commercial.css">
   <link rel="stylesheet" href="/css/auth-journey.css">
 </head>
-<body class="commercial-ui auth-journey-page user-workspace auth-page auth-register-page">
+<body class="commercial-ui auth-journey-page auth-showcase-page user-workspace auth-page auth-register-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
   <div id="toast-container"></div>
   <div id="page-loader"><div class="spinner"></div><p></p></div>
@@ -84,11 +84,10 @@
   </header>
 
   <main id="main-content" tabindex="-1" class="auth-body">
-
-
     <div class="auth-card auth-card-wide">
       <h1 class="auth-card-title">{{i18n.commercial.signUpTitle}}</h1>
       <p class="auth-card-subtitle">{{i18n.commercial.signUpDesc}}</p>
+      <a class="product-link" href="/privacy">{{i18n.privacyNotice.title}}</a>
 
       <div class="google-auth-block" id="google-auth" data-page="register" hidden>
         <div class="google-button-shell" id="google-button-shell" aria-live="polite"></div>
@@ -116,7 +115,7 @@
             <input type="email" id="email" class="auth-input" placeholder="nama@example.com" maxlength="200" autocomplete="email" required>
           </div>
           <div class="auth-form-group">
-            <label class="auth-label" for="phone">{{i18n.auth.phone}}</label>
+            <label class="auth-label" for="phone">{{i18n.auth.phone}} <span class="auth-optional">({{i18n.commercial.authOptional}})</span></label>
             <input type="tel" id="phone" class="auth-input" autocomplete="tel" inputmode="tel" placeholder="012-3456789" maxlength="30">
           </div>
         </div>
@@ -139,7 +138,7 @@
 
         <div class="auth-form-group" id="register-postcode-group">
           <label class="auth-label" for="registerPostcode">{{i18n.auth.postcode}} <span class="text-danger">*</span></label>
-          <input type="text" id="registerPostcode" class="auth-input" placeholder="50000" maxlength="5" inputmode="numeric" autocomplete="postal-code" required>
+          <input type="text" id="registerPostcode" class="auth-input" placeholder="50000" maxlength="5" inputmode="numeric" autocomplete="postal-code" aria-errormessage="register-postcode-error" required>
           <div class="auth-field-error" id="register-postcode-error">{{i18n.auth.postcodeError}}</div>
         </div>
 
@@ -149,7 +148,7 @@
           <div class="auth-form-group">
             <label class="auth-label" for="password">{{i18n.auth.password}} <span class="text-danger">*</span></label>
             <div class="auth-password-wrap">
-              <input type="password" id="password" class="auth-input" placeholder="{{i18n.auth.minPassword}}" required minlength="10" maxlength="128" autocomplete="new-password">
+              <input type="password" id="password" class="auth-input" required minlength="10" maxlength="128" autocomplete="new-password" aria-describedby="pwd-label">
               <button type="button" class="auth-password-toggle" aria-label="{{i18n.auth.showPassword}}">{{i18n.auth.show}}</button>
             </div>
             <div class="pwd-strength">
@@ -160,7 +159,7 @@
           <div class="auth-form-group">
             <label class="auth-label" for="confirmPassword">{{i18n.auth.confirmPassword}} <span class="text-danger">*</span></label>
             <div class="auth-password-wrap">
-              <input type="password" id="confirmPassword" class="auth-input" placeholder="{{i18n.auth.repeatPassword}}" required maxlength="128" autocomplete="new-password">
+              <input type="password" id="confirmPassword" class="auth-input" placeholder="{{i18n.auth.repeatPassword}}" required maxlength="128" autocomplete="new-password" aria-errormessage="match-error">
               <button type="button" class="auth-password-toggle" aria-label="{{i18n.auth.showPassword}}">{{i18n.auth.show}}</button>
             </div>
             <div class="auth-field-error" id="match-error">{{i18n.auth.passwordMismatch}}</div>
@@ -169,23 +168,27 @@
 
         <button type="submit" class="auth-submit-btn" id="register-btn">{{i18n.commercial.authSignUp}}</button>
 
-        <p class="auth-recaptcha-note" id="register-recaptcha-status" role="status" aria-live="polite" hidden><span>{{i18n.auth.captcha}}</span></p>
+        <p class="auth-recaptcha-note" id="register-recaptcha-status" role="status" hidden>
+          <span data-recaptcha-disclosure>{{i18n.auth.captcha}}
+            <span aria-label="{{i18n.auth.captchaPolicies}}"><a href="https://policies.google.com/privacy">{{i18n.auth.captchaPrivacy}}</a> · <a href="https://policies.google.com/terms">{{i18n.auth.captchaTerms}}</a></span>
+          </span>
+          <span data-recaptcha-error hidden>{{i18n.auth.captchaUnavailable}}</span>
+        </p>
 
         <div class="auth-link-row">
           {{i18n.commercial.authExisting}} <a href="/login">{{i18n.common.signIn}}</a>
         </div>
       </form>
     </div>
-    <aside class="auth-mochi-guide" id="auth-mochi-guide" data-auth-mood="welcome">
-      <div class="auth-guide-copy">
-        <h2>{{i18n.commercial.authMochiTitle}}</h2>
-        <p>{{i18n.commercial.authMochiCopy}}</p>
+    <aside class="auth-mochi-guide product-stage-tone" id="auth-mochi-guide" data-auth-mood="welcome">
+      <div class="auth-poster-copy">
+        <h2>{{i18n.commercial.authStageTitle}}</h2>
       </div>
-      <div class="auth-mochi-stage">
-        <figure class="product-frame"><figcaption>Resume Studio</figcaption>{{MARKETING_AUTH}}</figure>
-        <img src="/img/mochi-coach.webp" width="96" height="96" alt="" id="auth-mochi-avatar">
+      <div class="auth-poster-device">{{MARKETING_AUTH}}</div>
+      <div class="auth-guide-message">
+        <img src="/img/mochi-coach.webp" width="56" height="56" alt="" id="auth-mochi-avatar">
+        <p id="auth-mochi-speech-text">{{i18n.auth.mochiRegister}}</p>
       </div>
-      <p id="auth-mochi-speech-text">{{i18n.auth.mochiRegister}}</p>
     </aside>
   </main>
 

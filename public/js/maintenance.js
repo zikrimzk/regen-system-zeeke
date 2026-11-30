@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   };
   async function check(){try{const response=await fetch('/api/system/status',{cache:'no-store'});if(response.ok)render((await response.json()).maintenance);}catch{}clearTimeout(timer);if(!document.hidden)timer=setTimeout(check,10000);}
   document.querySelector('.maintenance-preview-label').hidden=!preview;
+  if (preview) return;
   window.addEventListener('regen:maintenance',event=>render(event.detail));
   document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)check();});
   window.addEventListener('pagehide',()=>clearTimeout(timer));check();

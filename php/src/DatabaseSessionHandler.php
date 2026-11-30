@@ -13,6 +13,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
     public function __construct(
         private readonly PDO $db,
         private readonly int $ttl,
+        private readonly string $surface = 'combined',
     ) {
     }
 
@@ -35,7 +36,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
                  WHERE sid = ? AND expires_at > UTC_TIMESTAMP(3)
                  LIMIT 1'
             );
-            $statement->execute([$id]);
+            $statement->execute([$this->storageId($id)]);
             $stored = $statement->fetchColumn();
             if (!is_string($stored) || $stored === '') {
                 return '';
@@ -68,7 +69,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
                     expires_at = VALUES(expires_at)'
             );
             return $statement->execute([
-                $id,
+                $this->storageId($id),
                 $encoded,
                 self::expiry($this->ttl),
             ]);
@@ -82,7 +83,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
     {
         try {
             $statement = $this->db->prepare('DELETE FROM app_sessions WHERE sid = ?');
-            return $statement->execute([$id]);
+            return $statement->execute([$this->storageId($id)]);
         } catch (Throwable $error) {
             error_log('[Session Destroy Error] ' . $error->getMessage());
             return false;
@@ -111,7 +112,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
                  WHERE sid = ? AND expires_at > UTC_TIMESTAMP(3)
                  LIMIT 1'
             );
-            $statement->execute([$id]);
+            $statement->execute([$this->storageId($id)]);
             return (bool) $statement->fetchColumn();
         } catch (Throwable) {
             return false;
@@ -126,7 +127,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
             $statement = $this->db->prepare(
                 'UPDATE app_sessions SET expires_at = ? WHERE sid = ? AND expires_at > UTC_TIMESTAMP(3)'
             );
-            return $statement->execute([self::expiry($this->ttl), $id]);
+            return $statement->execute([self::expiry($this->ttl), $this->storageId($id)]);
         } catch (Throwable $error) {
             $state = (string) $error->getCode();
             $diagnostic = preg_match('/^[A-Z0-9]{5}$/D', $state) ? ' sqlstate='.$state : '';
@@ -136,6 +137,11 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
             error_log('[Session Timestamp Error] '.$error::class.$diagnostic);
             return false;
         }
+    }
+
+    private function storageId(string $id): string
+    {
+        return $this->surface === 'combined' ? $id : hash('sha256', $this->surface . ':' . $id);
     }
 
     private static function expiry(int $ttl): string

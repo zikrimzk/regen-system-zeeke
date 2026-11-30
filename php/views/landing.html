@@ -1,30 +1,34 @@
 <!DOCTYPE html>
-<html lang="{{LANGUAGE}}" data-default-appearance="light" data-commercial-appearance data-theme="light">
+<html lang="{{LANGUAGE}}" data-commercial-appearance data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#ffffff">
-  <title>{{BRAND_NAME}} | {{i18n.commercial.meta}}</title>
-  <meta name="description" content="{{i18n.commercial.intro}}">
+  <title>{{i18n.landing.meta}} | {{BRAND_NAME}}</title>
+  <meta name="description" content="{{i18n.landing.metaDescription}}">
   <meta name="robots" content="{{ROBOTS}}">
   {{CANONICAL}}
+  {{LANDING_ALTERNATES}}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{BRAND_NAME}}">
-  <meta property="og:title" content="{{BRAND_NAME}} | {{i18n.commercial.meta}}">
-  <meta property="og:description" content="{{i18n.commercial.intro}}">
+  <meta property="og:title" content="{{BRAND_NAME}} | {{i18n.landing.meta}}">
+  <meta property="og:description" content="{{i18n.landing.metaDescription}}">
+  <meta property="og:locale" content="{{OG_LOCALE}}">
+  <meta property="og:locale:alternate" content="{{OG_ALTERNATE}}">
   <meta property="og:url" content="{{SITE_URL}}">
   <meta property="og:image" content="{{SOCIAL_IMAGE}}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="{{i18n.commercial.meta}}">
+  <meta property="og:image:alt" content="{{i18n.landing.socialAlt}}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{{BRAND_NAME}} | {{i18n.commercial.meta}}">
-  <meta name="twitter:description" content="{{i18n.commercial.intro}}">
+  <meta name="twitter:title" content="{{BRAND_NAME}} | {{i18n.landing.meta}}">
+  <meta name="twitter:description" content="{{i18n.landing.metaDescription}}">
   <meta name="twitter:image" content="{{SOCIAL_IMAGE}}">
+  <meta name="twitter:image:alt" content="{{i18n.landing.socialAlt}}">
+  {{LANDING_SCHEMA}}
   <link rel="icon" href="/img/app-icon-192.png" type="image/png">
   <script src="/js/theme.js?v=20261105r15"></script>
   <link rel="stylesheet" href="/css/site.css?v=20261105r15">
-  <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kerjayaku"><meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
@@ -32,248 +36,178 @@
   <script src="/js/privacy.js?v=20261105r15" defer></script>
   <script src="/js/commerce-ui.js" defer></script>
   <script src="/js/landing-pricing.js" defer></script>
+  <script src="/js/mochi-avatar.js" defer></script>
   <script src="/js/public-product.js" defer></script>
 </head>
 <body class="landing-page product-landing commercial-ui">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
   <header class="site-header product-header">
-    <a class="site-brand" href="/" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a>
-    {{LANGUAGE_LINK}}
-    <nav aria-label="{{i18n.public.navigation}}">
-      <a class="product-sign-in" href="/login">{{i18n.common.signIn}}</a>
-      <a class="product-button" href="/register">{{i18n.commercial.shortStart}}</a>
-    </nav>
+    <a class="site-brand" href="{{LANDING_HOME}}" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a>
+    <button type="button" class="landing-menu-toggle" aria-label="{{i18n.landing.menu}}" aria-controls="landing-navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div id="landing-navigation" class="landing-navigation">
+      <nav aria-label="{{i18n.landing.exploreNav}}" class="product-section-nav">
+        <a href="#career-tools">{{i18n.landing.features}}</a>
+        <a href="#premium">{{i18n.public.packages}}</a>
+        <a href="#faq">{{i18n.landing.faqNav}}</a>
+        <a href="/privacy">{{i18n.privacyNotice.title}}</a>
+      </nav>
+      <nav aria-label="{{i18n.landing.accountNav}}" class="landing-account-nav">
+        <a class="product-sign-in" href="/login">{{i18n.common.signIn}}</a>
+        <a class="product-button" href="/register">{{i18n.landing.start}}</a>
+      </nav>
+      <div class="landing-preferences">
+        {{LANDING_LANGUAGE_LINK}}
+        <div data-appearance-slot></div>
+      </div>
+    </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="product-hero site-container" data-signature-hero id="ch1" aria-labelledby="hero-title">
-      <div class="product-hero-copy">
-        <a class="product-promotion" href="/pricing">{{COMMERCIAL_PROMOTION}} <span aria-hidden="true">↗</span></a>
-        <h1 id="hero-title">{{i18n.commercial.title}}</h1>
-        <p>{{i18n.commercial.intro}}</p>
-        <div class="product-actions">
-          <a class="product-button" href="/register">{{i18n.commercial.start}} <span aria-hidden="true">→</span></a>
-          <a class="product-link" href="#showcase">{{i18n.commercial.explore}} <span aria-hidden="true">↓</span></a>
+    <section class="product-hero product-stage-tone" id="ch1" aria-labelledby="hero-title">
+      <div class="product-hero-inner site-container">
+        <div class="product-hero-copy">
+          <h1 id="hero-title"><span>{{i18n.landing.title}}</span> <span lang="ms-MY">{{i18n.landing.titleLocal}}</span></h1>
+          <p class="hero-audience">{{i18n.landing.audience}}</p>
+          <p>{{LANDING_INTRO}}</p>
+          <div class="product-actions">
+            <a class="product-button" href="/register">{{i18n.landing.start}}</a>
+            <a class="product-link" href="{{LANDING_EXPLORE_LINK}}">{{LANDING_EXPLORE}}</a>
+          </div>
         </div>
-      </div>
-      <div class="hero-product">
-        <div class="hero-workbench">
-          <figure class="product-frame hero-workspace">
-            <figcaption><span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{i18n.commercial.workspace}}</figcaption>
-            {{MARKETING_WORKSPACE}}
-          </figure>
-          <figure class="phone-frame hero-phone">{{MARKETING_LETTER_HERO}}</figure>
-          <a class="hero-product-link hero-studio-link" href="#studio">{{i18n.commercial.showcasePreview}} <span aria-hidden="true">↗</span></a>
-          <a class="hero-product-link hero-letter-link" href="#letters">{{i18n.commercial.heroLetter}} <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="hero-mochi">
-          <img src="/img/mochi-coach.webp" width="112" height="112" alt="">
-          <div class="hero-speech">
-            <strong>{{i18n.commercial.hello}}</strong>
-            <span>{{i18n.commercial.keepScrolling}}</span>
-          </div>
-          <a class="hero-product-link" href="#showcase" data-hero-mochi>{{i18n.commercial.heroMochi}} <span aria-hidden="true">↓</span></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="product-band writing-band" id="showcase" aria-labelledby="writing-title">
-      <div class="site-container">
-        <span class="product-anchor" id="welcome"></span>
-        <h2 id="writing-title">{{i18n.commercial.writing}}</h2>
-        <div class="writing-demo" data-product-tabs>
-          <div class="product-tabs" aria-label="{{i18n.commercial.demos}}" hidden>
-            <button type="button" id="tab-mochi" aria-controls="demo-mochi" disabled>Mochi</button>
-            <button type="button" id="tab-assist" aria-controls="demo-assist" disabled>Assist Me</button>
-            <button type="button" id="tab-refine" aria-controls="demo-refine" disabled>Refine Me</button>
-          </div>
-          <div class="writing-panel" id="demo-mochi" aria-labelledby="tab-mochi" data-demo>
-            <div class="writing-copy">
-              <h3>{{i18n.commercial.mochiTitle}}</h3><p>{{i18n.commercial.mochiDesc}}</p>
-            </div>
-            <div class="demo-window">
-              <div class="demo-toolbar"><span><img src="/img/mochi-coach.webp" width="32" height="32" alt=""> Mochi</span><small>{{i18n.commercial.example}}</small></div>
-              <div class="demo-content">
-                <p class="demo-message from-user" data-step>{{i18n.commercial.mochiQuestion}}</p>
-                <div class="demo-reply" data-step><img src="/img/mochi-coach.webp" width="56" height="56" alt=""><p class="demo-message">{{i18n.commercial.mochiAnswer}}</p></div>
-                <details class="demo-detail"><summary>{{i18n.commercial.demoTry}}</summary><p>{{i18n.commercial.demoTip}}</p></details>
-              </div>
-            </div>
-          </div>
-          <div class="writing-panel" id="demo-assist" aria-labelledby="tab-assist" data-demo>
-            <div class="writing-copy">
-              <h3>{{i18n.commercial.assistTitle}}</h3><p>{{i18n.commercial.assistDesc}}</p>
-              <button class="product-link replay" type="button" data-replay hidden>{{i18n.commercial.replay}} <span aria-hidden="true">↻</span></button>
-            </div>
-            <div class="demo-window">
-              <div class="demo-toolbar"><span>Assist Me</span><small>{{i18n.commercial.example}}</small></div>
-              <div class="demo-content">
-                <p class="demo-message" data-step>{{i18n.commercial.prompt}}</p>
-                <p class="demo-message from-user" data-step>{{i18n.commercial.answer}}</p>
-                <div class="demo-draft-step" data-step>
-                  <span class="demo-processing" aria-hidden="true">{{i18n.commercial.demoProcessing}}</span>
-                  <div class="demo-suggestion"><strong>{{i18n.commercial.suggested}}</strong><p>{{i18n.commercial.draft}}</p></div>
-                </div>
-                <details class="demo-detail" data-step><summary>{{i18n.commercial.demoReview}}</summary><p>{{i18n.commercial.demoReviewed}}</p></details>
-              </div>
-            </div>
-          </div>
-          <div class="writing-panel" id="demo-refine" aria-labelledby="tab-refine" data-demo>
-            <div class="writing-copy">
-              <h3>{{i18n.commercial.refineTitle}}</h3><p>{{i18n.commercial.refineDesc}}</p>
-              <button class="product-link replay" type="button" data-replay hidden>{{i18n.commercial.replay}} <span aria-hidden="true">↻</span></button>
-            </div>
-            <div class="demo-window">
-              <div class="demo-toolbar"><span>Refine Me</span><small>{{i18n.commercial.example}}</small></div>
-              <div class="demo-content">
-                <div class="demo-suggestion original" data-step><strong>{{i18n.commercial.before}}</strong><p><mark>{{i18n.commercial.original}}</mark></p></div>
-                <div class="demo-suggestion" data-step><strong>{{i18n.commercial.after}}</strong><p>{{i18n.commercial.refined}}</p></div>
-                <details class="demo-detail"><summary>{{i18n.commercial.demoHighlight}}</summary><p>{{i18n.commercial.refineDifference}}</p></details>
-              </div>
-            </div>
+        <div class="hero-product" data-product-depth>
+          <div class="hero-device-pair">
+            <div class="hero-laptop">{{MARKETING_LAPTOP}}</div>
+            <div class="hero-phone">{{MARKETING_PHONE}}</div>
           </div>
         </div>
       </div>
     </section>
 
-    <div class="site-container product-studios">
+    <section class="landing-mochi-intro" id="mochi-tool" aria-labelledby="mochi-intro-title"{{MOCHI_SHOWCASE_VISIBILITY}}>
+      <div class="landing-mochi-panel site-container" data-landing-reveal>
+        <div class="landing-mochi-copy">
+          <h2 id="mochi-intro-title">{{i18n.landing.mochiTitle}}</h2>
+          <p>{{i18n.landing.mochiBody}}</p>
+          <a class="product-button" href="/mochi">{{i18n.landing.mochiAction}}</a>
+        </div>
+        <div class="landing-mochi-preview">
+          <div class="landing-mochi-scene" data-showcase-tilt>
+            <div class="landing-mochi-chat" data-showcase-motion>{{MARKETING_MOCHI}}</div>
+            <div class="landing-mochi-character">
+              <p class="landing-mochi-greeting" lang="ms" role="status" data-mochi-greeting
+                data-wave="{{i18n.landing.mochiGreeting}}" data-yarn="{{i18n.landing.mochiYarn}}" data-hop="{{i18n.landing.mochiHop}}"
+                data-dance="{{i18n.landing.mochiDance}}">{{i18n.landing.mochiGreeting}}</p>
+              <div class="landing-mochi-art" data-greeting-avatar aria-hidden="true">
+                <img src="/img/mochi-coach.webp" alt="" width="200" height="200" loading="lazy">
+                <canvas></canvas>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="product-link landing-mochi-play" data-mochi-play hidden>{{i18n.landing.mochiPlay}}</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="product-studios site-container" id="career-tools" aria-labelledby="feature-title">
       <span class="product-anchor" id="ch2"></span><span class="product-anchor" id="milestone"></span>
-      <section class="studio-product" id="studio" aria-labelledby="studio-title">
-        <div class="studio-product-copy">
-          <h2 id="studio-title">{{i18n.commercial.resumeTitle}}</h2>
-          <p>{{i18n.commercial.resumeCopy}}</p>
-          <a id="resume-designs" class="product-link" href="/resume-templates">{{i18n.commercial.resumeCta}} <span aria-hidden="true">↗</span></a>
+      <span class="product-anchor" id="showcase"></span><span class="product-anchor" id="welcome"></span>
+      <span class="product-anchor" id="goals"></span>
+      <h2 id="feature-title" data-landing-reveal>{{i18n.landing.featureTitle}}</h2>
+      <article class="feature-spotlight writing-spotlight product-stage-tone" id="ai-writing" aria-labelledby="ai-writing-title" data-landing-reveal>
+        <div class="spotlight-copy">
+          <h3 id="ai-writing-title">{{i18n.landing.aiTitle}}</h3>
+          <p>{{i18n.landing.aiBody}}</p>
         </div>
-        <div class="studio-product-visual" data-device-preview>
-          <div class="studio-product-controls">
-            <div class="product-tabs device-tabs" role="group" aria-label="{{i18n.commercial.screen}}" hidden>
-              <button type="button" data-device="desktop" aria-pressed="true" aria-controls="studio-desktop">{{i18n.commercial.desktop}}</button>
-              <button type="button" data-device="mobile" aria-pressed="false" aria-controls="studio-mobile">{{i18n.commercial.mobile}}</button>
-            </div>
-          </div>
-          <div class="studio-product-stage">
-            <figure class="product-frame" id="studio-desktop" data-preview="desktop">
-              <figcaption><span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>Resume Studio</figcaption>
-              {{MARKETING_RESUME_DESKTOP}}
-              {{MARKETING_RESUME_DESKTOP_LINK}}
-            </figure>
-            <figure class="phone-frame" id="studio-mobile" data-preview="mobile">
-              {{MARKETING_RESUME_MOBILE}}
-              {{MARKETING_RESUME_MOBILE_LINK}}
-            </figure>
-          </div>
+        <div class="writing-demo">
+          <div class="spotlight-art writing-art" data-showcase-motion>{{MARKETING_AI}}</div>
+          <dl class="writing-tools">
+            <div><dt>Assist Me</dt><dd>{{i18n.landing.assistCaption}}</dd></div>
+            <div><dt>Refine Me</dt><dd>{{i18n.landing.refineCaption}}</dd></div>
+          </dl>
         </div>
-      </section>
-      <section class="studio-product letter-studio" id="letters" aria-labelledby="letters-title">
-        <div class="studio-product-copy">
-          <h2 id="letters-title">{{i18n.commercial.letterTitle}}</h2>
-          <p>{{i18n.commercial.letterCopy}}</p>
-          <a class="product-link" href="/cover-letters">{{i18n.commercial.letterCta}} <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="studio-product-visual" data-device-preview>
-          <div class="studio-product-controls">
-            <div class="product-tabs device-tabs" role="group" aria-label="{{i18n.commercial.screen}}" hidden>
-              <button type="button" data-device="desktop" aria-pressed="true" aria-controls="letters-desktop">{{i18n.commercial.desktop}}</button>
-              <button type="button" data-device="mobile" aria-pressed="false" aria-controls="letters-mobile">{{i18n.commercial.mobile}}</button>
-            </div>
+      </article>
+      <div class="feature-pair">
+        <article class="feature-studio" id="studio" data-showcase-tilt data-landing-reveal>
+          <div class="feature-studio-copy">
+            <h3>Resume Studio</h3>
+            <p>{{i18n.landing.resumeBody}}</p>
+            <a class="product-link" href="/builder">{{i18n.landing.resumeAction}}</a>
           </div>
-          <div class="studio-product-stage">
-            <figure class="product-frame" id="letters-desktop" data-preview="desktop">
-              <figcaption><span class="frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>Cover Letter Studio</figcaption>
-              {{MARKETING_LETTER_DESKTOP}}
-              {{MARKETING_LETTER_DESKTOP_LINK}}
-            </figure>
-            <figure class="phone-frame" id="letters-mobile" data-preview="mobile">
-              {{MARKETING_LETTER_MOBILE}}
-              {{MARKETING_LETTER_MOBILE_LINK}}
-            </figure>
+          <div class="feature-studio-art" data-showcase-motion>{{MARKETING_STUDIO_PHONE}}</div>
+        </article>
+        <article class="feature-studio" id="letters" data-showcase-tilt data-landing-reveal>
+          <div class="feature-studio-copy">
+            <h3>Cover Letter Studio</h3>
+            <p>{{i18n.landing.letterBody}}</p>
+            <a class="product-link" href="/cover-letters">{{i18n.landing.letterAction}}</a>
           </div>
+          <div class="feature-studio-art" data-showcase-motion>{{MARKETING_LETTER_PHONE}}</div>
+        </article>
+      </div>
+    </section>
+
+    <div class="feature-spotlights site-container">
+      <article class="feature-spotlight progress-spotlight" id="kerjaya-progress" aria-labelledby="progress-title" data-showcase-tilt data-landing-reveal>
+        <div class="spotlight-copy">
+          <h2 id="progress-title">{{i18n.landing.progressTitle}}</h2>
+          <p>{{i18n.landing.progressBody}}</p>
+          <a class="product-link" href="/dashboard">{{i18n.landing.progressAction}}</a>
         </div>
-      </section>
+        <div class="spotlight-art progress-art" data-showcase-motion>{{MARKETING_PROGRESS}}</div>
+      </article>
+      <article class="feature-spotlight template-spotlight" id="resume-designs" aria-labelledby="template-title" data-showcase-tilt data-landing-reveal>
+        <div class="spotlight-copy">
+          <h2 id="template-title">{{LANDING_TEMPLATE_TITLE}}</h2>
+          <p>{{i18n.landing.templateBody}}</p>
+          <a class="product-link" href="{{LANDING_TEMPLATES_LINK}}">{{i18n.landing.templateAction}}</a>
+        </div>
+        <div class="spotlight-art template-art" data-showcase-motion>
+          <div class="template-laptop">{{MARKETING_TEMPLATE_LAPTOP}}</div>
+          <div class="template-phone">{{MARKETING_TEMPLATE_PHONE}}</div>
+        </div>
+      </article>
     </div>
 
-    <section class="product-band tools-band" id="career-tools" aria-labelledby="tools-title">
-      <div class="site-container">
-        <div class="tools-intro">
-          <h2 id="tools-title">{{i18n.commercial.tools}}</h2>
-          <p>{{i18n.commercial.toolsCopy}}</p>
-        </div>
-        <div class="tool-grid">
-          <article class="tool-card" id="mochi-tool">
-            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18l-2 3v-5a8 8 0 1 1 2 2zM8 11h.01M12 11h.01M16 11h.01"/></svg>
-            <div><h3>{{i18n.commercial.mochiCard}}</h3><p>{{i18n.commercial.mochiCardCopy}}</p>
-              <a class="product-link" href="#showcase" data-hero-mochi>{{i18n.commercial.heroMochi}} <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="tool-card" id="job-fit">
-            <span class="product-anchor" id="tailoring"></span><span class="product-anchor" id="opportunities"></span>
-            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 11h8M4 16h6m4-1 3 3 4-5"/></svg>
-            <div><h3>{{i18n.commercial.match}}</h3><p>{{i18n.commercial.matchCardCopy}}</p><small class="concept-label">{{i18n.commercial.concept}}</small></div>
-          </article>
-          <article class="tool-card" id="resume-review">
-            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13l2 2 4-4M8 18h8"/></svg>
-            <div><h3>{{i18n.commercial.review}}</h3><p>{{i18n.commercial.reviewCardCopy}}</p>
-              <a class="product-link" href="/dashboard">{{i18n.commercial.reviewCta}} <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="tool-card" id="applications">
-            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h9M4 5h.01M4 12h.01M4 19h.01"/></svg>
-            <div><h3>{{i18n.commercial.tracker}}</h3><p>{{i18n.commercial.trackerCardCopy}}</p><small class="concept-label">{{i18n.commercial.concept}}</small></div>
-          </article>
-          <article class="tool-card" id="interview">
-            <span class="product-anchor" id="ch4"></span>
-            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4zm5 5h6m-6 3h4"/></svg>
-            <div><h3>{{i18n.commercial.interview}}</h3><p>{{i18n.commercial.interviewCardCopy}}</p><small class="concept-label">{{i18n.commercial.concept}}</small></div>
-          </article>
-          <article class="tool-card" id="career-profile">
-            <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zm3 12c0-3 4-3 4 0m-2-7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm5 2h3m-3 4h3"/></svg>
-            <div><h3>{{i18n.commercial.profile}}</h3><p>{{i18n.commercial.profileCardCopy}}</p><small class="concept-label">{{i18n.commercial.concept}}</small></div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="product-journey site-container" id="goals" aria-labelledby="career-journey-title">
-      <div><img src="/img/mochi-coach.webp" width="86" height="86" alt="" loading="lazy"><h2 id="career-journey-title">{{i18n.commercial.journey}}</h2></div>
-      <ol>
-        <li><strong>{{i18n.commercial.prepare}}</strong><span>{{i18n.commercial.prepareCopy}}</span></li>
-        <li><strong>{{i18n.commercial.discover}}</strong><span>{{i18n.commercial.discoverCopy}}</span></li>
-        <li><strong>{{i18n.commercial.apply}}</strong><span>{{i18n.commercial.applyCopy}}</span></li>
-        <li><strong>{{i18n.commercial.grow}}</strong><span>{{i18n.commercial.growCopy}}</span></li>
-      </ol>
-    </section>
-
-    <section class="pricing-preview product-packages" id="premium" data-pricing-preview aria-labelledby="packages-title">
+    <section class="pricing-preview product-packages product-stage-tone" id="premium" data-pricing-preview aria-labelledby="packages-title">
       <div class="site-container">
         <span class="product-anchor" id="ch3"></span>
-        <header class="preview-intro"><h2 id="packages-title">{{i18n.commercial.packagePreviewTitle}}</h2>
-          <p>{{i18n.commercial.packagePreviewBody}}</p></header>
+        <header class="preview-intro" data-landing-reveal>
+          <h2 id="packages-title">{{i18n.landing.packageTitle}}</h2>
+          <p id="packages-intro">{{i18n.landing.packageIntro}}</p>
+          <p id="packages-notice" class="landing-pricing-notice" hidden></p>
+        </header>
         <p id="pricing-state" role="status" class="pricing-status">{{i18n.common.loading}}</p>
         <button class="product-link" type="button" data-pricing-retry hidden>{{i18n.commercial.planRetry}}</button>
-        <div id="landing-pricing"></div>
-        <a class="product-link preview-all" href="/pricing">{{i18n.commercial.packageCompareAll}} <span aria-hidden="true">→</span></a>
+        <template id="landing-package-styles">
+          <link rel="stylesheet" href="/css/token-store.css">
+          <link rel="stylesheet" href="/css/k-store.css">
+        </template>
+        <div id="landing-pricing" class="public-store-cards" aria-busy="true" data-landing-reveal></div>
         <noscript><p>{{i18n.public.pricingError}}</p></noscript>
       </div>
     </section>
 
-    <section class="faq-section product-faq site-container" id="faq-title" aria-labelledby="faq-title-heading">
-      <div><h2 id="faq-title-heading">{{i18n.public.faqHeading}}</h2><a class="product-link" href="/support">{{i18n.nav.support}} <span aria-hidden="true">↗</span></a></div>
-      <div class="faq-list">
-        <details name="product-faq"><summary>{{i18n.commercial.faq1}}</summary><p>{{i18n.commercial.answer1}}</p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq2}}</summary><p>{{i18n.commercial.answer2}}</p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq3}}</summary><p>{{i18n.commercial.answer3}} <a href="/pricing">{{i18n.commercial.packagesCta}}</a></p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq4}}</summary><p>{{i18n.commercial.answer4}}</p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq5}}</summary><p>{{i18n.commercial.answer5}}</p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq6}}</summary><p>{{i18n.commercial.answer6}}</p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq7}}</summary><p>{{i18n.commercial.answer7}}</p></details>
-        <details name="product-faq"><summary>{{i18n.commercial.faq8}}</summary><p>{{i18n.commercial.answer8}}</p></details>
+    <section class="landing-faq site-container" id="faq" aria-labelledby="faq-title" data-landing-reveal>
+      <div class="landing-faq-heading">
+        <h2 id="faq-title">{{i18n.landing.faqTitle}}</h2>
+        <p><a class="product-link" href="{{GUIDE_URL}}">{{i18n.landing.guideLink}}</a></p>
+        <p>{{i18n.landing.faqMore}} <a class="product-link" href="/support">{{i18n.landing.faqSupport}}</a></p>
+      </div>
+      <div class="landing-faq-questions">
+        <details><summary>{{i18n.landing.faqWhoQ}}</summary><p>{{i18n.landing.faqWhoA}}</p></details>
+        <details><summary>{{i18n.landing.faqPhoneQ}}</summary><p>{{i18n.landing.faqPhoneA}}</p></details>
+        <details><summary>{{i18n.landing.faqPriceQ}}</summary><p>{{i18n.landing.faqPriceA}} <a href="#premium">{{i18n.landing.faqCompare}}</a></p></details>
+        <details><summary>{{i18n.landing.faqAiQ}}</summary><p>{{i18n.landing.faqAiA}}</p></details>
+        <details {{MOCHI_SHOWCASE_VISIBILITY}}><summary>{{i18n.landing.faqMochiQ}}</summary><p>{{i18n.landing.faqMochiA}}</p></details>
+        <details><summary>{{i18n.landing.faqPdfQ}}</summary><p>{{i18n.landing.faqPdfA}}</p></details>
+        <details><summary>{{i18n.landing.faqPaymentQ}}</summary><p>{{i18n.landing.faqPaymentA}}</p></details>
+        <details><summary>{{i18n.landing.faqPrivacyQ}}</summary><p>{{i18n.landing.faqPrivacyA}} <a href="/privacy">{{i18n.landing.faqPrivacyLink}}</a></p></details>
+        <details><summary>{{i18n.landing.faqDeleteQ}}</summary><p>{{i18n.landing.faqDeleteA}}</p></details>
       </div>
     </section>
 
-    <section class="product-finish" id="next-chapter" aria-labelledby="product-finish-title">
-      <div class="site-container">
-        <div><h2 id="product-finish-title">{{i18n.commercial.final}}</h2><p>{{i18n.commercial.finalCopy}}</p></div>
-        <a class="product-button" href="/register">{{i18n.commercial.start}} <span aria-hidden="true">→</span></a>
-      </div>
-    </section>
   </main>
   {{PUBLIC_FOOTER}}
 </body>

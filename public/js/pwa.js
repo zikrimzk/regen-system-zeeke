@@ -2,7 +2,7 @@
   let installPrompt = null;
   const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; });
-  window.addEventListener('appinstalled', () => { installPrompt = null; document.querySelectorAll('[data-install]').forEach(button => { button.textContent = 'ReGen is installed'; button.disabled = true; }); });
+  window.addEventListener('appinstalled', () => { installPrompt = null; document.querySelectorAll('[data-install]').forEach(button => { button.textContent = 'Kerjayaku is installed'; button.disabled = true; }); });
 
   function showInstallHelp() {
     let dialog = document.getElementById('pwa-install-help');
@@ -13,9 +13,9 @@
       dialog.setAttribute('aria-labelledby', 'pwa-install-title');
       const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const steps = ios
-        ? '<li>Open ReGen in Safari.</li><li>Open the Share menu and choose <strong>Add to Home Screen</strong>.</li><li>Keep <strong>Open as Web App</strong> enabled if offered, then tap Add.</li>'
-        : '<li>Open ReGen in a browser that supports installed web apps, such as Chrome or Edge.</li><li>Use the install icon in the address bar, or open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>If no install option appears, you can bookmark ReGen and continue using it in your browser.</li>';
-      dialog.innerHTML = `<h2 id="pwa-install-title">${installed() ? 'ReGen is already installed.' : 'Keep ReGen within reach.'}</h2><p>${installed() ? 'You are already using the installed app. Your workspace is ready when you sign in.' : 'Installation is available on supported browsers over HTTPS. Here is how to add ReGen:'}</p>${installed() ? '' : `<ol>${steps}</ol>`}<p>Editing, saving, AI recommendations and downloads need an internet connection. Private documents are not saved in the offline cache.</p><button type="button" class="btn btn-primary">Got it</button>`;
+        ? '<li>Open Kerjayaku in Safari.</li><li>Open the Share menu and choose <strong>Add to Home Screen</strong>.</li><li>Keep <strong>Open as Web App</strong> enabled if offered, then tap Add.</li>'
+        : '<li>Open Kerjayaku in a browser that supports installed web apps, such as Chrome or Edge.</li><li>Use the install icon in the address bar, or open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>If no install option appears, you can bookmark Kerjayaku and continue using it in your browser.</li>';
+      dialog.innerHTML = `<h2 id="pwa-install-title">${installed() ? 'Kerjayaku is already installed.' : 'Keep Kerjayaku within reach.'}</h2><p>${installed() ? 'You are already using the installed app. Your workspace is ready when you sign in.' : 'Installation is available on supported browsers over HTTPS. Here is how to add Kerjayaku:'}</p>${installed() ? '' : `<ol>${steps}</ol>`}<p>Editing, saving, AI recommendations and downloads need an internet connection. Private documents are not saved in the offline cache.</p><button type="button" class="btn btn-primary">Got it</button>`;
       dialog.querySelector('button').addEventListener('click', () => dialog.close());
       dialog.addEventListener('close', () => dialog.remove(), { once: true });
       document.body.append(dialog);
@@ -47,7 +47,7 @@
         if (!updatePending || document.querySelector('.pwa-update,.privacy-banner:not([hidden]),#login-form,#register-form,#profile-form,#admin-login-form')) return;
         const notice = document.createElement('div');
         notice.className = 'pwa-update'; notice.setAttribute('role','status');
-        notice.innerHTML = '<span>A fresh ReGen is ready.</span><button type="button" class="btn btn-secondary">Reload</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update">×</button>';
+        notice.innerHTML = '<span>A fresh Kerjayaku is ready.</span><button type="button" class="btn btn-secondary">Reload</button><button type="button" class="pwa-update-dismiss" aria-label="Dismiss update">×</button>';
         notice.querySelector('.btn').addEventListener('click',() => {
           const event = new Event('regen:before-update',{cancelable:true});
           if (!window.dispatchEvent(event)) {notice.querySelector('span').textContent = 'Save your changes before reloading.';return;}

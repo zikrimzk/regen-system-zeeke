@@ -23,16 +23,16 @@ const apiTraffic = new Map();
 let traceReady;
 let socket;
 function assert(pass, explanation) {if(!pass) throw new Error(explanation); assertionCount++;}
-function send(method,params={}) {
+function send(method,params={},timeoutMs=method==='Page.navigate'?25000:10000) {
   const id=++commandId;
   return new Promise((resolve,reject)=>{
-  const timeout=setTimeout(()=>{requests.delete(id);reject(new Error('Chrome timed out: '+method))},method==='Page.navigate'?25000:10000);
+  const timeout=setTimeout(()=>{requests.delete(id);reject(new Error('Chrome timed out: '+method))},timeoutMs);
     requests.set(id,{resolve,reject,timeout});
     socket.send(JSON.stringify({id,method,params}));
   });
 }
-async function evaluate(expression) {
-  const result = await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+async function evaluate(expression, timeoutMs) {
+  const result = await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},timeoutMs);
   if(result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
   return result.result.value;
 }
@@ -54,10 +54,10 @@ async function page(route,ready='document.readyState==="complete"') {
   if (navigation.errorText) { await sleep(400); await send('Page.navigate',{url:base+route}); }
   await wait('document.readyState !== "loading" && location.origin==='+JSON.stringify(base)+' && (' + ready + ')',route+' ready');
 }
-async function save(name) {
+async function save(name, {format = 'png', clip} = {}) {
   await evaluate("document.fonts.ready.then(()=>true)");
-  const shot = await send('Page.captureScreenshot',{format:'png'});
-  fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(shot.data,'base64'));
+  const shot = await send('Page.captureScreenshot', {format, ...(clip ? {clip} : {})});
+  fs.writeFileSync(path.join(output, name + '.' + format), Buffer.from(shot.data,'base64'));
 }
 async function click(selector) {
   await wait('Boolean(document.querySelector('+JSON.stringify(selector)+')?.getClientRects().length)',selector);
@@ -72,12 +72,133 @@ async function noOverflow(label) {
   const values=await evaluate('({viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,body:document.body.scrollWidth, offenders:[...document.body.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>document.documentElement.clientWidth+1).slice(0,8).map(e=>e.tagName+"."+e.getAttribute("class"))})');
   assert(values.viewport + 1 >= Math.max(values.scroll,values.body),label+' overflows '+JSON.stringify(values));
 }
+async function neutralField(selector) {
+  assert(await evaluate(`(()=>{
+    const field=document.querySelector(${JSON.stringify(selector)}),style=getComputedStyle(field);
+    const channels=style.backgroundColor.match(/[0-9]+/g)?.slice(0,3).map(Number);
+    return channels?.length===3 && Math.max(...channels)-Math.min(...channels)<=1
+      && parseFloat(style.fontSize)>=16 && style.borderTopLeftRadius===style.getPropertyValue("--radius-control").trim();
+  })()`), 'Neutral, readable field: '+selector);
+}
+async function sidebarSelection(href) {
+  assert(await evaluate(`(()=>{
+    const rail=document.querySelector(".workspace-sidebar");
+    const selected=rail.querySelector('a[aria-current="page"],a[data-current="true"]');
+    const row=getComputedStyle(selected);
+    return selected.getAttribute("href")===${JSON.stringify(href)} && row.boxShadow==="none"
+      && row.backgroundColor!=="rgba(0, 0, 0, 0)"
+      && row.color===getComputedStyle(document.body).color;
+  })()`), 'The desktop sidebar marks '+href+' with a full-row fill and readable label');
+}
+async function auditShell(label) {
+  const result = await evaluate(`(() => {
+    const header = document.querySelector('.auth-header,.workspace-header,.workbench-header');
+    if (!header) return {fail: 'missing header'};
+    const windowColor = getComputedStyle(header).backgroundColor;
+    const body = getComputedStyle(document.body);
+    const sample = document.createElement('span');
+    sample.style.backgroundColor = body.getPropertyValue('--ui-chrome-solid');
+    document.body.append(sample);
+    const expected = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    const visibleRails = [...document.querySelectorAll('.workspace-sidebar,.letter-layout > .letter-sidebar,#stepper-wrap')]
+      .filter(rail => rail.getBoundingClientRect().width > 0);
+    for (const surface of [header, ...visibleRails]) {
+      const style = getComputedStyle(surface);
+      if (style.backgroundColor !== expected || style.backgroundImage !== 'none' || style.backdropFilter !== 'none') {
+        return {fail: 'inconsistent material', element: surface.className || surface.id, color: style.backgroundColor,
+          expected, image:style.backgroundImage, filter:style.backdropFilter};
+      }
+    }
+    const rail = visibleRails.find(element => element.matches('.workspace-sidebar'));
+    if (rail && Math.abs(rail.getBoundingClientRect().right - header.getBoundingClientRect().left) > 1) {
+      return {fail: 'gap at the sidebar and header join'};
+    }
+    const luminance = color => color.match(/[0-9.]+/g).slice(0,3).map(Number).map(value => value/255)
+      .map(value => value <= .04045 ? value/12.92 : ((value + .055)/1.055)**2.4)
+      .reduce((sum,value,index) => sum + value*[.2126,.7152,.0722][index],0);
+    const contrast = (a,b) => (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+    if (contrast(luminance(body.color), luminance(windowColor)) < 4.5) return {fail: 'header text contrast'};
+    const recovery = document.querySelector('.auth-recovery-page .auth-verification-links a');
+    if (recovery && !recovery.hidden && (recovery.offsetHeight < 44 ||
+      contrast(luminance(getComputedStyle(recovery).color),luminance(getComputedStyle(recovery.closest('.auth-card')).backgroundColor)) < 4.5)) {
+      return {fail: 'account recovery link contrast or touch size'};
+    }
+    for (const row of rail?.querySelectorAll('section a') || []) {
+      const style = getComputedStyle(row);
+      const active = row.matches('[aria-current="page"],[data-current="true"]');
+      const background = luminance(active ? style.backgroundColor : windowColor);
+      if (contrast(luminance(style.color),background) < 4.5) return {fail: 'sidebar label contrast', href: row.pathname};
+      const icon = row.querySelector('.ui-icon');
+      if (icon && contrast(luminance(getComputedStyle(icon).color),background) < 3) return {fail: 'sidebar icon contrast', href: row.pathname};
+    }
+    return {color: windowColor};
+  })()`);
+  assert(!result.fail, label+' '+JSON.stringify(result));
+}
+
+const visibleToolbarControls = `(()=>{
+  const toolbar=[...document.querySelectorAll('.workspace-toolbar,.workbench-tools')].find(group=>group.offsetHeight);
+  if (!toolbar) return [];
+  const frame=toolbar.getBoundingClientRect();
+  const radius=parseFloat(getComputedStyle(toolbar).borderTopLeftRadius);
+  return [...toolbar.querySelectorAll('button,a')].filter(button=>
+    !button.closest('.account-menu-panel') && button.getClientRects().length
+  ).map(button=>{
+    const box=button.getBoundingClientRect();
+    const inset=box.top-frame.top;
+    return {x:box.left+box.width/2,y:box.top+box.height/2,disabled:button.matches(':disabled,[aria-disabled=true]'),
+      fits:box.width>=44 && box.height>=44 && inset===4 && frame.bottom-box.bottom===inset
+        && parseFloat(getComputedStyle(button).borderTopLeftRadius)===radius-inset,
+      start:box.left-frame.left===inset,end:frame.right-box.right===inset};
+  });
+})()`;
+
+function toolbarContourFits(controls) {
+  return controls.every(control=>control.fits) && controls[0].start && controls.at(-1).end;
+}
+
+async function auditToolbarHover(name,theme,width) {
+  const controls = await evaluate(visibleToolbarControls);
+  assert(controls.length && toolbarContourFits(controls),name+' controls follow the desktop toolbar rim in '+theme+' mode');
+  for (const [index,control] of controls.entries()) {
+    if (control.disabled) continue;
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:control.x,y:control.y});
+    assert(await evaluate(`(()=>{
+      const hovered=document.elementFromPoint(${control.x},${control.y})?.closest('button,a');
+      return hovered?.matches(':hover') && getComputedStyle(hovered).backgroundColor!=='rgba(0, 0, 0, 0)';
+    })()`),name+' hover highlights control '+index+' in '+theme+' mode');
+    if (index===0 || index===controls.length-1) await save(`${name}-hover-${theme}-${width}-${index===0?'first':'last'}`);
+  }
+  if (controls.at(-1).disabled) await save(`${name}-disabled-${theme}-${width}-last`);
+}
+
+async function auditViewport(name, theme) {
+  await wait(`document.readyState === 'complete' &&
+    [...document.styleSheets].some(sheet => sheet.href?.includes('/css/candidate-ui.css'))`,name+' styles loaded');
+  assert(await evaluate('document.documentElement.dataset.theme === '+t(theme)), name+' uses '+theme+' appearance');
+  for (const width of [360,390,768,1024,1440]) {
+    await size(width);
+    await noOverflow(name+' '+theme+' '+width);
+    await auditShell(name+' '+theme+' '+width);
+    if (width>=1024) {
+      const controls=await evaluate(visibleToolbarControls);
+      if (controls.length) assert(toolbarContourFits(controls),name+' '+theme+' '+width+' toolbar controls align with the rim');
+    }
+    if (width === 390 || width === 1440) await save('ui-'+name+'-'+theme+'-'+width);
+  }
+}
+
+const appearance = (theme, reducedTransparency = false) => send('Emulation.setEmulatedMedia', {features:[
+  {name:'prefers-color-scheme',value:theme}, {name:'prefers-reduced-motion',value:'reduce'},
+  {name:'prefers-reduced-transparency',value:reducedTransparency?'reduce':'no-preference'},
+]});
 let lastRoute='';
 
 const t = s => JSON.stringify(s);
 async function enter(route, user) {
   await send('Network.clearBrowserCookies');
-  await page(route, '!!document.querySelector("#login-form") && !!window.ReGenText');
+  await page(route, 'document.readyState==="complete" && !!document.querySelector("#login-form") && !!window.ReGenText');
   const other = user === 'other';
   await submit('#login-form','email','password',other?'other@qa.regen.local':'amina@qa.regen.local',other?'Qa-Other-567890':'New-Password-567890');
   await wait('location.pathname==="/dashboard" && document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
@@ -117,19 +238,154 @@ async function perform() {
     'window.regenVitals={lcp:0,cls:0};try{new PerformanceObserver(list=>{regenVitals.lcp=list.getEntries().at(-1)?.startTime||0}).observe({type:"largest-contentful-paint",buffered:true});new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)regenVitals.cls+=e.value}).observe({type:"layout-shift",buffered:true})}catch{}'});
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
 
+  if (process.env.KERJAYAKU_KPROGRESS_QA === '1') {
+    await require('./check-kprogress.cjs')({assert,appearance,click,enter,evaluate,noOverflow,page,resumeId,save,send,size,wait});
+    log('K-Progress and PDF assertions',assertionCount,'Page script errors',JSON.stringify(errors),'HTTP responses >=400',JSON.stringify(failed));
+    assert(errors.length===0,'No browser script errors');
+    return;
+  }
+
+  if (process.env.KERJAYAKU_WORKSPACE_FIXES_QA === '1') {
+    await require('./check-workspace-fixes.cjs')({assert,appearance,base,click,enter,evaluate,noOverflow,page,resumeId,save,send,setField,size,wait});
+    log('Workspace update browser assertions',assertionCount,'Page script errors',JSON.stringify(errors),'HTTP responses >=400',JSON.stringify(failed));
+    assert(errors.length===0,'No browser script errors');
+    return;
+  }
+
+  for (const [theme, locale] of [['dark','ms'],['light','en']]) {
+    await appearance(theme);
+    for (const [name, ready] of [
+      ['login','!!document.querySelector("#login-form")'],
+      ['register','!!document.querySelector("#register-form")'],
+      ['verify-email','!!document.querySelector("#verification-title")'],
+      ['reset-password','!!document.querySelector("#reset-password-form:not([hidden])")'],
+    ]) {
+      const fragment = name === 'reset-password' ? '#token='+ 'a'.repeat(43) : '';
+      await page('/'+name+'?lang='+locale+fragment,ready+' && document.documentElement.lang==='+t(locale));
+      await auditViewport(name,theme);
+    }
+  }
+  await click('.auth-header [data-language-switch]');
+  await wait('document.documentElement.lang==="ms" && !location.hash && !!document.querySelector("#reset-password-form:not([hidden])")');
+  await neutralField('#new-password');
+  assert(await evaluate('document.querySelector("#new-password").validity.valueMissing && document.querySelector("#new-password").minLength===10'),
+    'Password recovery keeps the token across a language change and uses labeled required fields');
+  await page('/reset-password?lang=ms','document.querySelector("#service-feedback")?.textContent.includes("tidak sah")');
+  assert(await evaluate('document.querySelector("#reset-password-form").hidden && !!document.querySelector("main a[href=\'/login\']")'), 'An invalid reset link displays localized recovery instructions and a way back to sign-in');
+  await size(390,844); await save('ui-reset-invalid-mobile');
+
+  for (const screen of ['login','register']) {
+    await page('/'+screen+'?lang=en','!!document.querySelector("#'+screen+'-form")');
+    for (const width of [320,360,390,768,1024,1440,1920]) {await size(width);await noOverflow(screen+' '+width);}
+    await size(1440,900);await save(screen+'-desktop');
+    await size(390,844);await save(screen+'-mobile');
+    await neutralField('.auth-input');
+    assert(await evaluate('document.querySelector(".auth-input").offsetHeight>=44 && !document.activeElement.matches(".auth-input")'), 'Auth opens with readable, touch-sized fields and deliberate focus');
+  }
   await size(390,844); await enter('/login?lang=en','candidate');
-  assert(await evaluate('document.title === "Overview | Kerjayaku." && !!document.querySelector("#overview-next-action a")'), 'Overview has a localized browser title and a real next action');
+  assert(await evaluate('document.title === "K-Progress | Kerjayaku." && !!document.querySelector("#overview-next-action a")'), 'K-Progress has a localized browser title and a real next action');
+  await wait('document.querySelector("#overview-greeting")?.textContent==="Hi, Amina"');
+  const checkLetterCount = async () => {
+    assert(await evaluate(`(()=>{
+      const count=document.querySelector('.progress-letters-header strong');
+      return count?.textContent==='0' && count.getBoundingClientRect().width>0 && Boolean(document.querySelector('.workspace-token-balance'));
+    })()`), 'K-Progress shows the owned letter count and the toolbar has the Coin balance');
+  };
+  for (const width of [320,390,768,1440]) { await size(width,844);await checkLetterCount(); }
+  assert(await evaluate(`(()=>{
+    const toolbar=document.querySelector('.workspace-toolbar');
+    const bell=toolbar.querySelector('.workspace-notification-bell');
+    return !!toolbar.getAttribute('aria-label') && !!toolbar.previousElementSibling.matches('.workspace-token-balance')
+      && getComputedStyle(toolbar,'::before').backdropFilter!=='none' && getComputedStyle(bell,'::after').content==='none';
+  })()`), 'The desktop glass toolbar groups the commands with a single unread badge and the Coin balance beside it');
+  const mascotFits = `(()=>{
+    const viewport=visualViewport, left=viewport.offsetLeft, top=viewport.offsetTop;
+    return [...document.querySelectorAll('[data-mochi-float] :is([data-mochi-pet],.mochi-float-chat)')].every(element=>{
+      const rect=element.getBoundingClientRect();
+      return rect.width>0 && rect.left>=left && rect.top>=top
+        && rect.right<=left+viewport.width && rect.bottom<=top+viewport.height;
+    });
+  })()`;
+  await appearance('dark');
+  await wait('document.documentElement.dataset.theme==="dark" && document.querySelector(".workspace-notification-count:not([hidden])") && !document.querySelector("[data-mochi-float]").hidden');
+  await save('toolbar-dark-desktop');
+  for (const [theme,width] of [['dark',1440],['light',1024]]) {
+    await size(width,844);
+    await appearance(theme);
+    await wait(`document.documentElement.dataset.theme===${t(theme)}`);
+    await auditToolbarHover('workspace',theme,width);
+  }
+  await size(1440,844);
+  await appearance('dark');
+  await click('.workspace-header .account-menu-toggle');
+  await wait('!document.querySelector(".account-menu-panel").classList.contains("hidden")');
+  await save('toolbar-account-glass-dark');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await wait('document.querySelector(".account-menu-panel").classList.contains("hidden")');
+  const desktopMochi = await evaluate(`(()=>{
+    const pet=document.querySelector('[data-mochi-float] [data-mochi-pet]');
+    const rect=pet.getBoundingClientRect(), x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+    return {x,y,hit:pet.contains(document.elementFromPoint(x,y)),right:document.documentElement.clientWidth-2};
+  })()`);
+  assert(desktopMochi.hit,'The desktop mascot can receive a mouse press');
+  const {x,y,right}=desktopMochi;
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+100,y:y-60,buttons:1});
+  await wait('document.querySelector(".mochi-float.mochi-positioned")','The first desktop drag movement');
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:right,y:2,buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:right,y:2,button:'left',buttons:0,clickCount:1});
+  await wait('document.querySelector(".mochi-float.mochi-positioned") && '+mascotFits,'Dragging past the desktop edge keeps both Mochi controls on screen');
+  await noOverflow('Overview after dragging Mochi to the edge');
+  await evaluate('window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"})');
+  await noOverflow('Overview after scrolling with Mochi repositioned');
+  await evaluate('window.scrollTo({top:0,behavior:"instant"})');
+  await size(390,844);
+  await wait(mascotFits,'A desktop drag position stays visible after switching to phone width');
+  await evaluate('document.querySelector("[data-mochi-pet]").focus({preventScroll:true})');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await wait('!document.querySelector(".mochi-float.mochi-positioned")');
+  await appearance('light');
+  assert(await evaluate('document.querySelector(".mobile-product-nav a[aria-current=page] .ui-icon-filled") && !document.querySelector(".mobile-product-nav a:not([aria-current]) .ui-icon-filled")'), 'The active tab uses a filled symbol and other tabs use outlines');
+  assert(await evaluate(`(()=>{
+    const greeting=document.querySelector("#overview-greeting"), next=document.querySelector("#overview-next-action");
+    return getComputedStyle(greeting).textAlign==="start" && next.getBoundingClientRect().top-greeting.getBoundingClientRect().bottom>=12
+      && getComputedStyle(document.body).backgroundImage === "none";
+  })()`), 'Mobile Overview uses a leading-aligned greeting and a calm neutral canvas');
   await wait('!document.querySelector("[data-mochi-float-stage]").hidden');
   assert(await evaluate('!!document.querySelector(".workspace-header [data-mochi-visibility] img") && document.querySelectorAll(".mochi-float-chat svg circle").length===3'), 'The header controls mascot visibility and the animated pet has a three-dot chat button');
   await click('.mochi-float-chat');
   await wait('!document.querySelector("#mochi-panel").hidden');
   await click('[data-mochi-close]');
   assert(await evaluate('document.activeElement.matches(".mochi-float-chat")'), 'Closing chat returns focus to the companion’s three-dot button');
+  await evaluate('window.scrollTo(0,document.documentElement.scrollHeight)');
+  await wait('!document.querySelector(".workspace-header .mochi-header-chat").hidden','header chat when the mobile dock scrolls out of view');
+  await evaluate('window.scrollTo(0,0)');
+  await wait('document.querySelector(".workspace-header .mochi-header-chat").hidden','Mochi chat returns to the mobile dock');
   assert(await evaluate('document.querySelector("#overview-resume-progress").max > 0'), 'Overview exposes saved section progress in its next-step card');
+  await click('.overview-section-details summary');
   assert(await evaluate('document.querySelectorAll(".overview-milestones [data-state=done]").length===document.querySelector("#overview-resume-progress").value && [...document.querySelectorAll(".overview-milestones a")].every(link=>link.href.includes("section=")&&link.offsetHeight>=44)'), 'Visible section links and completion count agree');
+  await click('.overview-section-details summary');
   await click('[data-mochi-visibility]');
   assert(await evaluate('document.querySelector("[data-mochi-float-stage]").hidden && !!document.querySelector("[data-mochi-open] svg")'), 'Hiding the floating companion leaves the distinct chat control available');
+  const phoneNavigation = await evaluate(`(()=>{
+    const nav=document.querySelector(".mobile-product-nav").getBoundingClientRect();
+    const viewport=visualViewport;
+    return {right:nav.right,bottom:nav.bottom,width:viewport.width,height:viewport.height,scale:viewport.scale,
+      offsetLeft:viewport.offsetLeft,offsetTop:viewport.offsetTop,innerWidth,innerHeight,
+      layoutWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
+      offenders:[...document.body.querySelectorAll("*")].filter(el=>el.getBoundingClientRect().right>document.documentElement.clientWidth+1)
+        .slice(0,12).map(el=>[el.tagName,el.id,el.getAttribute("class"),Math.round(el.getBoundingClientRect().right)])};
+  })()`);
+  log('Overview phone navigation bounds',JSON.stringify(phoneNavigation));
+  assert(phoneNavigation.right<=phoneNavigation.width+1 && phoneNavigation.bottom<=phoneNavigation.height+1,'Mobile tab bar stays inside the visible viewport');
   await save('overview-returning-mobile');
+  const navFilter = 'getComputedStyle(document.querySelector(".mobile-product-nav")).backdropFilter';
+  assert(await evaluate(navFilter)!=='none','Supported mobile navigation uses a glass material');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'active'},{name:'prefers-reduced-motion',value:'reduce'}]});
+  await wait('matchMedia("(forced-colors: active)").matches && '+navFilter+'==="none"');
+  assert(await evaluate('parseFloat(getComputedStyle(document.querySelector(".mobile-product-nav [aria-current]")).outlineWidth)>=2'), 'Forced colours use opaque navigation with a visible selected tab');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
   await save('navigation-bottom-mobile');
   await click('.mobile-product-nav [data-workspace-more]');
   await wait('document.querySelector("#workspace-more").open'); await save('navigation-more-mobile');
@@ -151,6 +407,12 @@ async function perform() {
   await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:petCenter.x-90,y:petCenter.y-105}]});
   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   assert(await evaluate('document.querySelector("[data-mochi-float]").classList.contains("mochi-positioned")'), 'Touch dragging repositions the animated companion');
+  assert(await evaluate('document.querySelector("[data-mochi-bubble]").hidden'), 'Dragging dismisses a tip that would cover the editor');
+  await send('Emulation.setPageScaleFactor',{pageScaleFactor:2});
+  await wait('visualViewport.scale===2 && '+mascotFits,'Mochi and chat remain in the visible area at 200% zoom');
+  await save('mochi-visible-at-200-percent');
+  await send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+  await wait('visualViewport.scale===1 && '+mascotFits,'Mochi remains in view after zoom resets');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
   await save('resume-editor-mobile');
   await click('#studio-preview-mode');
@@ -161,6 +423,7 @@ async function perform() {
   await click('[data-studio-focus]');
   await click('#studio-sections-open'); await click('[data-editor-action="resume-layout-settings"]');
   await wait('!!document.querySelector(".appearance-inspector[open]")'); await save('resume-appearance-mobile');
+  await neutralField('.appearance-inspector #document-font');
   assert(await evaluate('document.querySelector("#save-document-settings").offsetWidth===44 && document.querySelector("#save-document-settings").getAttribute("aria-label") && !document.querySelector(".settings-preview").getClientRects().length'), 'Mobile Appearance opens on the controls with a named icon-only save action');
   await click('#toggle-settings-preview');
   await wait('!!document.querySelector("#settings-pdf-pages canvas")');
@@ -226,10 +489,20 @@ async function perform() {
   await evaluate('window.releaseOldPreview();window.restorePreview()');
   await wait('document.querySelector("#preview-pdf-pages .sr-only")?.textContent.includes("Phase N Newer Preview")');
   await click('#close-preview-modal');
+  await setField('#p-postcode','75000');
+  await setField('#p-fullname','Phase N Manual Save');
+  assert(await evaluate(`(()=>{
+    const button=document.querySelector(".studio-commands #studio-save");
+    return !button.disabled && button.textContent.trim()==="Save" && !!button.querySelector("svg")
+      && button.getBoundingClientRect().width>=44 && !button.querySelector(".tool-label");
+  })()`),'Resume Studio exposes an icon-only Save command for pending edits');
+  await click('#studio-save');
+  await wait('document.querySelector("#save-indicator.is-saved")');
+  assert(await evaluate('Api.getResume().then(r=>r.data.personal.fullName==="Phase N Manual Save") && !document.querySelector(".builder-left.is-final")'),
+    'The Save command persists the edit in place');
   // A real paid export follows the save of a still-edited section.
   const walletBefore=await evaluate('Api.getFeaturePrices().then(r=>r.wallet.available)');
   await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:profile});
-  await setField('#p-postcode','75000');
   await setField('#p-fullname','Phase N Export Revision');
   await click('#studio-review');
   await wait('!!document.querySelector("#btn-download-pdf")');
@@ -307,6 +580,17 @@ async function perform() {
   await wait('document.querySelector("#letter-save-state").textContent.includes("Offline")');
   await wait('document.querySelector("#letter-working-paper .live-proof-status").textContent.includes("offline")');
   assert(await evaluate('document.querySelector("#letter-working-paper .sr-only").textContent.includes("fixture reporting")'),'The last rendered PDF stays visible during an offline edit');
+  assert(await evaluate(`new Promise(resolve => {
+    const fetchOriginal = window.fetch;
+    let attempted = false;
+    window.fetch = (input, options) => {
+      const path = new URL(input.url || input, location.origin).pathname;
+      if (path === '/api/cover-letters' || path === '/api/store/prices') attempted = true;
+      return fetchOriginal(input, options);
+    };
+    window.dispatchEvent(new CustomEvent('regen:reconcile'));
+    setTimeout(() => { window.fetch = fetchOriginal; resolve(!attempted); }, 300);
+  })`), 'Cover Letter Studio skips background letter and price refreshes while offline');
   await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   await wait('navigator.onLine && document.querySelector("#letter-save-state").textContent==="All changes saved"');
   assert(await evaluate('Api.getCoverLetter('+letterId+').then(r=>r.data.body.includes("fixture browser was offline"))'),'Letter autosave recovers after network reconnect');
@@ -339,6 +623,7 @@ async function perform() {
   await save('letter-ai-mobile');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'},{name:'prefers-reduced-motion',value:'reduce'}]});
   await wait('document.documentElement.dataset.theme==="dark"');
+  await neutralField('#letter-body');
   await save('letter-ai-mobile-dark');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
   await size(1440,900);
@@ -381,6 +666,8 @@ async function perform() {
   await wait('document.querySelector("#letter-library-dialog").open && !!document.querySelector("#letter-list [data-id]")');
   assert(await evaluate('document.querySelector("#letter-search-field").hidden'),'Saved-letter search is collapsed by default');
   await click('#letter-search-toggle');
+  await neutralField('#letter-search');
+  await save('letter-search-mobile');
   await setField('#letter-search','no matching draft');
   assert(await evaluate('!document.querySelector("#letter-list [data-id]")'),'Search filters saved letters');
   await click('#letter-search-toggle');
@@ -443,28 +730,90 @@ async function perform() {
     }
   await size(1440,900);
   await page('/dashboard','document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
+  await sidebarSelection('/dashboard');
   await save('overview-returning-desktop'); await save('navigation-expanded-desktop');
-  assert(await evaluate('document.querySelector("#overview-shortcuts-title").textContent==="Your career toolkit" && document.querySelector("#dashboard-open-resume small").textContent.includes("part-time")'), 'Overview explains how to start with real experience');
+  await wait('document.querySelector("#account-menu-toggle")?.dataset.accountBound==="true"');
+  await evaluate('document.querySelector("#account-menu-toggle").focus()');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown'});
+  assert(await evaluate('document.activeElement.matches("#account-menu-panel a[href=\'/profile\']")'), 'Opening the account menu with an arrow key focuses its first item');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'End'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'End'});
+  assert(await evaluate('document.activeElement.id==="account-menu-logout"'), 'End moves to the last account command');
+  await save('account-menu-desktop');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape'});
+  assert(await evaluate('document.activeElement.id==="account-menu-toggle" && document.activeElement.getAttribute("aria-expanded")==="false"'), 'Escape closes the account menu and restores focus');
+  await evaluate('document.activeElement.blur()');
+  assert(await evaluate('document.querySelector(".progress-resume h2").textContent && document.querySelector(".progress-review h2").textContent'), 'K-Progress places the saved resume and review suggestions together');
   const announcement = await send('Page.addScriptToEvaluateOnNewDocument',{source:`{
-    const real=window.fetch.bind(window), item={id:91,title:'Career workshop',body:'Bring a draft resume.',color:'jade',rewardEnabled:false};
+    const real=window.fetch.bind(window), item={id:91,title:'Career workshop',body:'Bring a draft resume.',color:'blue',rewardEnabled:false};
+    const reward={id:92,title:'First application week',body:'Claim bonus Coin to prepare for your next application.',color:'amber',rewardEnabled:true,active:true,rewardAmount:5,claimsReceived:0,claimsRemaining:1,canClaim:true};
+    let dismissed=false;
     window.fetch=(input,options)=>{
       const pathname=new URL(input?.url||input,location.href).pathname;
-      if(pathname==='/api/campaigns')return Promise.resolve(Response.json({success:true,items:[item]}));
+      if(pathname==='/api/campaigns')return Promise.resolve(Response.json({success:true,items:dismissed?[reward]:[item,reward]}));
       if(pathname==='/api/campaigns/91')return Promise.resolve(Response.json({success:true,campaign:item}));
+      if(pathname==='/api/campaigns/92/claim'){
+        Object.assign(reward,{claimsReceived:1,claimsRemaining:0,canClaim:false});
+        return Promise.resolve(Response.json({success:true,rewardGranted:5,bonus:{balance:5},campaign:reward}));
+      }
+      if(pathname==='/api/campaigns/91/dismiss'){dismissed=true;return Promise.resolve(Response.json({success:true}));}
       return real(input,options);
     };
   }`});
-  await page('/dashboard','document.querySelector(".campaign-banner")?.dataset.campaignId==="91"');
+  await page('/dashboard','document.querySelector(".campaign-banner")?.dataset.campaignId==="91" && document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
   await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:announcement.identifier});
   assert(await evaluate('document.querySelector(".campaign-kicker").textContent==="From Kerjayaku"'), 'Campaign banner uses the Kerjayaku name');
+  const plainAnnouncement='[data-campaign-id="91"]';
+  const rewardAnnouncement='[data-campaign-id="92"]';
+  assert(await evaluate(`document.querySelector(".campaign-feed").nextElementSibling.matches("#progress-refresh-status")
+    && document.querySelector(${t(plainAnnouncement)}).matches(".campaign-neutral")
+    && document.querySelector(${t(rewardAnnouncement)}).matches(".campaign-neutral")
+    && !document.querySelector(${t(plainAnnouncement+' [data-campaign-claim]')})
+    && !!document.querySelector(${t(rewardAnnouncement+' [data-campaign-claim]')})`), 'Campaigns share a fixed design and only claimable rewards offer a claim button');
+  await save('overview-campaign-desktop');
+  for (const width of [320,390,768]) { await size(width,844);await noOverflow('Campaigns '+width); }
+  await size(390,844);
+  await evaluate('document.querySelector(".campaign-feed").scrollIntoView({block:"center"})');
+  await save('overview-campaign-mobile');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'},{name:'prefers-reduced-motion',value:'reduce'}]});
+  await wait('document.documentElement.dataset.theme==="dark"');
+  await save('overview-campaign-dark');
   await click('[data-campaign-details]');
   await wait('document.querySelector(".campaign-dialog[open] .campaign-kicker")?.textContent==="Kerjayaku announcement"');
+  assert(await evaluate('document.querySelector("#campaign-dialog-title").textContent==="Career workshop"'), 'The campaign dialog retains the announcement and has a visible accessible title');
   await click('.campaign-dialog .campaign-dismiss');
+  await click(rewardAnnouncement+' [data-campaign-claim]');
+  await wait(`document.querySelector(${t(rewardAnnouncement+' .campaign-state')})?.textContent.includes("Reward received")`);
+  await click(plainAnnouncement+' .campaign-dismiss');
+  await wait(`!document.querySelector(${t(plainAnnouncement)})`);
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
   await page('/mochi','document.querySelector("[data-mochi-den]")?.hidden===false');
   for(const width of [320,360,390,430,768,1024,1440,1920]) {await size(width);await noOverflow('Mochi room '+width);}
   await size(844,390);await noOverflow('Mochi room in phone landscape');
   await size(1440,900);
+  await sidebarSelection('/mochi');
+  assert(await evaluate(`(()=>{
+    const stage=document.querySelector(".mochi-den-stage").getBoundingClientRect();
+    const controls=document.querySelector(".mochi-room-toolbar").getBoundingClientRect();
+    const names=[...document.querySelectorAll(".mochi-room-icon")].every(button=>button.getAttribute("aria-label") && button.offsetWidth>=44);
+    return stage.right<controls.left && Math.abs(stage.top-controls.top)<1 && names;
+  })()`), 'Mochi room has equal desktop alignment and labeled, touch-sized controls');
   await save('mochi-room-desktop');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'},{name:'prefers-reduced-motion',value:'reduce'}]});
+  await wait('document.documentElement.dataset.theme==="dark"');
+  assert(await evaluate(`(()=>{
+    const style=getComputedStyle(document.querySelector("[data-mochi-den-chat]"));
+    const luminance=color=>color.match(/[0-9]+/g).slice(0,3).map(Number).map(value=>value/255)
+      .map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4)
+      .reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);
+    const light=luminance(style.color), dark=luminance(style.backgroundColor);
+    return (light+.05)/(dark+.05)>=4.5;
+  })()`), 'Mochi chat button text maintains at least 4.5:1 contrast in dark mode');
+  await save('mochi-room-desktop-dark');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'reduce'}]});
+  await wait('document.documentElement.dataset.theme==="light"');
   await size(390,844);await save('mochi-room-mobile');
   const roomLine = await evaluate('document.querySelector("[data-mochi-den-line]").textContent');
   await click('[data-mochi-play-activity]');
@@ -480,16 +829,24 @@ async function perform() {
   await wait('document.querySelector("#mochi-panel").textContent.includes("Bagitahu butang")');
   await click('#mochi-panel a[href*="topic=resume"]');
   await wait('document.querySelector("#support-create [name=category]")?.value==="resume"');
+  await neutralField('#support-create [name=subject]');
+  await neutralField('#support-create [name=category]');
+  await neutralField('#support-create [name=body]');
   assert(await evaluate('document.querySelector("#support-create [name=body]").value===""'), 'Malay PDF troubleshooting opens the appropriate blank support request');
+  await save('support-mobile');
+  for (const width of [320,360,768,1024,1440,1920]) {await size(width);await noOverflow('Support '+width);}
+  await size(1440,900);await save('support-desktop');
+  await sidebarSelection('/support');
   await size(1440,900);
   await page('/dashboard','document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
-  await wait('document.querySelector("#dashboard-metrics").getAttribute("aria-busy")==="false"');
   await page('/resumes?lang=en','location.pathname==="/dashboard" && !!document.querySelector("#open-resume-preview")');
   assert(await evaluate('!!document.querySelector("#download-resume") && !document.querySelector("#workspace-sidebar-nav a[href=\'/resumes\']")'), 'Overview contains preview and download without a duplicate resume page');
   await click('#open-resume-preview');
   await wait('!!document.querySelector("#dashboard-pdf-pages canvas")');
   await click('#dashboard-preview-close');
-  assert(await evaluate('!!document.querySelector("#overview-resume-progress") && document.querySelectorAll(".overview-metric strong").length===2 && document.querySelectorAll(".overview-recent-item").length===2'), 'Overview shows progress once alongside balances and recent documents');
+  assert(await evaluate('!!document.querySelector("#overview-resume-progress") && document.querySelector(".progress-letters-header strong").textContent==="1" && document.querySelectorAll(".overview-recent-item").length===1'), 'K-Progress shows the resume, owned letter count and latest letter');
+  assert(await evaluate('document.querySelectorAll(".overview-board time[datetime]").length===2 && getComputedStyle(document.querySelector("#open-resume-preview")).fontFamily===getComputedStyle(document.body).fontFamily'), 'K-Progress uses saved timestamps and shared interface typography');
+  assert(await evaluate('!performance.getEntriesByType("resource").some(entry=>/\\/(fonts\\/Inter-.*\\.woff2|js\\/preview-protection\\.js)$/.test(new URL(entry.name).pathname))'), 'Overview loads no interface font or unused preview script');
   assert(await evaluate('performance.getEntriesByType("resource").some(entry=>entry.name.endsWith("/api/dashboard?view=overview")) && !performance.getEntriesByType("resource").some(entry=>entry.name.endsWith("/api/cover-letters"))'), 'Overview loads recent letters without requesting the full library');
   await page('/store','!!document.querySelector(".token-wallet") && !!document.querySelector("[data-view-package]")');
   await wait('!document.querySelector("[data-mochi-float-stage]").hidden');
@@ -540,9 +897,15 @@ async function perform() {
   await click('.k-checkout .token-close');
   await page('/token-activity','location.pathname==="/store/activity" && !!document.querySelector(".token-wallet")');
   await noOverflow('Coin activity 360');
-  await page('/payments','location.pathname==="/store/payments" && !document.querySelector("#payment-history-view").hidden');
+  await size(1440,900);await sidebarSelection('/store');await noOverflow('Coin activity desktop');await save('coin-activity-desktop');
+  await page('/payments','location.pathname==="/store/payments" && !document.querySelector("#payment-history-view").hidden && document.querySelector("#payment-history").childElementCount > 0');
+  await sidebarSelection('/store');await noOverflow('Payment history desktop');await save('payment-history-desktop');
+  await size(360,780);
   await noOverflow('Payment history 360');
   await page('/notifications','!!document.querySelector("#clear-all-notifications:not([disabled])")');
+  assert(await evaluate('!document.querySelector(".service-live-state")'), 'Notification inbox omits the live delivery indicator');
+  for (const width of [320,390,768,1024,1440,1920]) {await size(width);await noOverflow('Inbox '+width);}
+  await size(1440,900);await save('notifications-desktop');
   await noOverflow('Notifications 360');
   await click('#clear-all-notifications');
   await click('.workspace-confirm-dialog [data-cancel]');
@@ -552,7 +915,11 @@ async function perform() {
   await click('.workspace-confirm-dialog [data-confirm]');
   await wait('!!document.querySelector(".service-empty") && document.querySelector("#clear-all-notifications").disabled');
   assert(await evaluate('document.querySelector("#service-feedback").textContent==="All notifications cleared."'),'Confirmed clear shows the empty inbox and disables the action');
-  await page('/settings?lang=en','location.pathname==="/profile"');
+  await page('/settings?lang=en','location.pathname==="/profile" && !!document.querySelector(".account-summary-card")');
+  for (const width of [320,360,768,1024,1440,1920]) {await size(width);await noOverflow('Profile '+width);}
+  await size(1440,900);await save('profile-desktop');
+  await sidebarSelection('/profile');
+  await size(390,844);await save('profile-mobile');
   await size(1440,900);
   await page('/dashboard','document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
 
@@ -586,7 +953,7 @@ async function perform() {
   assert(await evaluate('document.querySelector("#resume-home").textContent.includes("Cuba lagi")'),'Overview shows the real failure state instead of a false empty state');
   await evaluate('window.fixtureFailDashboard=false');
   await click('#retry-load');
-  await wait('!!document.querySelector("#resume-home .overview-recent")');
+  await wait('!!document.querySelector("#resume-home .progress-letters")');
   const aiFixture = await send('Page.addScriptToEvaluateOnNewDocument',{source:`{
     const fetchOriginal=window.fetch.bind(window);
     window.fetch=async (...args)=>{
@@ -612,6 +979,106 @@ async function perform() {
     await wait('new URL(location.href).searchParams.get("section")==='+JSON.stringify(section));
   }
   assert(await evaluate('document.querySelector("#stepper-track [aria-current=step]").dataset.idx==="10"'),'All eleven supported sections are reachable');
+
+  const candidateScreens = [
+    ['overview','/dashboard','#overview-next-action a'],
+    ['resume','/builder?id='+resumeId,'#p-fullname'],
+    ['resume-review','/builder?id='+resumeId+'&review=1','#resume-review-title'],
+    ['letters','/cover-letters?id='+letterId,'#letter-workspace:not([hidden])'],
+    ['mochi','/mochi','[data-mochi-den]:not([hidden])'],
+    ['profile','/profile','.account-summary-card'],
+    ['support','/support','#new-support-ticket'],
+    ['notifications','/notifications','.service-empty'],
+    ['feedback','/feedback','#open-feedback:not(:disabled)'],
+    ['store','/store','[data-view-package]'],
+    ['coin-activity','/store/activity','.token-wallet'],
+    ['payments','/store/payments','#payment-history > *'],
+    ['payment-result','/payments/result','#payment-return:not([hidden]) h1'],
+    ['tailor','/tailor','.upcoming-state'],
+    ['jobs','/jobs/saved','.upcoming-state'],
+    ['applications','/applications','.upcoming-state'],
+    ['interview','/interview','.upcoming-state'],
+  ];
+  for (const [theme, locale] of [['light','en'],['dark','ms']]) {
+    await appearance(theme);
+    for (const [name, route, selector] of candidateScreens) {
+      const separator = route.includes('?') ? '&' : '?';
+      const pathname = route.split('?')[0];
+      await page(route+separator+'lang='+locale,`location.pathname === ${t(pathname)} && !!document.querySelector(${t(selector)}) && document.documentElement.lang === ${t(locale)}`);
+      await auditViewport(name,theme);
+      if (name === 'resume' || name === 'letters') await auditToolbarHover(name,theme,1440);
+      if (name === 'feedback' && theme === 'dark') {
+        await size(390,844);
+        await click('#open-feedback');
+        await wait('!!document.querySelector(".feedback-dialog[open]")');
+        await noOverflow('Feedback dialog on mobile');
+        await save('ui-feedback-dialog-dark-390');
+        await click('.feedback-dialog [data-later]');
+        await wait('!document.querySelector(".feedback-dialog") && document.activeElement.id==="open-feedback"');
+        await size(1440,900);
+      }
+    }
+  }
+  const orderReference = 'RG-'+'1'.repeat(32);
+  const paymentFixture = await send('Page.addScriptToEvaluateOnNewDocument',{source:`{
+    const request = window.fetch;
+    const payment = {reference:${t(orderReference)}, package:'Fixture package', amountMinor:1900, currency:'MYR',
+      paidAt:'2026-11-27T01:00:00Z', refundedMinor:0, status:'paid', delivered:true};
+    window.fetch = (input, options) => {
+      const url = new URL(input?.url || input, location.origin);
+      if (url.pathname !== '/api/store/payments') return request(input, options);
+      return Promise.resolve(Response.json({success:true,items:[payment],selected:url.searchParams.has('order')?payment:null,
+        page:1, pageSize:10, total:1}));
+    };
+  }`});
+  await page('/store/payments?lang=ms','!!document.querySelector(".payment-list")');
+  await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:paymentFixture.identifier});
+  assert(await evaluate('document.querySelector(".payment-badge").textContent === "Dibayar" && document.querySelector(".payment-pagination").textContent.includes("Halaman 1 daripada 1")'),
+    'A populated payment history uses Malay status and pagination labels');
+  await click('[data-payment-order]');
+  await wait('document.querySelector(".payment-result h2")?.textContent==="Pembayaran berjaya"');
+  await size(390,844);
+  await noOverflow('Paid receipt on a phone');
+  assert(await evaluate('document.querySelector(".payment-receipt").textContent.includes("Rujukan pesanan")'), 'Paid receipt shows its reference with a localized label');
+  await save('ui-paid-receipt-dark-390');
+  await page('/dashboard?lang=ms','document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
+  await size(1440,900);
+  await click('[data-workspace-collapse]');
+  await wait('document.documentElement.hasAttribute("data-sidebar-compact")');
+  await auditShell('Collapsed dark desktop sidebar');
+  await save('ui-overview-dark-collapsed');
+  await click('[data-workspace-collapse]');
+  await appearance('dark',true);
+  await click('.workspace-header .appearance-toggle');
+  assert(await evaluate(`matchMedia('(prefers-reduced-transparency: reduce)').matches &&
+    getComputedStyle(document.querySelector('.appearance-panel')).backdropFilter === 'none' &&
+    getComputedStyle(document.body).getPropertyValue('--duration-quick').trim() === '0ms'`),
+    'Appearance menu honors reduced transparency and shared motion tokens honor reduced motion');
+  await save('ui-appearance-reduced-transparency');
+  await click('.workspace-header .appearance-toggle');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'},{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await click('.workspace-header .appearance-toggle');
+  assert(await evaluate('getComputedStyle(document.querySelector(".appearance-panel")).backdropFilter!=="none" && getComputedStyle(document.querySelector(".appearance-panel")).animationName==="candidate-menu-in"'), 'Appearance shows a layered material and short entrance when device settings allow them');
+  await click('[data-appearance-effects]');
+  assert(await evaluate('document.querySelector("[data-appearance-effects]").getAttribute("aria-checked")==="true" && getComputedStyle(document.querySelector(".appearance-panel")).backdropFilter==="none" && getComputedStyle(document.querySelector(".appearance-panel")).animationDuration==="0s"'), 'Reduce effects immediately removes translucency and motion');
+  assert(await evaluate('localStorage.getItem("regen:reduce-effects")===null'), 'Effects choice stays in memory until preference storage is allowed');
+  await click('.workspace-header .appearance-toggle');
+  await evaluate('ReGenPrivacy.open()');
+  await click('.privacy-dialog [name=preferences]');
+  await click('.privacy-dialog [data-save-privacy]');
+  await page('/dashboard?lang=ms','document.querySelector("#resume-home")?.getAttribute("aria-busy")==="false"');
+  assert(await evaluate('document.documentElement.hasAttribute("data-reduce-effects") && localStorage.getItem("regen:reduce-effects")==="1"'), 'Reduce effects follows the browser preference choice across pages');
+  await click('.workspace-header .appearance-toggle');
+  await click('[data-appearance-effects]');
+  await click('.workspace-header .appearance-toggle');
+  await evaluate('ReGenPrivacy.open()');
+  await click('.privacy-dialog [data-reject-privacy]');
+  await appearance('dark');
+  await send('Emulation.setDeviceMetricsOverride',{width:720,height:450,deviceScaleFactor:2,mobile:false});
+  await noOverflow('Overview at 200% reflow equivalent');
+  await auditShell('Overview at 200% reflow equivalent');
+  await save('ui-overview-200-percent-reflow');
+  await size(1440,900);
   await page('/cover-letters?id='+letterId,'!document.querySelector("#letter-workspace").hidden && !!document.querySelector("#letter-body").value');
   await send('Network.clearBrowserCookies');
   await evaluate('Api.getMe().then(r=>r.status)');
@@ -628,10 +1095,44 @@ async function perform() {
   await page('/builder','document.querySelector("#studio-start")?.hidden===false');
   await click('#studio-start a[href="/templates"]');
   await wait('!!document.querySelector("#template-picker [data-design=classic]")');
+  for (const width of [360,768,1024,1440]) { await size(width);await noOverflow('Templates '+width); }
+  await click('.workspace-header .appearance-toggle');
+  await click('[data-appearance-choice="light"]');
+  await wait(`document.documentElement.dataset.theme === 'light' &&
+    document.querySelector('#template-picker [data-design=classic] img')?.naturalWidth > 0 &&
+    document.querySelector('#template-picker .design-detail-preview img')?.naturalWidth > 0`,
+    'light template gallery and loaded sample images');
+  await sidebarSelection('/builder');
+  await save('templates-desktop');
+  await auditViewport('templates','light');
+  await click('.workspace-header .appearance-toggle');
+  await click('[data-appearance-choice="dark"]');
+  await auditViewport('templates','dark');
   await click('#template-picker [data-design=classic] .design-card-choice');
   await click('#template-picker [data-design-action] [data-apply-design]');
   await wait('location.pathname==="/builder" && !!document.querySelector("#p-fullname")');
   assert(await evaluate('Api.getResume().then(r=>r.success && r.data.templateId==="classic")'),'Explicit template selection creates the new candidate’s resume');
+  await page('/dashboard?lang=ms','document.querySelector("#account-menu-toggle")?.dataset.accountBound==="true"');
+  await click('#account-menu-toggle');
+  await click('#account-menu-logout');
+  await wait('!!document.querySelector(".workspace-signout-dialog[open]")');
+  assert(await evaluate('document.querySelector("#workspace-signout-title").textContent==="Log keluar?" && document.activeElement.matches(".workspace-signout-dialog button[type=button]")'), 'Sign-out is localized and starts on the cancel action');
+  await save('ui-signout-desktop');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await wait('!document.querySelector(".workspace-signout-dialog") && document.activeElement.id==="account-menu-toggle"');
+  assert(await evaluate('location.pathname==="/dashboard"'),'Cancel returns focus and preserves the signed-in workspace');
+  await size(390,844);
+  await click('#account-menu-toggle');
+  await click('#account-menu-logout');
+  await noOverflow('Sign-out on mobile');
+  await save('ui-signout-mobile');
+  await click('.workspace-signout-dialog button[type="submit"]');
+  await wait('location.pathname==="/login" && !!document.querySelector("#login-form")');
+  await save('ui-signed-out');
+  await page('/dashboard','location.pathname==="/login" && !!document.querySelector("#login-form")');
+  assert(await evaluate('fetch("/api/auth/me").then(response=>response.status===401)'),'Signing out ends the session and guards the candidate route');
+  await size(1440,900);
   await send('Network.clearBrowserCookies');
   await page('/admin/login','!!document.querySelector("#admin-login-form")');
   await submit('#admin-login-form','admin-email','admin-password','jamie@qa.regen.local','Qa-Admin-567891');
@@ -649,7 +1150,7 @@ async function perform() {
   await save('admin-ai-policy');
   await click('#admin-nav [data-view="mochi"]');
   await wait('!!document.querySelector("#mochi-settings-form")');
-  assert(await evaluate('document.documentElement.dataset.theme==="light" && getComputedStyle(document.querySelector(".admin-sidebar .product-wordmark")).color==="rgb(244, 248, 246)" && getComputedStyle(document.querySelector(".admin-brand-compact")).display==="none"'), 'The full admin wordmark is readable against the dark rail in light mode');
+  assert(await evaluate('document.documentElement.dataset.theme==="light" && getComputedStyle(document.querySelector(".admin-sidebar .product-wordmark")).color==="rgb(255, 248, 243)" && getComputedStyle(document.querySelector(".admin-brand-compact")).display==="none"'), 'The full admin wordmark is readable against the dark rail in light mode');
   await save('admin-mochi-desktop');
   await click('#admin-nav-collapse');
   await wait('document.body.classList.contains("admin-nav-collapsed") && !!document.querySelector(".admin-brand-compact").getClientRects().length');

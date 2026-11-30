@@ -87,6 +87,10 @@ trait InsightActions
                 Http::json(['success'=>true,...(new AdminAlertService($this->db))->inbox($this->admins->findById(Session::adminId()),(int)($_GET['page']??1))]);
             }
             if ($path==='/api/admin/alerts/read' && $method==='POST') { $body=Http::jsonBody();(new AdminAlertService($this->db))->read(Session::adminId(),isset($body['id'])?(int)$body['id']:null);Http::json(['success'=>true]); }
+            if ($path==='/api/admin/alerts' && $method==='DELETE') {
+                (new AdminAlertService($this->db))->clear($this->admins->findById(Session::adminId()));
+                Http::json(['success'=>true]);
+            }
             if($method==='DELETE'&&preg_match('#^/api/admin/alerts/(\d+)$#D',$path,$match)){
                 (new AdminAlertService($this->db))->remove(Session::adminId(),(int)$match[1]);
                 Http::json(['success'=>true]);

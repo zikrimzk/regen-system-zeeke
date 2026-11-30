@@ -9,7 +9,16 @@ const ExperienceSection = (() => {
   }
 
   function locationOptions(country = 'Malaysia', selected = '') {
-    return ZeekeLookups.regionOptions(country, selected).map(option =>
+    const options = ZeekeLookups.regionOptions(country, selected);
+    if (country === 'Malaysia' && selected) {
+      const region = selected.replace(/(?:^|,\s*)Malaysia$/i, '').trim();
+      // Existing entries may name a town or branch location more precisely than the state list.
+      if (region && !options.some(option=>option.value.toLowerCase()===region.toLowerCase())) {
+        options.forEach(option=>{option.selected=false;});
+        options.push({value:region,label:region,selected:true});
+      }
+    }
+    return options.map(option =>
       `<option value="${window.ZeekeSafe.attr(option.value)}" ${option.selected ? 'selected' : ''}>${window.ZeekeSafe.attr(option.label)}</option>`
     ).join('');
   }

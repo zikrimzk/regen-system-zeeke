@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace ReGen\Actions;
 
 use ReGen\ {
-    BonusCreditService, ConcurrentUpdate, FeaturePricing, HitPay, Http, PackageAccess, PageRenderer, RateLimiter, Sanitizer, Session, SupportConfiguration, TokenStore
+    BonusCreditService, ConcurrentUpdate, Config, DeploymentSurface, FeaturePricing, HitPay, Http, PackageAccess, PageRenderer, RateLimiter, Sanitizer, Session, SupportConfiguration, TokenStore
 };
 
 trait CommerceActions
@@ -25,6 +25,9 @@ trait CommerceActions
             if ($path === '/api/admin/store' && $method === 'GET') {
                 $list = ($_GET['view'] ?? '') === 'settings' ? [] : $store->packages(true,(int)($_GET['page']??1),false,null,null,null,($_GET['offers']??null)==='1');
                 Http::json(['success'=>true,...$list,'policy'=>$store->policy(),'prices'=>$pricing->all(),
+                    'presentationLinks'=>['store'=>DeploymentSurface::candidatePath('/store#package-offers'),
+                        'landing'=>DeploymentSurface::candidatePath('/#premium')],
+                    'checkoutRunsOnCandidate'=>Config::get('app.surface') === 'admin',
                     'checkoutMode'=>HitPay::available() ? HitPay::mode() : null]);
             }
             if ($path === '/api/admin/store/accounts' && $method === 'GET') {

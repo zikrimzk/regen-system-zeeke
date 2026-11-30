@@ -4,9 +4,11 @@ if (PHP_SAPI !== 'cli') {http_response_code(404);exit;}
 $root = dirname(__DIR__);
 $output = $root . '/public/img/launch';
 if (!is_dir($output)) mkdir($output,0755,true);
-$logos = ['light'=>imagecreatefrompng($root . '/public/img/brand-wordmark.png'),'dark'=>imagecreatefrompng($root . '/public/img/brand-wordmark.png')];
+$logos = [
+    'light' => imagecreatefrompng($root . '/public/img/brand-wordmark.png'),
+    'dark' => imagecreatefrompng($root . '/public/img/brand-wordmark-dark.png'),
+];
 if ($logos['light'] === false || $logos['dark'] === false) throw new RuntimeException('Original artwork missing.');
-imagefilter($logos['dark'],IMG_FILTER_COLORIZE,255,255,255);
 $devices = [[375,667,2],[375,812,3],[390,844,3],[393,852,3],[402,874,3],[414,896,2],[414,896,3],[428,926,3],[430,932,3],[440,956,3],[768,1024,2],[820,1180,2]];
 $links = [];
 foreach ($logos as $theme => $logo) {
@@ -25,7 +27,7 @@ foreach ($logos as $theme => $logo) {
     }
     imagedestroy($logo);
 }
-foreach (glob($root.'/php/views/*.html') ?: [] as $view) {
+foreach (in_array('--assets-only', $argv, true) ? [] : (glob($root.'/php/views/*.html') ?: []) as $view) {
     $html = (string)file_get_contents($view);
     $html = preg_replace('~\s*<link rel="apple-touch-startup-image"[^>]+>~','',$html);
     $html = str_replace('</head>',implode("\n",$links)."\n</head>",$html);

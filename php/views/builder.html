@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/css/stepper.css?v=20261105r15">
   <meta name="robots" content="noindex,nofollow">
   <link rel="stylesheet" href="/css/product.css?v=20261105r15">
-  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ReGen"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="{{BRAND_NAME}}"><meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <script src="/js/candidate-guidance.js?v=20261105r15" defer></script>
@@ -100,7 +100,8 @@
         <button type="button" id="change-resume-template" class="studio-icon " title="{{i18n.demo.design}}">{{icon.templates}}<span class="sr-only">{{i18n.demo.design}}</span></button>
         <button type="button" id="resume-layout-settings" class="studio-icon " title="{{i18n.studio.pageSettings}}">{{icon.settings}}<span class="sr-only">{{i18n.studio.pageSettings}}</span></button>
         <button type="button" id="preview-open-top" class="studio-icon " title="{{i18n.common.preview}}">{{icon.eye}}<span class="sr-only">{{i18n.common.preview}}</span></button>
-        <button type="button" id="studio-review" class="studio-icon studio-primary" title="{{i18n.studio.reviewExport}}">{{icon.check}}<span class="tool-label">{{i18n.studio.reviewExport}}</span></button>
+        <button type="button" id="studio-review" class="studio-icon" title="{{i18n.studio.reviewExport}}">{{icon.download}}<span class="sr-only">{{i18n.studio.reviewExport}}</span></button>
+        <button type="button" id="studio-save" class="studio-icon studio-primary" title="{{i18n.studio.save}}" disabled>{{icon.save}}<span class="sr-only">{{i18n.studio.save}}</span></button>
       </div>
     </div>
   </header>
@@ -140,7 +141,6 @@
         <button type="button" id="btn-back" class="studio-icon " title="{{i18n.studio.previousSection}}">{{icon.back}}<span class="sr-only">{{i18n.studio.previousSection}}</span></button>
         <div class="builder-nav-center">
           <div class="workbench-section-position" aria-live="polite"><strong id="mobile-section-title">{{i18n.nav.personal}}</strong><span id="mobile-section-count"></span></div>
-          <button type="button" id="studio-save" class="studio-icon " title="{{i18n.studio.save}}" disabled>{{icon.save}}<span class="sr-only">{{i18n.studio.save}}</span></button>
           <div id="save-indicator" class="save-indicator is-saved" role="status" aria-live="polite">
             <span class="save-dot"></span><span class="save-label">{{i18n.studio.saved}}</span>
           </div>
@@ -226,7 +226,6 @@
   <script src="/js/sections/certifications.js?v=20261105r15"></script>
   <script src="/js/sections/references.js?v=20261105r15"></script>
   <script src="/js/sections/additional.js?v=20261105r15"></script>
-  <script src="/js/preview-protection.js?v=20261105r15"></script>
   <script src="/js/preview.js?v=20261105r15"></script>
   <script src="/js/stepper.js?v=20261105r15"></script>
   <script src="/js/templates.js?v=20261105r15"></script>

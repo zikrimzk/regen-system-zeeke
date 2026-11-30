@@ -35,10 +35,21 @@ jobs:
           composer validate --strict
           composer audit --locked --no-dev
           composer release
+          composer release:split
       - uses: actions/upload-artifact@v4
         with:
           name: regen-php
           path: release/regen-php.zip
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kerjayaku-candidate
+          path: release/kerjayaku-candidate.zip
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kerjayaku-admin
+          path: release/kerjayaku-admin.zip
           retention-days: 14
 
   deploy:

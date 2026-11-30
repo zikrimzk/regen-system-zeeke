@@ -45,7 +45,7 @@ final class Http
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
         }
         $path = self::path();
-        if ($path !== '/' && !in_array($path, ['/pricing', '/robots.txt', '/sitemap.xml'], true)) {
+        if (!PublicSite::isIndexable($path) && !in_array($path, ['/robots.txt', '/sitemap.xml', '/favicon.ico'], true)) {
             header('X-Robots-Tag: noindex, nofollow');
         }
         if (Routes::privateResponse($path)) {

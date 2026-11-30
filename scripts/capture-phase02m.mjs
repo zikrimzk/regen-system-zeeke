@@ -51,7 +51,7 @@ async function size(width,height=900,density=1) {
 async function navigate(route, selector) {
   await send('Page.navigate',{url:base+route});
   const requested = new URL(route,base);
-  const locale = requested.searchParams.get('lang');
+  const locale = requested.pathname === '/' ? 'en-MY' : requested.searchParams.get('lang');
   await until('location.pathname==='+JSON.stringify(requested.pathname)+' && document.readyState==="complete" && !!document.querySelector('+JSON.stringify(selector)+')'+(locale ? ' && document.documentElement.lang==='+JSON.stringify(locale) : ''),route);
   await evaluate('document.fonts.ready.then(()=>true)');
 }
@@ -157,27 +157,24 @@ try {
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
     for (const width of [390,360,320]) {
       await size(width,844,width===390?2:1);
-      await navigate('/?lang=ms','.tool-grid');
+      await navigate('/?lang=ms','.product-studios');
       await evaluate('document.querySelector("[data-reject-privacy]")?.click()');
-      await noOverflow('/',width,'ms','light');
+      await noOverflow('/',width,'en-MY','light');
       await until('document.querySelector(".hero-phone img")?.naturalWidth > 0','mobile hero image');
       const frame = await evaluate(`(()=>{const root=document.querySelector('.hero-phone'),img=root.querySelector('img');
-        const fitted=img.getBoundingClientRect(),caseRect=root.querySelector('.device-shell').getBoundingClientRect();
-        const safe=root.querySelector('.device-safe').getBoundingClientRect();
-        return {width:fitted.width,height:fitted.height,caseWidth:caseRect.width,caseHeight:caseRect.height,
-          ratio:img.naturalWidth/img.naturalHeight,safeAbove:safe.bottom<=fitted.top+1,src:img.currentSrc};})()`);
+        const fitted=img.getBoundingClientRect();
+        return {width:fitted.width,height:fitted.height,ratio:img.naturalWidth/img.naturalHeight,src:img.currentSrc};})()`);
       const ratioDifference=Math.abs(frame.width/frame.height-frame.ratio);
-      check(frame.width>=Math.min(234,width*.66) && ratioDifference<.01 && frame.safeAbove,'Screen fits without stretching or crossing the hardware area — '+JSON.stringify(frame));
+      check(frame.width>=Math.min(90, width*.25) && ratioDifference<.01 && frame.src.includes('/mockups/resume-studio-mobile.webp'),'Supplied handset retains its proportions — '+JSON.stringify(frame));
       if (width===390) {
         for (const appearance of ['light','dark']) {
           await theme(appearance);
           await evaluate('window.scrollTo({top:0,behavior:"instant"})');
           await sleep(930);
           await shot('gate-hero-390-'+appearance);
-          for (const [selector,label] of [['#studio .device-shell','resume'],['#letters .device-shell','letter'],['#career-tools','features'],['#landing-pricing','packages'],['#site-publisher','footer']]) {
+          for (const [selector,label] of [['#career-tools','features'],['#premium','packages'],['#site-publisher','footer']]) {
             await evaluate(`document.querySelector('${selector}').scrollIntoView({block:'center',behavior:'instant'})`);
-            if (label==='packages') await until('document.querySelectorAll("#landing-pricing .commercial-plan").length===3','landing packages load');
-            if (label==='resume'||label==='letter') await until(`document.querySelector('${selector} img').naturalWidth>0`,'decoded Studio handset');
+            if (label==='packages') await until('document.querySelectorAll("#landing-pricing .store-product").length===3','landing packages load');
             await sleep(370);
             await shot('gate-'+label+'-390-'+appearance);
           }
@@ -192,9 +189,9 @@ try {
   if (mode === 'final') {
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
     const viewports = [390,360,320,430,768,1024,1280,1440];
-    const routes = [['/','.product-landing','landing'],['/pricing','.commercial-plan','packages'],['/login','#login-form','login'],['/register','#register-form','register']];
+    const routes = [['/','.product-landing','landing'],['/login','#login-form','login'],['/register','#register-form','register']];
     const go = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'start',behavior:'instant'})`);
-    const settled = () => sleep(640);
+    const settled = () => sleep(400);
     for (const width of viewports) {
       await size(width,width <= 430 ? 844 : 940);
       for (const lang of ['en','ms']) {
@@ -207,7 +204,7 @@ try {
           await theme('light');
           await noOverflow(route,width,lang,'light');
           check(await evaluate('!!document.querySelector("meta[name=viewport]") && !!document.querySelector(".appearance-toggle") && !document.body.innerText.includes("{{")'),name+' locale '+lang+' at '+width);
-          if (route==='/') check(await evaluate('document.querySelectorAll(".tool-grid .tool-card").length===6'), 'Six career cards at '+width+' '+lang);
+          if (route === '/') check(await evaluate('!document.querySelector("[data-language-switch]") && !!document.querySelector("#hero-title [lang=ms-MY]")'), 'Landing uses one Malaysian voice at '+width+' '+lang);
           if (lang==='en' || width===390) {
             await theme('dark');
             await noOverflow(route,width,lang,'dark');
@@ -234,64 +231,38 @@ try {
     await settled();
     report.vitals.push({scenario:'desktop loopback',...await evaluate('({...worldVitals,assets:performance.getEntriesByType("resource").filter(x=>x.name.includes("/img/marketing/")).map(x=>({path:new URL(x.name).pathname,encoded:x.encodedBodySize}))})')});
     const publicStart = report.requests.length;
-    report.geometry.push({width:1440,...await evaluate(`(()=>{const s=document.querySelector('.studio-product-stage');return {stageHeight:s.clientHeight,stageWidth:s.clientWidth,docHeight:document.documentElement.scrollHeight};})()`)});
-    await go('#showcase');
-    await click('#demo-mochi summary');
-    check(await evaluate('document.querySelector("#demo-mochi details").open'),'Mochi offers a genuine next-tip interaction');
-    await click('#demo-mochi summary');
-    await click('.product-hero a[href="#showcase"]');
-    await until('location.hash==="#showcase"','secondary CTA');
-    await go('#showcase');
-    await sleep(600);
-    await shot('writing-mochi');
-    await evaluate('document.querySelector("#tab-mochi").focus()');
-    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
-    await until('document.activeElement.id==="tab-assist" && !document.querySelector("#demo-assist").hidden','keyboard Assist tab');
-    await click('#demo-assist [data-replay]');
-    report.motion.push({type:'draft-frames',frames:await evaluate(`new Promise(resolve=>{
-      const samples=[];const start=performance.now();let prior=start;
-      const read=(now)=>{const cue=document.querySelector('.demo-processing'),draft=document.querySelector('.demo-draft-step .demo-suggestion');
-        samples.push({ms:Math.round(now-start),frame:Math.round(now-prior),cue:cue.hasAttribute('data-active')?Number(getComputedStyle(cue).opacity):0,draft:Number(getComputedStyle(draft).opacity)});
-        prior=now;if(now-start<1500)requestAnimationFrame(read);else resolve(samples);};requestAnimationFrame(read);
-    })`)});
-    await click('#demo-assist summary');
-    check(await evaluate('document.querySelector("#demo-assist details").open'),'Fictional draft review is actionable locally');
-    await click('#demo-assist summary');
-    await click('#demo-assist [data-replay]');
-    await sleep(850);
-    await shot('writing-assist-processing');
-    await until('document.querySelector("#demo-assist").getAnimations({subtree:true}).length>0','Assist replay');
-    await sleep(1400);
-    await shot('writing-assist');
-    await click('#tab-refine');
-    await sleep(880);
-    await click('#demo-refine summary');
-    await shot('writing-refine');
-    check(await evaluate('document.querySelector("#tab-refine").getAttribute("aria-selected")==="true" && document.querySelector("#demo-assist").hidden'),'Writing tabs switch and retain keyboard focus');
-
-    for (const [id, label] of [['studio','resume'],['letters','letter']]) {
-      for (const device of ['desktop','mobile']) {
-        await click('#'+id+' [data-device='+device+']');
-        await go('#'+id);
-        await until('document.querySelector("#'+id+'-'+device+' img").naturalWidth>0','decoded marketing '+label+' '+device);
-        await settled();
-        await shot('preview-'+label+'-'+device);
-      }
-    }
+    report.geometry.push({width:1440,...await evaluate(`(()=>{const img=document.querySelector('.hero-laptop img');return {width:img.clientWidth,height:img.clientHeight,docHeight:document.documentElement.scrollHeight};})()`)});
+    check(await evaluate('document.querySelectorAll(".hero-product img").length===2 && !document.querySelector(".hero-product .device-shell")'),
+      'The hero uses only the two supplied device images.');
+    await click('.product-hero a[href="#career-tools"]');
+    await until('location.hash==="#career-tools"','secondary CTA');
     await go('#career-tools');
-    check(await evaluate('getComputedStyle(document.querySelector(".tool-grid")).gridTemplateColumns.split(" ").length===3'),'Three equally aligned desktop tool columns');
+    check(await evaluate('getComputedStyle(document.querySelector(".feature-pair")).gridTemplateColumns.split(" ").length===2'),'Related features sit side by side on desktop');
+    await until('document.querySelector("#ai-writing img").naturalWidth>0 && document.querySelector("#mochi-tool img").naturalWidth>0','supplied feature artwork');
+    check(await evaluate(`!!document.querySelector('#mochi-tool a[href="/mochi"]')`), 'Mochi links to its existing room.');
+    await click('#ai-writing summary');
+    check(await evaluate('document.querySelector("#ai-writing details").open && document.querySelector("#ai-writing dl").innerText.includes("Suggested wording")'),
+      'The AI example shows the source and suggested wording.');
+    await click('#ai-writing summary');
     await shot('tools-desktop');
     await go('#premium');
-    await until('document.querySelectorAll("#landing-pricing .commercial-plan").length===3','live landing preview');
-    check(await evaluate('!!document.querySelector("#premium a[href=\"/pricing\"]")'),'Landing comparison links to dedicated Packages');
+    await until('document.querySelectorAll("#landing-pricing .store-product").length===3','live landing preview');
+    const packagesAlign = `(()=>{
+      const cards=[...document.querySelectorAll(".landing-package-rail article")];
+      const heights=cards.map(card=>card.getBoundingClientRect().height);
+      const actionEnds=cards.map(card=>card.querySelector(".btn").getBoundingClientRect().bottom);
+      return cards.length>1 && Math.max(...heights)-Math.min(...heights)<1
+        && Math.max(...actionEnds)-Math.min(...actionEnds)<1;
+    })()`;
+    check(await evaluate(packagesAlign), 'Desktop packages share a height and aligned actions');
+    check(await evaluate('document.querySelectorAll("link[rel=icon]").length===1 && new URL(document.querySelector("link[rel=icon]").href).pathname==="/favicon.ico"'),
+      'The public page advertises the stable Kerjayaku favicon');
+    check(await evaluate(`!!document.querySelector('#site-publisher a[href="/#premium"]') && !document.querySelector('a[href="/pricing"]')`),
+      'Package navigation stays on the landing.');
     await shot('packages-desktop-preview');
     await go('#site-publisher');
     check(await evaluate('document.querySelector("#site-publisher [itemprop=identifier]").textContent.trim()==="AS0482253-X" && !!document.querySelector("#site-publisher [data-privacy-choices]")'),'Footer uses existing publisher registration and functional preferences');
     await shot('footer-desktop');
-    await go('#faq-title');
-    await click('#faq-title summary');
-    check(await evaluate('document.querySelector("#faq-title details").open'),'FAQ accordion');
-    await shot('faq');
     check(report.requests.slice(publicStart).every(([method]) => method === 'GET'),'Public interactions send zero API mutations');
 
     await size(390,844);
@@ -300,34 +271,44 @@ try {
     await until('document.querySelector(".hero-phone img").naturalWidth>0','mobile product visual');
     await settled();
     report.vitals.push({scenario:'mobile loopback',...await evaluate('({...worldVitals,assets:performance.getEntriesByType("resource").filter(x=>x.name.includes("/img/marketing/")).map(x=>({path:new URL(x.name).pathname,encoded:x.encodedBodySize}))})')});
-    report.geometry.push({width:390,...await evaluate(`(()=>{const s=document.querySelector('.studio-product-stage'),f=s.querySelector('figure:not([hidden])');return {stageHeight:s.clientHeight,stageWidth:s.clientWidth,frameWidth:f.clientWidth,docHeight:document.documentElement.scrollHeight};})()`)});
-    for (const ident of ['studio','letters','faq-title']) {
-      await go('#'+ident);
-      await settled();
-      await shot(ident+'-actual-mobile');
-    }
+    report.geometry.push({width:390,...await evaluate(`(()=>{const img=document.querySelector('.hero-phone img');return {width:img.clientWidth,height:img.clientHeight,docHeight:document.documentElement.scrollHeight};})()`)});
+    check(await evaluate(`getComputedStyle(document.querySelector('.hero-laptop')).display==='none'
+      && document.querySelector('.hero-laptop img').currentSrc.endsWith('/pixel.svg')`),'Phone loads only the useful device artwork.');
     await go('#career-tools');
-    check(await evaluate('getComputedStyle(document.querySelector(".tool-grid")).gridTemplateColumns.split(" ").length===1'),'Career tools stay in one readable mobile column');
+    check(await evaluate('getComputedStyle(document.querySelector(".feature-pair")).gridTemplateColumns.split(" ").length===1'),'Feature panels reflow to one readable mobile column');
     await shot('tools-mobile');
     await go('#site-publisher');
     await shot('footer-mobile');
-    await evaluate('document.documentElement.style.fontSize="20px"');
-    await noOverflow('/',390,'ms','light, 125% root text');
+    await theme('dark');
+    const cookieButton = '#site-publisher [data-privacy-choices]';
+    check(await evaluate(`(()=>{const button=document.querySelector(${JSON.stringify(cookieButton)}),style=getComputedStyle(button);
+      return style.backgroundColor==='rgba(0, 0, 0, 0)' && style.borderTopWidth==='0px' && button.offsetHeight>=44;
+    })()`), 'Dark footer cookie choices has the same quiet style and touch height as the links');
+    await click(cookieButton);
+    await until('!!document.querySelector(".privacy-dialog[open]")','cookie choices dialog opens from the footer');
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await until(`document.activeElement.matches(${JSON.stringify(cookieButton)}) && !document.querySelector(".privacy-dialog[open]")`,'cookie choices returns focus to the footer');
+    await shot('footer-mobile-dark');
+    await theme('light');
+    await evaluate('document.documentElement.style.fontSize="32px"');
+    await noOverflow('/',390,'en-MY','light, 200% root text');
     await evaluate('document.documentElement.style.fontSize=""');
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    await go('#showcase');
-    await click('#tab-assist');
-    check(await evaluate('!document.querySelector("#demo-assist").getAnimations({subtree:true}).length && document.querySelector("#demo-assist [data-replay]").hidden'),'Reduced motion renders complete static demo');
-    await click('[data-language-switch]');
-    await until('document.documentElement.lang==="en"','language link');
+    await go('#ch1');
+    check(await evaluate('!document.querySelector(".hero-product").getAnimations({subtree:true}).length && getComputedStyle(document.documentElement).scrollBehavior==="auto"'),'Reduced motion keeps the original mockup static.');
+    check(await evaluate('document.documentElement.lang==="en-MY" && !document.querySelector("[data-language-switch]")'),'Landing language is independent of account locale');
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
     await click('.product-hero a[href="/register"]');
     await until('location.pathname==="/register"','registration CTA');
     await navigate('/?lang=en','[data-pricing-preview]');
     await go('#premium');
-    await until('document.querySelectorAll("#landing-pricing .commercial-plan").length===3','landing preview loads');
+    await until('document.querySelectorAll("#landing-pricing .store-product").length===3','landing preview loads');
+    check(await evaluate(packagesAlign), 'Mobile package slides share a height and aligned actions');
+    await evaluate('document.querySelector(".landing-package-rail details").open=true');
+    check(await evaluate(packagesAlign), 'Opening package benefits keeps every mobile slide aligned');
+    await evaluate('document.querySelector(".landing-package-rail details").open=false');
     const prices = await evaluate(`(()=>{const list=[...document.querySelectorAll('.landing-package-rail article')];return {
-       current:list.map(card=>card.querySelector('.plan-amount strong').textContent),
+       current:list.map(card=>card.querySelector('.token-package-price strong').textContent),
        paid:[ReGenCommerce.money(1200,'MYR'),ReGenCommerce.money(2900,'MYR')],
        original:list[1]?.querySelector('s')?.textContent,
        originalExpected:ReGenCommerce.money(3900,'MYR'),
@@ -365,21 +346,26 @@ try {
     const stopped=await evaluate('document.querySelector(".landing-package-rail").scrollLeft');
     await sleep(900);
     check(await evaluate('document.querySelector(".landing-package-rail").scrollLeft')===stopped,'Carousel stays on the selected plan without input');
-    await click('#premium .preview-all');
-    await until('location.pathname==="/pricing" && !!document.querySelector(".plan-comparison")','dedicated Packages route');
-    check(await evaluate('document.querySelector(".public-offer-grid .plan-action-disabled")?.textContent==="Claim has ended"'),'Expired offer cannot be selected');
-    await click('.plan-comparison summary');
-    check(await evaluate('document.querySelector(".plan-comparison").open && document.querySelector(".plan-comparison table").innerText.includes("5 uses")'),'Grouped comparison includes real allowances');
-    await noOverflow('/pricing',390,'en','light');
-    await click('.plan-comparison summary');
+    await click('[data-package-more=hero]');
+    await until('document.querySelectorAll(".landing-package-rail article").length===4','more packages appear in the same section');
+    check(await evaluate('location.pathname==="/" && document.activeElement.closest("[data-plan-id]")?.innerText.includes("Extra practice")'),
+      'Load more reveals the additional package and focuses its action.');
+    check(await evaluate('document.querySelector(".token-offer-row button[disabled]")?.textContent==="Claim period ended"'),
+      'Expired offers remain visible and disabled.');
+    for (const alias of ['/pricing?lang=ms','/packages','/pricing.html','/packages.html']) {
+      await send('Page.navigate',{url:base+alias});
+      await until('location.pathname==="/" && location.hash==="#premium" && !!document.querySelector("#packages-title")','old package URL redirects to the section');
+    }
+    await until('!!document.querySelector(".public-store-cards .store-product")','redirected catalogue loads');
+    await noOverflow('/',390,'en-MY','light');
     await send('Network.setBlockedURLs',{urls:['https://*','wss://*',base+'/site/pricing.json*']});
     await evaluate('window.dispatchEvent(new Event("online"))');
     await until('!document.querySelector("[data-pricing-retry]").hidden','retry shown after pricing fetch failure');
     await send('Network.setBlockedURLs',{urls:['https://*','wss://*']});
     await click('[data-pricing-retry]');
-    await until('!document.querySelector("#landing-pricing").hidden && !!document.querySelector(".commercial-plan")','pricing retry restores catalogue');
+    await until('!document.querySelector("#landing-pricing").hidden && !!document.querySelector(".public-store-cards .store-product")','pricing retry restores catalogue');
     const commerceStart=report.requests.length;
-    await click('.commercial-plan a[href="/store"]');
+    await click('.landing-package-rail a[href="/store"]');
     await until('location.pathname==="/login"','purchase CTA goes through sign-in');
     check(report.requests.slice(commerceStart).every(([method])=>method==='GET'),'Public package selection creates no transaction');
     await navigate('/resume-templates?lang=en','.public-catalogue');
@@ -447,12 +433,15 @@ try {
     await evaluate('window.ReGenPrivacy.open()');
     await click('.privacy-dialog [name=offline]');
     await click('.privacy-dialog [data-save-privacy]');
-    await until(`(async()=>{const key=(await caches.keys()).find(name=>name.startsWith('regen-public-'));if(!key)return false;const cache=await caches.open(key);const paths=(await cache.keys()).map(item=>new URL(item.url).pathname);return paths.includes('/img/marketing/studios/workspace-en.webp') && paths.includes('/img/marketing/studios/letter-mobile-en.webp') && !paths.some(path=>/^\\/(builder|api|dashboard|cover-letters|login)(\\/|$)/.test(path));})()`,'opt-in public worker cache and protected-route exclusion');
+    await until(`(async()=>{const key=(await caches.keys()).find(name=>name.startsWith('regen-public-'));if(!key)return false;const cache=await caches.open(key);const paths=(await cache.keys()).map(item=>new URL(item.url).pathname);return paths.includes('/img/marketing/mockups/resume-studio-laptop.webp') && paths.includes('/img/marketing/mockups/resume-studio-mobile.webp') && paths.includes('/img/marketing/mockups/ai-suggestion-mobile.webp') && paths.includes('/img/marketing/mockups/mochi-room-laptop.webp') && !paths.some(path=>/^\\/(builder|api|dashboard|cover-letters|login)(\\/|$)/.test(path));})()`,'opt-in public worker cache and protected-route exclusion');
     check(true,'Opt-in caches the hero assets and excludes private paths in Chrome');
     check(report.errors.length===0, 'No uncaught browser exception: '+JSON.stringify(report.errors));
     await size(1440,940);
     await navigate('/?lang=en','.product-landing');
-    await evaluate(`Promise.all([...document.querySelectorAll('.studio-product-stage figure:not([hidden]) img')].map(img=>{img.loading='eager';return img.decode()})).then(()=>true)`);
+    await go('#premium');
+    await until('document.querySelectorAll("#landing-pricing .store-product").length===3','live prices for full-page capture');
+    await evaluate('window.scrollTo({top:0,behavior:"instant"})');
+    await evaluate(`Promise.all([...document.querySelectorAll('.hero-product img')].map(img=>{img.loading='eager';return img.decode()})).then(()=>true)`);
     for (const appearance of ['light','dark']) {
       await theme(appearance);
       await sleep(1300);

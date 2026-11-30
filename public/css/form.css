@@ -105,7 +105,7 @@
 }
 .ai-result-head h4 {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 700;
 }
 .ai-change-list {
@@ -120,15 +120,20 @@
   gap: 6px;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.86);
+  border-radius: var(--radius-control);
+  background: var(--surface);
 }
 .ai-change-label {
-  color: var(--text-2);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.025em;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--text);
+  font-size: var(--type-small);
+  font-weight: var(--weight-strong);
 }
+.ai-change-label input { flex: 0 0 auto; width: 20px; height: 20px; }
 .ai-change-comparison {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -142,7 +147,6 @@
   background: var(--surface-2);
 }
 .ai-change-after {
-  border: 1px solid var(--primary-border);
   background: var(--primary-lt);
 }
 .ai-change-before > span,
@@ -150,18 +154,17 @@
   display: block;
   margin-bottom: 4px;
   color: var(--text-2);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  font-size: var(--type-meta);
+  font-weight: var(--weight-strong);
 }
 .ai-change-after > span { color: var(--primary); }
 .ai-change-before p,
 .ai-change-after p {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--type-small);
   line-height: 1.5;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .ai-change-after p { color: var(--text); }
 .ai-result-actions {

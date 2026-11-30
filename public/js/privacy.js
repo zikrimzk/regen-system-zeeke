@@ -33,7 +33,7 @@
       dialog = document.createElement('dialog');
       dialog.className = 'privacy-dialog';
       dialog.setAttribute('aria-labelledby','privacy-title');
-      dialog.innerHTML = '<div class="privacy-heading"><h2 id="privacy-title">Your privacy choices.</h2><button type="button" class="privacy-close" aria-label="Close privacy choices">×</button></div><p>Choose what ReGen remembers on this device.</p><div class="privacy-setting"><div><h3>Essential</h3><p>Sign-in, abuse prevention and your privacy choices.</p></div><span class="privacy-essential">Always on</span></div><label class="privacy-setting"><span><strong>Preferences</strong><span>Remember your light or dark appearance.</span></span><input type="checkbox" name="preferences" role="switch"></label><label class="privacy-setting"><span><strong>Offline public pages</strong><span>Keep public pages and design samples for faster visits. Private documents stay online.</span></span><input type="checkbox" name="offline" role="switch"></label><p class="privacy-no-tracking">ReGen does not use advertising or analytics trackers.</p><div class="privacy-actions"><button type="button" class="btn btn-primary" data-save-privacy>Save choices</button><button type="button" class="btn btn-secondary" data-reject-privacy>Reject optional</button></div>';
+      dialog.innerHTML = '<div class="privacy-heading"><h2 id="privacy-title">Your privacy choices.</h2><button type="button" class="privacy-close" aria-label="Close privacy choices">×</button></div><p>Choose what ReGen remembers on this device.</p><div class="privacy-setting"><div><h3>Essential</h3><p>Sign-in, abuse prevention and your privacy choices.</p></div><span class="privacy-essential">Always on</span></div><label class="privacy-setting"><span><strong>Preferences</strong><span>Remember your appearance settings.</span></span><input type="checkbox" name="preferences" role="switch"></label><label class="privacy-setting"><span><strong>Offline public pages</strong><span>Keep public pages and design samples for faster visits. Private documents stay online.</span></span><input type="checkbox" name="offline" role="switch"></label><p class="privacy-no-tracking">ReGen does not use advertising or analytics trackers.</p><div class="privacy-actions"><button type="button" class="btn btn-primary" data-save-privacy>Save choices</button><button type="button" class="btn btn-secondary" data-reject-privacy>Reject optional</button></div>';
       localize(dialog, [
         ['#privacy-title','privacyTitle'], ['.privacy-close','privacyClose','aria-label'],
         [':scope > p:first-of-type','privacyRemember'], ['h3','privacyEssential'], ['h3 + p','privacyEssentialCopy'],
@@ -42,6 +42,9 @@
         ['label:nth-of-type(2) span span','privacyOfflineCopy'], ['.privacy-no-tracking','privacyPrivacyCopy'],
         ['[data-save-privacy]','privacySave'], ['[data-reject-privacy]','privacyReject'],
       ]);
+      if (document.body.classList.contains('candidate-ui')) {
+        dialog.querySelector('label:nth-of-type(1) span span').textContent = window.ReGenText.get('common.rememberAppearance');
+      }
       dialog.querySelector('.privacy-close').addEventListener('click',close);
       dialog.querySelector('[data-save-privacy]').addEventListener('click',() => {
         save(dialog.querySelector('[name=preferences]').checked,dialog.querySelector('[name=offline]').checked); close();

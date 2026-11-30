@@ -71,7 +71,7 @@ async function fixture(browser,options,config) {
       assert.equal(request.headers()['x-csrf-token'],'mochi-fixture');
       state.chat.push(input);
       if (state.failNext) {state.failNext=false;return route.fulfill({json:{success:true,reason:'busy'}});}
-      if (input.intent==='conversation') {
+      if (input.intent==='agent' && input.screen==='dashboard') {
         return route.fulfill({json:{success:true,kind:'advice',mood:'bright',reply:'Take five minutes to stretch — then pick one small task.'}});
       }
       if (input.screen==='cover-letters') {
@@ -114,6 +114,12 @@ async function say(page,text) {
 }
 async function mood(page,value) {await page.locator(':is([data-mochi-float],[data-mochi-den],[data-mochi-demo],#mochi-panel)[data-mochi-mood="'+value+'"]:visible').first().waitFor();}
 async function noFeedbackCollision(page, selector) {
+  if (!await page.locator('.feedback-launcher').isVisible()) {
+    if (page.viewportSize().width <= 760) {
+      assert.equal(await page.locator('#mochi-panel').evaluate(panel=>panel.matches(':modal')),true,'The fullscreen modal owns mobile interaction.');
+    }
+    return;
+  }
   const gap=await page.evaluate(selector=>{
     const target=document.querySelector(selector).getBoundingClientRect();
     const feedback=document.querySelector('.feedback-launcher').getBoundingClientRect();
@@ -127,7 +133,7 @@ async function fits(page) {
     const bar=document.querySelector('.workspace-header,.workbench-header');
     const rect=element.getBoundingClientRect();
     return document.documentElement.scrollWidth>innerWidth+1||bar.scrollWidth>bar.clientWidth+1||
-      (!element.hidden&&(rect.top<bar.getBoundingClientRect().bottom+6||rect.left<-1||rect.bottom>innerHeight+1||rect.right>innerWidth+1));
+      (!element.hidden&&((!element.matches(':modal')&&rect.top<bar.getBoundingClientRect().bottom+6)||rect.left<-1||rect.bottom>innerHeight+1||rect.right>innerWidth+1));
   });
   assert.equal(out,false,'Coach and navigation must fit within the viewport');
 }
@@ -140,10 +146,10 @@ async function fits(page) {
     await locked.page.goto(site+'/dashboard');
     await locked.page.locator('[data-mochi-float]').waitFor();
     await launch(locked.page);
-    await panel(locked.page).getByText('We’re in Overview.',{exact:false}).waitFor();
+    await panel(locked.page).getByText('We’re in K-Progress.',{exact:false}).waitFor();
     await say(locked.page,'Tell me a joke');
     await mood(locked.page,'laugh');
-    assert.equal(await locked.page.locator('.workspace-header [data-mochi-open]').count(),0);
+    assert.equal(await locked.page.locator('.workspace-header [data-mochi-open]:visible').count(),0);
     assert.equal(locked.state.chat.length,0);
     assert.deepEqual(locked.errors,[]);
     await locked.context.close();
@@ -156,15 +162,15 @@ async function fits(page) {
     await activePet.waitFor();
     assert.notEqual(await activePet.locator('img').evaluate(el=>getComputedStyle(el).animationName),'none');
     await activePet.click();
-    await desktop.page.getByText(/one more section|Recent documents/).waitFor();
+    await desktop.page.getByText(/one more section|saved resume and recent cover letters/).waitFor();
     assert.equal(desktop.state.chat.length,0,'Workspace reactions play without a model request.');
     await launch(desktop.page);
-    await panel(desktop.page).getByText('Overview',{exact:true}).waitFor();
+    await panel(desktop.page).getByText('K-Progress',{exact:true}).waitFor();
     await say(desktop.page,'How can I reset after a long afternoon?');
     await panel(desktop.page).getByText('Take five minutes to stretch, then pick one small task.').waitFor();
-    assert.equal(desktop.state.chat[0].intent,'conversation');
+    assert.equal(desktop.state.chat[0].intent,'agent');
     await say(desktop.page,'Can you write a Python script for me?');
-    await panel(desktop.page).getByText('Coding is outside my lane.',{exact:false}).waitFor();
+    await panel(desktop.page).getByText('I can help explain your contribution',{exact:false}).waitFor();
     assert.equal(desktop.state.chat.length,1);
     await fits(desktop.page);
     await noFeedbackCollision(desktop.page,'#mochi-panel');
@@ -296,7 +302,7 @@ async function fits(page) {
     await letter.page.locator('#letter-job-description').fill('Reconcile weekly stock movements.');
     await letter.page.locator('#letter-body').focus();
     await launch(letter.page);
-    await panel(letter.page).getByRole('button',{name:'Help me here'}).click();
+    await say(letter.page,'Can you help me with this part?');
     await panel(letter.page).getByText('Which role is this cover letter for?',{exact:false}).waitFor();
     assert.equal(letter.state.chat[0].focusField,'letter');
     assert.equal(Object.hasOwn(letter.state.chat[0],'sharedField'),false);
@@ -306,7 +312,7 @@ async function fits(page) {
       role:'Inventory Assistant',company:'Example Studio',description:'Reconcile weekly stock movements.',
     }});
     assert.equal(Object.hasOwn(letter.state.chat[1],'useSavedResume'),false);
-    await panel(letter.page).getByRole('button',{name:'Use saved resume'}).click();
+    await panel(letter.page).getByRole('button',{name:'Use saved documents'}).click();
     await say(letter.page,'I reconciled stock counts for the campus store.');
     await letter.page.waitForFunction(()=>document.querySelector('[data-mochi-resume]').disabled===false);
     assert.equal(letter.state.chat[2].useSavedResume,true);
@@ -345,7 +351,7 @@ async function fits(page) {
     assert.equal(track.ms,12000);
     assert(track.frames.some(frame=>/translate\(-\d/.test(frame))&&track.frames.some(frame=>/translate\([1-9]/.test(frame)));
     await playroom.page.screenshot({path:out+'/mochi-room.png'});
-    await playroom.page.getByRole('button',{name:'Ask about ReGen ↗'}).click();
+    await playroom.page.getByRole('button',{name:'Ask about Kerjayaku'}).click();
     await say(playroom.page,'Dah bayar, tapi token tak masuk');
     const ticket=panel(playroom.page).getByRole('link',{name:'Open support ticket'});
     await ticket.click();

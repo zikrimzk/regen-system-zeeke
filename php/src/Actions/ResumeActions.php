@@ -22,16 +22,18 @@ trait ResumeActions
         $letters = new CoverLetterRepository($this->db);
         $letterCount = $letters->count($userId);
         $overview = ($_GET['view'] ?? null) === 'overview';
-        $latestLetter = null;
+        $recentLetters = [];
         if ($overview && $primary !== null && $letterCount > 0 && (new FeaturePolicy($this->db))->all()['cover_letters']['available']) {
             $price = (new FeaturePricing($this->db))->all($userId)['cover_letters'];
             if ($price['mode'] === 'free' || $price['unlocked'] || $price['packageUnlocked']) {
-                $latestLetter = $letters->latestForResume($userId, (int) $primary['id']);
+                $recentLetters = $letters->recentForResume($userId, (int) $primary['id']);
             }
         }
         Http::json([
             'success' => true,
-            ...($overview ? ['latestLetter' => $latestLetter] : ['data' => $this->resumes->getSummariesByUser($userId)]),
+            ...($overview
+                ? ['latestLetter' => $recentLetters[0] ?? null, 'recentLetters' => $recentLetters]
+                : ['data' => $this->resumes->getSummariesByUser($userId)]),
             'profile' => $primary === null ? null : $this->buildProfile($primary),
             'ai' => $this->aiStatusPayload($overview),
             'coverLetterCount' => $letterCount,
@@ -113,6 +115,9 @@ trait ResumeActions
         if($section==='documentSettings'&&is_array($rawData)&&!array_key_exists('writing',$rawData))$rawData['writing']=$row['resume_data']['writing']??[];
         if ($section === 'templateId' && !TemplateCatalog::valid($rawData)) Http::json(['success'=>false, 'message'=>'Choose a valid template.'], 422);
         if ($section === 'templateId' && !(new \ReGen\TemplateManagement($this->db))->selectable($rawData)) Http::json(['success'=>false,'message'=>'This template is no longer available for selection. Choose another design.'],422);
+        if ($section === 'personal' && is_array($rawData)) {
+            unset($rawData['photoPath'], $rawData['photoBase64']);
+        }
         $encoded = json_encode($rawData);
         if (is_string($encoded) && strlen($encoded) > 512 * 1024) {
             Http::json(['success' => false, 'message' => 'Resume section is too large.'], 413);

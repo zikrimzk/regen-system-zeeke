@@ -111,7 +111,11 @@ final class ResumeRepository
 
     public function saveSection(int $resumeId, int $userId, string $section, mixed $data): bool
     {
-        return DocumentWriteGuard::run($this->db, $userId, function () use ($resumeId,$userId,$section,$data): bool {
+        return DocumentWriteGuard::run($this->db, $userId, fn (): bool => $this->writeSection($resumeId, $userId, $section, $data));
+    }
+
+    private function writeSection(int $resumeId, int $userId, string $section, mixed $data): bool
+    {
         $previous = $section === 'templateId' ? $this->getById($resumeId,$userId) : null;
         if ($section === 'templateId') {
             if($previous===null)return false;
@@ -149,35 +153,22 @@ final class ResumeRepository
             (new AuditLogger($this->db))->log('user.template_selected','template',(string)$data,[],'user',$userId);
         }
         return $statement->rowCount() > 0 || $this->getById($resumeId, $userId) !== null;
-        });
     }
 
     /** @param array<string, mixed> $data */
     public function savePersonal(int $resumeId, int $userId, array $data): bool
     {
-        $existing = $this->getById($resumeId, $userId);
-        if ($existing === null) {
-            return false;
-        }
-        $personal = is_array($existing['resume_data']['personal'] ?? null)
-            ? $existing['resume_data']['personal']
-            : [];
-        $merged = array_replace($personal, $data);
-        return $this->saveSection($resumeId, $userId, 'personal', $merged);
+        return DocumentWriteGuard::run($this->db, $userId, function () use ($resumeId, $userId, $data): bool {
+            $existing = $this->getById($resumeId, $userId);
+            if ($existing === null) return false;
+            $personal = $existing['resume_data']['personal'] ?? null;
+            return $this->writeSection($resumeId, $userId, 'personal', array_replace(is_array($personal) ? $personal : [], $data));
+        });
     }
 
     public function updatePhoto(int $resumeId, int $userId, string $photoBase64): bool
     {
-        $existing = $this->getById($resumeId, $userId);
-        if ($existing === null) {
-            return false;
-        }
-        $personal = is_array($existing['resume_data']['personal'] ?? null)
-            ? $existing['resume_data']['personal']
-            : [];
-        $personal['photoPath'] = '';
-        $personal['photoBase64'] = $photoBase64;
-        return $this->saveSection($resumeId, $userId, 'personal', $personal);
+        return $this->savePersonal($resumeId, $userId, ['photoPath' => '', 'photoBase64' => $photoBase64]);
     }
 
     public function updateTitle(int $resumeId, int $userId, string $title): bool

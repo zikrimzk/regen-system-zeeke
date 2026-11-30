@@ -1,4 +1,4 @@
--- ReGen powered by Zeeke - Database Schema
+-- Kerjayaku - Database Schema
 -- Run this against: zeekeresumedb
 
 CREATE TABLE IF NOT EXISTS users (
@@ -126,9 +126,9 @@ CREATE TABLE IF NOT EXISTS app_settings (
 
 INSERT INTO app_settings (setting_key, setting_value) VALUES
   ('ai_enabled', '1'), ('ai_default_limit', '10'), ('ai_renewal_hours', '24'),
-  ('app_name', 'ReGen'), ('support_email', ''), ('registration_enabled', '1'),
+  ('app_name', 'Kerjayaku.'), ('support_email', ''), ('registration_enabled', '1'),
   ('google_login_enabled', '1'), ('maintenance_mode', '0'),
-  ('maintenance_message', 'ReGen is undergoing scheduled maintenance. Please try again shortly.'),
+  ('maintenance_message', 'Kerjayaku is undergoing scheduled maintenance. Please try again shortly.'),
   ('user_self_delete_enabled', '1'), ('profile_email_change_enabled', '1'),
   ('max_active_sessions', '5'), ('audit_retention_days', '180')
 ON DUPLICATE KEY UPDATE setting_key = VALUES(setting_key);
@@ -535,6 +535,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   reward_amount SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   reward_limit SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   total_claim_limit INT UNSIGNED NOT NULL DEFAULT 0,
+  action_target VARCHAR(32) NULL,
   claim_count INT UNSIGNED NOT NULL DEFAULT 0,
   delivery_cursor INT NOT NULL DEFAULT 0,
   max_user_id INT NOT NULL DEFAULT 0,
@@ -597,7 +598,7 @@ CREATE TABLE IF NOT EXISTS maintenance_controls (
   id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
   mode VARCHAR(16) NOT NULL DEFAULT 'off',
   title VARCHAR(120) NOT NULL DEFAULT 'A little time to make things better.',
-  message VARCHAR(2000) NOT NULL DEFAULT 'We are taking care of ReGen. Your saved work will be here when we return.',
+  message VARCHAR(2000) NOT NULL DEFAULT 'We are taking care of Kerjayaku. Your saved work will be here when we return.',
   starts_at DATETIME NULL,
   ends_at DATETIME NULL,
   estimated_at DATETIME NULL,
@@ -607,7 +608,7 @@ CREATE TABLE IF NOT EXISTS maintenance_controls (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT IGNORE INTO maintenance_controls (id,mode,message)
 SELECT 1,IF(COALESCE((SELECT setting_value FROM app_settings WHERE setting_key='maintenance_mode'),'0')='1','immediate','off'),
- COALESCE((SELECT setting_value FROM app_settings WHERE setting_key='maintenance_message'),'We are taking care of ReGen. Your saved work will be here when we return.');
+ COALESCE((SELECT setting_value FROM app_settings WHERE setting_key='maintenance_message'),'We are taking care of Kerjayaku. Your saved work will be here when we return.');
 -- One durable provider checkpoint, independent of browser replay cursors.
 CREATE TABLE IF NOT EXISTS realtime_delivery_state (
   id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
@@ -848,6 +849,16 @@ CREATE TABLE IF NOT EXISTS mochi_profiles (
     CONSTRAINT fk_mochi_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS mochi_conversations (
+    user_id INT NOT NULL PRIMARY KEY,
+    conversation_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    revision INT UNSIGNED NOT NULL DEFAULT 0,
+    state JSON NOT NULL,
+    expires_at DATETIME NOT NULL,
+    INDEX idx_mochi_conversation_expiry (expires_at),
+    CONSTRAINT fk_mochi_conversation_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 ALTER TABLE cover_letters ADD COLUMN recipient_address VARCHAR(1000) NOT NULL DEFAULT '', ADD COLUMN letter_date DATE NULL;
 UPDATE cover_letters SET letter_date=DATE(created_at) WHERE letter_date IS NULL;
 ALTER TABLE user_notifications ADD COLUMN removed_at DATETIME NULL;
@@ -868,7 +879,7 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   currency CHAR(3) CHARACTER SET ascii NOT NULL,
   gateway_mode ENUM('sandbox','live') NOT NULL,
   request_key CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  state ENUM('creating','pending','unavailable','failed','paid') NOT NULL DEFAULT 'creating',
+  state ENUM('creating','pending','unavailable','failed','paid','cancelled') NOT NULL DEFAULT 'creating',
   gateway_request_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
   gateway_charge_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
   checkout_url VARCHAR(1024) NULL,
@@ -886,3 +897,9 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   FOREIGN KEY (package_id) REFERENCES token_packages(id) ON DELETE SET NULL,
   FOREIGN KEY (grant_id) REFERENCES package_grants(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Rebrand the three exact legacy catalog labels. This can be run again safely.
+-- Order snapshots retain the package name displayed when the customer paid.
+UPDATE token_packages
+SET name = REPLACE(name, 'ReGen ', 'Kerjayaku '), version = version + 1
+WHERE BINARY name IN ('ReGen 20', 'ReGen 50', 'ReGen 90');

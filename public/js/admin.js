@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeView = 'overview';
   let pendingInitialView = null;
   let userPage = 1;
+  let userStatus = '', userVerification = '', userListRequest = 0;
   let userSearch = '';
   let confirmAction = null;
   let allowedModules = [];
@@ -27,9 +28,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[character]));
   const formatDate = value => value
-    ? new Intl.DateTimeFormat('en-MY', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(/^\d{4}-\d{2}-\d{2} /.test(value) ? value.replace(' ', 'T') + 'Z' : value))
+    ? new Intl.DateTimeFormat(ReGenText.locale, { timeZone:'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(/^\d{4}-\d{2}-\d{2} /.test(value) ? value.replace(' ', 'T') + 'Z' : value))
     : 'Not recorded';
   const iconPaths = {
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     pricing:'<path d="m20 13-7 7L3 10V3h7l10 10Z"/><circle cx="7.5" cy="7.5" r="1"/>',
     store:'<circle cx="12" cy="12" r="9"/><path d="M9 17V7h5a3 3 0 0 1 0 6H9m4 0 4 4"/>',
     feedback:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
@@ -185,6 +188,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   function openMobileNav() {
     sidebar.inert = false;
     sidebar.removeAttribute('aria-hidden');
+    sidebar.setAttribute('role','dialog');
+    sidebar.setAttribute('aria-modal','true');
     sidebar.classList.add('is-open');
     document.body.classList.add('admin-nav-open');
     document.querySelector('.admin-workspace').inert = true;
@@ -196,13 +201,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const returnFocus = sidebar.contains(document.activeElement);
     document.querySelector('.admin-workspace').inert = false;
     sidebar.classList.remove('is-open');
+    sidebar.removeAttribute('role');
+    sidebar.removeAttribute('aria-modal');
     document.body.classList.remove('admin-nav-open');
     sidebar.inert = window.matchMedia('(max-width:900px)').matches;
     if (sidebar.inert) sidebar.setAttribute('aria-hidden','true');
     else sidebar.removeAttribute('aria-hidden');
     mobileScrim.hidden = true;
     document.getElementById('admin-menu-toggle').setAttribute('aria-expanded', 'false');
-    if(returnFocus && sidebar.inert)document.getElementById('admin-menu-toggle').focus();
+    if (returnFocus) {
+      const target = sidebar.inert ? document.getElementById('admin-menu-toggle') : sidebar.querySelector('[aria-current="page"]');
+      target?.focus({preventScroll:true});
+    }
   }
 
   function openDrawer({ mode, id = '', eyebrow, title, body, saveLabel = 'Save changes', danger = false }) {
@@ -211,6 +221,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     drawer.dataset.id = id;
     document.getElementById('drawer-eyebrow').textContent = eyebrow;
     document.getElementById('drawer-title').textContent = title;
+    document.getElementById('drawer-error').textContent = '';
     document.getElementById('drawer-body').classList.remove('loading-user');
     document.getElementById('drawer-body').innerHTML = body;
     const save = document.getElementById('drawer-save');
@@ -218,9 +229,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     save.classList.toggle('btn-danger', danger);
     save.classList.toggle('btn-primary', !danger);
     drawer.showModal();
-    window.setTimeout(() => {if(!document.getElementById('drawer-body').classList.contains('loading-user'))drawer.querySelector('input:not([disabled]),select,textarea')?.focus();},40);
+    if (mode === 'user') document.getElementById('drawer-title').focus({preventScroll:true});
+    else drawer.querySelector('input:not([disabled]),select,textarea')?.focus();
   }
-  function closeDrawer() {
+  function closeDrawer(force = false) {
+    if (force !== true && document.getElementById('drawer-save').disabled) return;
     if (drawer.open) drawer.close();
     drawer.dataset.mode = '';
     drawer.dataset.id = '';
@@ -231,6 +244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     confirmAction = onConfirm;
     document.getElementById('confirm-title').textContent = title;
     document.getElementById('confirm-message').textContent = message;
+    document.getElementById('confirm-error').textContent = '';
     document.getElementById('confirm-submit').textContent = submitLabel;
     document.getElementById('confirm-submit').disabled = false;
     document.getElementById('confirm-submit').className = type === 'danger' ? 'btn btn-danger' : 'btn btn-primary';
@@ -239,9 +253,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? `<label class="admin-field">Type <strong>${safe(phrase)}</strong> to continue<input id="confirm-phrase" autocomplete="off" required data-phrase="${safe(phrase)}"></label>`
       : '';
     confirmDialog.showModal();
-    window.setTimeout(() => document.getElementById('confirm-phrase')?.focus(), 40);
+    (document.getElementById('confirm-phrase') || document.getElementById('confirm-cancel')).focus();
   }
-  function closeConfirmation() {
+  function closeConfirmation(force = false) {
+    if (force !== true && document.getElementById('confirm-submit').disabled) return;
     if (confirmDialog.open) confirmDialog.close();
     confirmAction = null;
     confirmForm.reset();
@@ -254,7 +269,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const metrics = response.metrics || {};
     const points = metrics.registrations || [];
     const productViews = [
-      ['mochi','admin.mochi','profile'], ['ai','admin.ai','ai'], ['features','admin.visibility','system'], ['pricing','admin.pricing','pricing'],
+      ['features','admin.visibility','system'], ['pricing','admin.pricing','pricing'], ['templates','nav.templates','templates'],
+      ['ai','admin.ai','ai'], ['mochi','admin.mochi','profile'], ['campaigns','admin.campaigns','campaigns'],
+      ['feedback','admin.feedback','feedback'], ['support','nav.support','support'],
     ].filter(([view]) => hasView(view));
     const cards = [
       ['users','Registered users',metrics.totalUsers,'All user accounts'],
@@ -276,27 +293,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     stamp();
   }
 
-  async function userList(search = userSearch, page = userPage) {
+  async function userList(search = userSearch, page = userPage, focusId = '') {
     userSearch = String(search || '').trim();
     userPage = Math.max(1, Number(page) || 1);
-    const response = await api(`/api/admin/users?search=${encodeURIComponent(userSearch)}&page=${userPage}`);
-    if (response.viewGeneration !== viewGeneration || activeView !== "users") return;
+    const request = ++userListRequest;
+    const filters = new URLSearchParams({search:userSearch, page:userPage, status:userStatus, verification:userVerification});
+    const response = await api('/api/admin/users?' + filters);
+    if (request !== userListRequest || response.viewGeneration !== viewGeneration || activeView !== "users") return;
     if (!response.success) return fail(response.message);
     users = response.items || [];
     const total = Number(response.total || 0);
     const pages = Math.max(1, Math.ceil(total / 25));
     if (userPage > pages) return userList(userSearch, pages);
-    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>Registered accounts</h2><p>Status, email verification, linked sign-in and AI allowance.</p></div><div class="panel-title-actions"><button type="button" class="btn btn-primary btn-small" id="new-user">Add user</button></div></div>
-      <form method="post" class="admin-toolbar" id="user-search-form"><div class="admin-search-wrap"><input class="admin-search" id="user-search" type="search" placeholder="Search by name or email" value="${safe(userSearch)}"></div><button class="btn btn-secondary btn-small" type="submit">Search</button><button class="btn btn-secondary btn-small" type="button" id="user-search-clear" ${userSearch ? '' : 'hidden'}>Clear</button><span class="admin-result-count">${total.toLocaleString()} account${total === 1 ? '' : 's'}</span></form>
+    const label = key => safe(ReGenText.get('admin.'+key));
+    const options = (list, value) => list.map(([key, message]) =>
+      `<option value="${key}"${value===key?' selected':''}>${label(message)}</option>`).join('');
+    const writable = capabilities.includes('users.manage');
+    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>Registered accounts</h2><p>Find accounts and manage access, devices, packages and AI allowance.</p></div><div class="panel-title-actions">${writable?'<button type="button" class="btn btn-primary btn-small" id="new-user">Add user</button>':''}</div></div>
+      <form method="post" class="admin-toolbar admin-user-filters" id="user-search-form">
+        <label class="admin-field">${label('userSearch')}<input class="admin-search" id="user-search" type="search" value="${safe(userSearch)}"></label>
+        <label class="admin-field">${label('userAccessFilter')}<select id="user-status-filter">${options([['','userAnyStatus'],['active','userActive'],['suspended','userSuspended'],['disabled','userDisabled']],userStatus)}</select></label>
+        <label class="admin-field">${label('userVerification')}<select id="user-verification-filter">${options([['','userAnyVerification'],['verified','userVerified'],['unverified','userUnverified']],userVerification)}</select></label>
+        <div class="admin-filter-actions"><button class="btn btn-secondary" type="submit" id="user-filter-apply">${label('userApplyFilters')}</button>
+          ${userSearch||userStatus||userVerification?`<button class="btn btn-secondary" type="button" id="user-search-clear">${label('userClearFilters')}</button>`:''}</div>
+        <span class="admin-result-count" role="status">${total.toLocaleString()} account${total === 1 ? '' : 's'}</span>
+      </form>
       <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Verification</th><th>Access</th><th>Google</th><th>AI usage</th><th>Created</th><th></th></tr></thead><tbody>${users.length ? users.map(user => `<tr><td><strong>${safe(user.first_name)} ${safe(user.last_name)}</strong><small>${safe(user.email)}</small></td><td>${user.email_verified_at ? status('verified') : status('unverified')}</td><td>${status(user.account_status)}</td><td>${Number(user.google_linked) ? status('linked') : '<span class="status-pill is-neutral">not linked</span>'}</td><td>${Number(user.ai_used || 0)} / ${user.ai_token_limit !== null ? Number(user.ai_token_limit) : 'default'}</td><td>${safe(formatDate(user.created_at))}</td><td><button type="button" class="table-action edit-user" data-id="${user.id}">Manage</button></td></tr>`).join('') : '<tr><td colspan="7">No accounts match this search.</td></tr>'}</tbody></table></div>
       <div class="admin-pagination"><button type="button" class="btn btn-secondary btn-small" id="users-prev" ${userPage <= 1 ? 'disabled' : ''}>Previous</button><span>Page ${userPage} of ${pages}</span><button type="button" class="btn btn-secondary btn-small" id="users-next" ${userPage >= pages ? 'disabled' : ''}>Next</button></div></section>`;
-    document.getElementById('user-search-form').addEventListener('submit', event => { event.preventDefault(); userList(document.getElementById('user-search').value, 1); });
-    document.getElementById('user-search-clear')?.addEventListener('click', () => userList('', 1));
+    document.getElementById('user-search-form').addEventListener('submit', event => {
+      event.preventDefault();
+      userStatus = document.getElementById('user-status-filter').value;
+      userVerification = document.getElementById('user-verification-filter').value;
+      userList(document.getElementById('user-search').value, 1, 'user-filter-apply');
+    });
+    document.getElementById('user-search-clear')?.addEventListener('click', () => {
+      userStatus = userVerification = '';
+      userList('', 1, 'user-search');
+    });
     document.getElementById('users-prev').addEventListener('click', () => userList(userSearch, userPage - 1));
     document.getElementById('users-next').addEventListener('click', () => userList(userSearch, userPage + 1));
-    document.getElementById('new-user').addEventListener('click', newUser);
+    document.getElementById('new-user')?.addEventListener('click', newUser);
     document.querySelectorAll('.edit-user').forEach(button => button.addEventListener('click', () => editUser(Number(button.dataset.id))));
     stamp();
+    if (focusId) document.getElementById(focusId)?.focus({preventScroll:true});
   }
 
   function editUser(id) {
@@ -322,10 +361,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         const response = await api(`/api/admin/users/${id}/revoke-sessions`, { method: 'POST', body: '{}' });
         if (!response.success) throw new Error(response.message || 'Sessions could not be revoked.');
         toast('Sessions revoked', `${Number(response.sessionsRevoked || 0)} active session(s) were signed out.`);
+        document.getElementById('revoke-user-sessions')?.dispatchEvent(new Event('admin:sessions-revoked'));
       },
     }));
     if(!capabilities.includes('users.manage')){document.querySelectorAll('#drawer-body input,#drawer-body select,#drawer-body [id=reset-quota],#drawer-body [id=revoke-user-sessions]').forEach(element=>element.disabled=true);document.getElementById('drawer-save').hidden=true;}else document.getElementById('drawer-save').hidden=false;
-    modules.enhanceUser(user).finally(()=>{const host=document.getElementById('drawer-body');if(drawer.dataset.id!==String(id))return;host.classList.remove('loading-user');if(drawer.open)host.querySelector('[role=tab][aria-selected=true]')?.focus();});
+    modules.enhanceUser(user).finally(()=>{const host=document.getElementById('drawer-body');if(drawer.dataset.id!==String(id))return;host.classList.remove('loading-user');if(drawer.open&&document.activeElement.id==='drawer-title')host.querySelector('[role=tab][aria-selected=true]')?.focus();});
   }
 
   function newUser() {
@@ -386,13 +426,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (response.viewGeneration !== viewGeneration || activeView !== "system") return;
     if (!response.success) return fail(response.message);
     const settings = response.settings || {};
+    const canManage=capabilities.includes('system.manage');
     const switches = [
       ['registration-enabled', 'Password registration', 'Allow new accounts to be created with email and password.', settings.registrationEnabled],
       ['google-enabled', 'Google sign-in', 'Allow Google sign-in and identity linking.', settings.googleLoginEnabled],
       ['email-change-enabled', 'Email changes', 'Allow password accounts to change and reverify their email.', settings.profileEmailChangeEnabled],
       ['self-delete-enabled', 'Account deletion', 'Allow users to permanently delete their own account.', settings.userSelfDeleteEnabled],
     ];
-    root.innerHTML = `<section class="admin-panel"><form method="post" id="system-settings-form"><div class="settings-block"><div class="panel-title"><div><h2>Application identity</h2><p>Displayed name and support contact used by the account experience.</p></div></div><div class="admin-form-grid"><label class="admin-field">Application name<input id="system-name" maxlength="60" value="${safe(settings.appName)}" required></label><label class="admin-field">Support email<input id="support-email" type="email" maxlength="200" value="${safe(settings.supportEmail)}" placeholder="support@your-domain.com"></label></div></div>
+    root.innerHTML = `<section class="admin-panel"><form method="post" id="system-settings-form"><div class="settings-block"><div class="panel-title"><div><h2>Application identity</h2><p>The display name is used in public page metadata. The support address is used for contact links.</p></div></div><div class="admin-form-grid"><label class="admin-field">Application name<input id="system-name" maxlength="60" value="${safe(settings.appName)}" required></label><label class="admin-field">Support email<input id="support-email" type="email" maxlength="200" value="${safe(settings.supportEmail)}" placeholder="support@your-domain.com"></label></div></div>
       <div class="settings-block"><p class="admin-section-label">Feature access</p><div class="control-switches">${switches.map(item => `<label class="switch-row"><span><strong>${item[1]}</strong><small>${item[2]}</small></span><input id="${item[0]}" type="checkbox" ${item[3] ? 'checked' : ''}></label>`).join('')}</div></div>
       <div class="settings-block"><p class="admin-section-label">Security policy</p><div class="admin-form-grid"><label class="admin-field">Maximum active devices<input id="max-sessions" type="number" min="1" max="20" value="${Number(settings.maxActiveSessions || 5)}" required><small>Older sessions are revoked when this limit is exceeded.</small></label><label class="admin-field">Audit retention (days)<input id="audit-days" type="number" min="30" max="730" value="${Number(settings.auditRetentionDays || 180)}" required><small>Expired entries are removed in bounded batches.</small></label></div></div>
       <div class="settings-save"><button class="btn btn-primary" id="system-save" type="submit">Save system settings</button></div></form></section>`;
@@ -418,6 +459,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!result.success) return toast('System settings not saved', result.message || 'Check the values and try again.', 'error');
       toast('System settings saved', 'The change is recorded in the activity log.');
     });
+    if(!canManage){
+      root.querySelectorAll('#system-settings-form input, #system-settings-form button, #bootstrap-access').forEach(field=>field.disabled=true);
+      root.querySelector('#system-save').hidden=true;
+    }
     stamp();
   }
 
@@ -427,16 +472,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (response.viewGeneration !== viewGeneration || activeView !== 'mochi') return;
     if (!response.success) return fail(response.message);
     const {mochi} = response;
+    const readOnly=!capabilities.includes('system.manage');
+    const mochiText=key=>ReGenText.get('admin.'+key);
     const switches = [
-      ['enabled','Mochi available','Show Mochi and allow eligible accounts to use coaching.'],
-      ['preview','Landing page preview','Let visitors play with Mochi before signing in.'],
+      ['enabled',mochiText('mochiEnable'),mochiText('mochiEnableHelp')],
+      ['preview',mochiText('mochiMarketing'),mochiText('mochiMarketingHelp')],
       ['autoplay','Spontaneous play','Let Mochi play with yarn, climb and explore on his own.'],
       ['naps','Spontaneous naps','Let Mochi take breaks after playing.'],
       ['editorReactions','Editor reactions','React to skipped sections, saved writing and completed drafts.'],
-      ['sound','Allow sound','Visitors still choose whether to turn sound on.'],
+      ['sound','Allow sound',mochiText('mochiSoundHelp')],
       ['liveFeedback','Allow live field feedback','Users must still turn it on before any text is sent.'],
     ];
-    const switchRows=keys=>switches.filter(([key])=>keys.includes(key)).map(([key,label,hint])=>`<label class="switch-row"><span><strong>${label}</strong><small>${hint}</small></span><input type="checkbox" name="${key}" ${mochi[key]!==false?'checked':''}></label>`).join('');
+    const switchRows=keys=>switches.filter(([key])=>keys.includes(key)).map(([key,label,hint])=>`<label class="switch-row"><span><strong>${safe(label)}</strong><small>${safe(hint)}</small></span><input type="checkbox" name="${key}" ${mochi[key]!==false?'checked':''}></label>`).join('');
     root.innerHTML = `<form id="mochi-settings-form" class="admin-mochi">
       <section class="admin-panel mochi-admin-overview">
         <img src="/img/mochi-coach.webp" width="72" height="72" alt="">
@@ -446,6 +493,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="mochi-admin-grid">
         <section class="admin-panel mochi-admin-card"><h3>Availability</h3><p>Schedule when Mochi is around. Times are in Malaysia time.</p>
           <div class="control-switches">${switchRows(['enabled','preview'])}</div>
+          <div class="mochi-landing-status"><span id="mochi-landing-state" class="muted" role="status"></span><a class="text-link" href="${safe(response.landingPreviewUrl)}" target="_blank" rel="noopener">${safe(mochiText('mochiOpenLanding'))}</a></div>
           <div class="admin-form-grid">
             <label class="admin-field">Available from<input name="start" type="time" value="${safe(mochi.start)}"></label>
             <label class="admin-field">Available until<input name="end" type="time" value="${safe(mochi.end)}"></label>
@@ -466,15 +514,23 @@ document.addEventListener('DOMContentLoaded', async () => {
             <label class="admin-field">Field feedback interval (seconds)<input name="feedbackSeconds" type="number" min="45" max="600" value="${Number(mochi.feedbackSeconds??90)}" required></label>
           </div><div class="control-switches">${switchRows(['liveFeedback'])}</div>
         </section>
-      </div><div class="settings-save mochi-admin-save"><button class="btn btn-primary" type="submit">Save global settings</button></div></form>
+      </div><div class="settings-save mochi-admin-save"><p id="mochi-save-result" role="status"></p><button class="btn btn-primary" type="submit">Save global settings</button></div></form>
       <section class="admin-panel mochi-admin-card"><div class="panel-title"><div><h2>Account limits</h2><p>Find a customer to see how much Mochi AI they’ve used today and change their access.</p></div></div>
       <form id="mochi-account-lookup" class="mochi-account-search"><label class="admin-field">Find an account<input name="query" type="search" placeholder="Name, email or account ID" maxlength="120" required></label><button class="btn btn-secondary" type="submit">Find account</button></form>
       <div id="mochi-account-results" aria-live="polite"></div><div id="mochi-account-controls"></div></section>`;
     const global = document.getElementById('mochi-settings-form');
+    const saveResult = global.querySelector('#mochi-save-result');
+    global.addEventListener('input',()=>{saveResult.textContent='';delete saveResult.dataset.error;});
+    if(readOnly){
+      global.querySelectorAll('input,select').forEach(field=>field.disabled=true);
+      global.querySelector('[type=submit]').hidden=true;
+    }
     global.elements.pace.value=mochi.pace??'balanced';
     const showGlobal=data=>{
       const state=global.querySelector('#mochi-global-state');
       state.innerHTML=status(data.available?'active':'disabled');
+      const onLanding=data.mochi?.enabled && data.mochi?.preview;
+      global.querySelector('#mochi-landing-state').textContent=mochiText(onLanding?'mochiMarketingVisible':'mochiMarketingHidden');
       const used=Number(data.usedToday??0), limit=Number(data.mochi?.dailyBudget??global.elements.dailyBudget.value);
       global.querySelector('#mochi-app-usage').textContent=limit===0?'AI paused':`${used.toLocaleString()} / ${limit.toLocaleString()} requests today`;
       const meter=global.querySelector('#mochi-app-meter');
@@ -485,17 +541,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       event.preventDefault();
       const fields=global.elements, button=global.querySelector('[type=submit]');
       const values=Object.fromEntries(switches.map(([key])=>[key,fields[key].checked]));
+      saveResult.textContent='';
+      delete saveResult.dataset.error;
       setBusy(button,true,'Saving');
       const result=await api(endpoint,{method:'PUT',body:JSON.stringify({...values,health:Number(fields.health.value),
         dailyTokens:Number(fields.dailyTokens.value),dailyBudget:Number(fields.dailyBudget.value),feedbackSeconds:Number(fields.feedbackSeconds.value),
         pace:fields.pace.value,start:fields.start.value,end:fields.end.value})});
       setBusy(button,false);
-      if (!result.success) return toast('Mochi settings not saved',result.message,'error');
+      if (!result.success) {
+        saveResult.dataset.error='';
+        saveResult.textContent=result.message||mochiText('mochiSaveFailed');
+        return;
+      }
       if (global.isConnected) {
         delete global.dataset.liveDirty;
         showGlobal(result);
       }
-      toast('Mochi settings saved');
+      saveResult.textContent=mochiText('mochiSettingsSaved');
     };
     const lookup=document.getElementById('mochi-account-lookup'), accountHost=document.getElementById('mochi-account-controls');
     const results=document.getElementById('mochi-account-results');
@@ -539,6 +601,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const form=accountHost.querySelector('form'), usage=form.querySelector('[data-mochi-account-usage]');
       const showUsage=data=>{usage.textContent=`${Number(data.usedToday)} of ${Number(data.limit)} AI requests used today (Malaysia time)`;};
       form.elements.mode.value=account.mode;
+      if(readOnly){
+        form.querySelectorAll('input,select').forEach(field=>field.disabled=true);
+        form.querySelector('[type=submit]').hidden=true;
+      }
       showUsage(result);
       form.onsubmit=async event=>{
         event.preventDefault();
@@ -558,18 +624,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (response.viewGeneration !== viewGeneration || activeView !== "email") return;
     if (!response.success) return fail(response.message);
     const settings = response.status || {};
+    const canManage=capabilities.includes('email.manage');
     const rows = response.recent || [];
     root.innerHTML = `<section class="metric-grid email-metrics"><article class="metric-card"><p>Overall status</p><span class="metric-icon">${icon('email')}</span><strong class="metric-word ${settings.configured ? 'is-good' : 'is-bad'}">${settings.configured ? 'Ready' : 'Action required'}</strong><span>${settings.configured ? 'Delivery can be tested.' : 'SMTP configuration is incomplete.'}</span></article><article class="metric-card"><p>Transport</p><span class="metric-icon">${icon('system')}</span><strong class="metric-word">${safe(settings.transport || 'smtp').toUpperCase()}</strong><span>${settings.smtpConfigured ? 'Credentials are present.' : 'Host or credentials are missing.'}</span></article><article class="metric-card"><p>Sender</p><span class="metric-icon">${icon('users')}</span><strong class="metric-word">${safe(settings.fromEmailMasked || 'Not configured')}</strong><span>${settings.appUrlConfigured ? 'Application URL is valid.' : 'Application URL is invalid.'}</span></article></section>
-      <section class="admin-panel"><div class="panel-title"><div><h2>Delivery test</h2><p>Sends one message using the configured transport. The recipient is masked in delivery records.</p></div></div><form method="post" class="admin-toolbar" id="email-test-form"><div class="admin-search-wrap"><input class="admin-search" id="email-test-address" type="email" placeholder="test@your-domain.com" required></div><button class="btn btn-primary btn-small" id="email-test-button" type="submit">Send test email</button></form></section>
+      ${canManage?`<section class="admin-panel"><div class="panel-title"><div><h2>Delivery test</h2><p>Sends one message to a mailbox you control. Delivery records mask the recipient address.</p></div></div><form method="post" class="admin-toolbar" id="email-test-form"><label class="admin-field">Recipient email<input class="admin-search" id="email-test-address" type="email" autocomplete="email" required></label><button class="btn btn-primary btn-small" id="email-test-button" type="submit">Send test email</button></form></section>`:''}
       <section class="admin-panel"><div class="panel-title"><div><h2>Recent delivery results</h2><p>“Accepted” means the SMTP server accepted the message; inbox placement is separate.</p></div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Time</th><th>Purpose</th><th>Recipient</th><th>Transport</th><th>Result</th><th>Request ID</th></tr></thead><tbody>${rows.length ? rows.map(item => `<tr><td>${safe(formatDate(item.created_at))}</td><td>${safe(item.purpose)}</td><td>${safe(item.recipient_mask)}</td><td>${safe(item.transport).toUpperCase()}</td><td>${status(item.status)}</td><td><small>${safe(item.request_id || 'Not available')}</small></td></tr>`).join('') : '<tr><td colspan="6">No delivery attempts have been recorded.</td></tr>'}</tbody></table></div></section>`;
-    if(settings.smtpConfigurationHint){
+    if(canManage&&settings.smtpConfigurationHint){
       const hint=document.createElement('p');
       hint.className='admin-note';
       hint.textContent=settings.smtpConfigurationHint;
       root.querySelector('#email-test-form').before(hint);
     }
-    if(capabilities.includes('email.manage')){const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent='Configure email';button.addEventListener('click',modules.emailSettings);root.querySelector('.panel-title').append(button);}
-    document.getElementById('email-test-form').addEventListener('submit', async event => {
+    if(canManage){const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent='Configure email';button.addEventListener('click',modules.emailSettings);root.querySelector('.panel-title').append(button);}
+    document.getElementById('email-test-form')?.addEventListener('submit', async event => {
       event.preventDefault();
       const button = document.getElementById('email-test-button');
       setBusy(button, true, 'Sending');
@@ -726,7 +793,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       else button.removeAttribute('aria-current');
     });
     renderSubnav(view);
-    closeMobileNav();
+    if (remember && sidebar.classList.contains('is-open')) closeMobileNav();
     loading();
     const generation = viewGeneration;
     try {
@@ -745,8 +812,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   drawerForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!drawerForm.checkValidity()) return drawerForm.reportValidity();
     const button = document.getElementById('drawer-save');
+    if (button.hidden || button.disabled) return;
+    if (!drawerForm.checkValidity()) return drawerForm.reportValidity();
+    const error = document.getElementById('drawer-error');
+    error.textContent = '';
     const mode = drawer.dataset.mode;
     setBusy(button, true, ['admin', 'user-create'].includes(mode) ? 'Creating' : 'Saving');
     let result;
@@ -756,35 +826,43 @@ document.addEventListener('DOMContentLoaded', async () => {
       const password = document.getElementById('create-user-password').value;
       if (password !== document.getElementById('create-user-confirm').value) {
         setBusy(button, false);
-        return toast('Passwords do not match', 'Enter the same temporary password in both fields.', 'error');
+        error.textContent = 'Enter the same temporary password in both fields.';
+        return;
       }
       result = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ firstName: document.getElementById('create-user-first').value, lastName: document.getElementById('create-user-last').value, email: document.getElementById('create-user-email').value, phone: document.getElementById('create-user-phone').value, password }) });
     } else {
       result = await api('/api/admin/admins', { method: 'POST', body: JSON.stringify({ firstName: document.getElementById('new-first').value, lastName: document.getElementById('new-last').value, email: document.getElementById('new-email').value, password: document.getElementById('new-password').value, role: document.getElementById('new-role').value }) });
     }
     setBusy(button, false);
-    if (!result.success) return toast(mode === 'admin' ? 'Administrator not created' : mode === 'user-create' ? 'User not created' : 'Account not saved', result.message || 'Check the form and try again.', 'error', 7000);
-    closeDrawer();
+    if (!result.success) {
+      error.textContent = result.message || 'Check the form and try again.';
+      return;
+    }
+    closeDrawer(true);
     toast(mode === 'admin' ? 'Administrator created' : mode === 'user-create' ? 'User created' : 'Account updated', mode === 'admin' ? 'First sign-in will require a password change.' : mode === 'user-create' ? result.message : 'The new account settings apply immediately.', result.deliveryAccepted === false ? 'warning' : 'success', 7000);
     show(mode === 'admin' ? 'admins' : 'users');
   });
 
   confirmForm.addEventListener('submit', async event => {
     event.preventDefault();
+    const button = document.getElementById('confirm-submit');
+    if (button.disabled) return;
+    const message = document.getElementById('confirm-error');
+    message.textContent = '';
     const phraseInput = document.getElementById('confirm-phrase');
     if (phraseInput && phraseInput.value !== phraseInput.dataset.phrase) {
-      return toast('Confirmation phrase does not match', 'Enter the phrase exactly as shown.', 'error');
+      message.textContent = 'Enter the phrase exactly as shown.';
+      return;
     }
     if (typeof confirmAction !== 'function') return closeConfirmation();
     const action = confirmAction;
-    const button = document.getElementById('confirm-submit');
     setBusy(button, true, 'Working');
     try {
       await action();
-      closeConfirmation();
+      closeConfirmation(true);
     } catch (error) {
       setBusy(button, false);
-      toast('Action not completed', error.message || 'Try again.', 'error', 7000);
+      message.textContent = error.message || 'Try again.';
     }
   });
 
@@ -796,13 +874,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   confirmDialog.addEventListener('cancel', event => { event.preventDefault(); closeConfirmation(); });
   drawer.addEventListener('click', event => { if (event.target === drawer) closeDrawer(); });
   confirmDialog.addEventListener('click', event => { if (event.target === confirmDialog) closeConfirmation(); });
-  document.querySelectorAll('#admin-nav [data-view]').forEach(button=>{button.setAttribute('aria-label',button.querySelector('span:nth-child(2)')?.textContent||'Open module');});
-  document.getElementById('admin-nav-collapse')?.addEventListener('click',event=>{const collapsed=document.body.classList.toggle('admin-nav-collapsed');event.currentTarget.setAttribute('aria-expanded',String(!collapsed));event.currentTarget.setAttribute('aria-label',collapsed?'Expand navigation':'Collapse navigation');});
+  const railToggle = document.getElementById('admin-nav-collapse');
+  function setCompactRail(collapsed) {
+    document.body.classList.toggle('admin-nav-collapsed',collapsed);
+    railToggle.setAttribute('aria-expanded',String(!collapsed));
+    const label = ReGenText.get(collapsed?'nav.expand':'nav.collapse');
+    railToggle.setAttribute('aria-label',label);
+    railToggle.title = label;
+  }
+  document.querySelectorAll('#admin-nav [data-view]').forEach(button=>{
+    const label = button.querySelector('span:nth-child(2)')?.textContent || '';
+    button.setAttribute('aria-label',label);
+    button.title = label;
+  });
+  try { setCompactRail(sessionStorage.getItem('kerjayaku-admin-rail')==='compact'); } catch {}
+  railToggle.addEventListener('click',()=>{
+    const collapsed = !document.body.classList.contains('admin-nav-collapsed');
+    setCompactRail(collapsed);
+    try { sessionStorage.setItem('kerjayaku-admin-rail',collapsed?'compact':'expanded'); } catch {}
+  });
   document.getElementById('admin-menu-toggle').addEventListener('click', openMobileNav);
   document.getElementById('admin-mobile-close').addEventListener('click', closeMobileNav);
   mobileScrim.addEventListener('click', closeMobileNav);
   const mobileLayout = window.matchMedia('(max-width:900px)');
-  const syncNavigation = () => { if (!sidebar.classList.contains('is-open')) { sidebar.inert=mobileLayout.matches; if(sidebar.inert)sidebar.setAttribute('aria-hidden','true');else sidebar.removeAttribute('aria-hidden'); } };
+  const syncNavigation = () => {
+    if (!mobileLayout.matches && sidebar.classList.contains('is-open')) {
+      closeMobileNav();
+    } else if (!sidebar.classList.contains('is-open')) {
+      sidebar.inert=mobileLayout.matches;
+      if (sidebar.inert) sidebar.setAttribute('aria-hidden','true'); else sidebar.removeAttribute('aria-hidden');
+    }
+  };
   mobileLayout.addEventListener('change', syncNavigation);
   syncNavigation();
   document.addEventListener('keydown', event => {
@@ -840,7 +942,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(latestAlertId!==null&&Number(latest)>Number(latestAlertId)){
         const item=response.items[0];
         if(response.preferences.in_app_enabled&&window.ReGenLive?.isLeader!==false)toast(item.title,item.body,'warning',8000);
-        if(window.ReGenLive?.isLeader!==false&&response.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification('ReGen administration',{body:item.title,tag:'regen-admin-'+item.id});
+        if(window.ReGenLive?.isLeader!==false&&response.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification('Kerjayaku administration',{body:item.title,tag:'regen-admin-'+item.id});
         if(activeView==='alerts')modules.views.alerts();
       }
       latestAlertId=latest;
@@ -913,7 +1015,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('Administration modules could not initialize:',error);
   }
   document.getElementById('admin-alerts-button')?.addEventListener('click',()=>show('alerts', true));
-  window.addEventListener('popstate', () => show(locationView()));
+  window.addEventListener('popstate', () => {
+    if (sidebar.classList.contains('is-open')) closeMobileNav();
+    show(locationView());
+  });
   let lastActivityPing=0;
   const recordActivity=event=>{if(!event.isTrusted||!currentAdmin||Number(currentAdmin.must_change_password)||document.hidden||Date.now()-lastActivityPing<45000)return;lastActivityPing=Date.now();api('/api/admin/session/active',{method:'POST',body:'{}'});};
   document.addEventListener('pointerdown',recordActivity,{passive:true});document.addEventListener('keydown',recordActivity);

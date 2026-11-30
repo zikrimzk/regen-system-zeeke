@@ -11,20 +11,59 @@ final class PageRenderer
             $path = $directory . $file;
             if (is_file($path)) {
                 $html = (string) file_get_contents($path);
+                $html = preg_replace('/<link\b[^>]*\brel="icon"[^>]*>/i', '', $html) ?? $html;
+                $favicon = '<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" href="/favicon.ico">';
+                $html = str_replace('</head>', $favicon . '</head>', $html);
+                $html = str_replace('href="/img/apple-touch-icon.png"', 'href="/img/apple-touch-icon.png?v=kerjayaku-k1"', $html);
+                $publicLocale = in_array($file, ['landing.html', 'resume-guide.html'], true);
+                $language = $publicLocale ? PublicSite::landingLanguage() : InterfaceText::language();
+                $readingPath = match ($file) {
+                    'privacy.html' => '/privacy',
+                    'resume-guide.html' => '/resume-guide',
+                    'templates-gallery.html' => '/resume-templates',
+                    default => null,
+                };
+                if ($readingPath !== null) {
+                    $html = str_replace('{{PUBLIC_READING_HEADER}}', (string) file_get_contents($directory . 'public-reading-header.html'), $html);
+                    $replacements += [
+                        '{{READING_HOME}}' => $language === 'ms' ? '/?lang=ms' : '/',
+                        '{{READING_EN_URL}}' => $readingPath . ($file === 'resume-guide.html' ? '' : '?lang=en'),
+                        '{{READING_MS_URL}}' => $readingPath . '?lang=ms',
+                        '{{READING_EN_CURRENT}}' => $language === 'en' ? ' aria-current="page"' : '',
+                        '{{READING_MS_CURRENT}}' => $language === 'ms' ? ' aria-current="page"' : '',
+                    ];
+                }
                 if (str_contains($html, '{{PUBLIC_FOOTER}}')) {
-                    $html = str_replace('{{PUBLIC_FOOTER}}', (string) file_get_contents($directory . 'public-footer.html'), $html);
+                    $footer = (string) file_get_contents($directory . 'public-footer.html');
+                    if ($publicLocale && $language === 'ms') {
+                        $footer = str_replace('href="/#', 'href="/?lang=ms#', $footer);
+                        $footer = str_replace('href="/"', 'href="/?lang=ms"', $footer);
+                    }
+                    $html = str_replace('{{PUBLIC_FOOTER}}', $footer, $html);
                     $replacements['{{PUBLIC_REGISTRATION}}'] = Brand::REGISTRATION;
                     $replacements['{{PUBLIC_YEAR}}'] = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Kuala_Lumpur')))->format('Y');
                     if (!str_contains($html, '/css/site.css')) {
                         $html = str_replace('</head>', '<link rel="stylesheet" href="/css/public-footer.css"></head>', $html);
                     }
                 }
-                $replacements += PublicProduct::screenshots($root, $file);
+                $replacements += PublicProduct::screenshots($root, $file, $language);
                 if ($file === 'login.html') $replacements['{{COMMERCIAL_SUPPORT}}'] = PublicProduct::supportContact();
-                $replacements += ['{{LANGUAGE}}'=>InterfaceText::language(), '{{LANGUAGE_LINK}}'=>InterfaceText::languageLink(),
+                if ($file === 'privacy.html') {
+                    $replacements += [
+                        '{{PRIVACY_CONTACT}}' => PublicProduct::supportContact('privacyNotice.emailAction')
+                            ?: '<a href="/support">' . InterfaceText::html('privacyNotice.supportAction', $language) . '</a>',
+                    ];
+                }
+                $replacements += ['{{LANGUAGE}}'=>$publicLocale ? $language . '-MY' : $language, '{{LANGUAGE_LINK}}'=>InterfaceText::languageLink(),
                     '{{BRAND_NAME}}'=>Brand::NAME, '{{PRODUCT_WORDMARK}}'=>Brand::wordmark(), '{{PUBLIC_COMPANY}}'=>Brand::COMPANY];
-                if ($file === 'admin.html') $replacements['{{ADMIN_NAVIGATION}}'] = Navigation::adminMarkup();
-                if (!in_array($file,['offline.html','not-found.html'],true)) $html=str_replace('</head>','<script src="/js/realtime.js" defer></script></head>',$html);
+                if ($file === 'admin.html') {
+                    $replacements['{{ADMIN_NAVIGATION}}'] = Navigation::adminMarkup();
+                    $replacements['{{PRODUCT_COMPACT_MARK}}'] = Brand::compactMark();
+                }
+                if ($file === 'admin-login.html') {
+                    $replacements['{{CANDIDATE_ORIGIN}}'] = DeploymentSurface::candidatePath('');
+                }
+                if (!in_array($file,['offline.html','not-found.html','privacy.html','resume-guide.html'],true)) $html=str_replace('</head>','<script src="/js/realtime.js" defer></script></head>',$html);
                 if (str_contains($html,'/js/pdf-pages.js'))$html=str_replace('</head>','<link rel="stylesheet" href="/css/pdf-pages.css"></head>',$html);
                 if (str_contains($html,'{{WORKSPACE_HEADER}}')) {
                     $destination = Navigation::workspaceActive($file);
@@ -58,12 +97,12 @@ final class PageRenderer
                     }
                     $html=str_replace('</head>','<link rel="stylesheet" href="/css/workspace-shell.css?v='.self::assetVersion($root,'css/workspace-shell.css').'">'.'</head>',$html);
                     if(in_array($file,['builder.html','templates.html'],true))$html=str_replace('</head>','<link rel="stylesheet" href="/css/template-picker.css?v='.self::assetVersion($root,'css/template-picker.css').'">'.'</head>',$html);
-                    if(!str_contains($html,'rel="manifest"'))$html=str_replace('</head>','<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png"></head>',$html);
+                    if(!str_contains($html,'rel="manifest"'))$html=str_replace('</head>','<link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png?v=kerjayaku-k1"></head>',$html);
                 }
                 if(in_array($file,['dashboard.html','notifications.html'],true)) {
                     $html=str_replace('</head>','<link rel="stylesheet" href="/css/campaigns.css"><script src="/js/campaigns.js" defer></script></head>',$html);
                 }
-                if (!str_starts_with($file, 'admin') && !in_array($file, ['pricing.html','design-system.html','offline.html','not-found.html','unavailable.html','maintenance.html'], true)) {
+                if (!str_starts_with($file, 'admin') && !in_array($file, ['design-system.html','offline.html','not-found.html','unavailable.html','maintenance.html','privacy.html','resume-guide.html'], true)) {
                     $html = str_replace('</head>', '<link rel="stylesheet" href="/css/service-centre.css?v=' . self::assetVersion($root,'css/service-centre.css') . '"><link rel="stylesheet" href="/css/feedback.css?v='.self::assetVersion($root,'css/feedback.css').'"><script src="/js/feedback.js?v='.self::assetVersion($root,'js/feedback.js').'" defer></script><script src="/js/service-centre.js?v=' . self::assetVersion($root,'js/service-centre.js') . '" defer></script></head>', $html);
                 }
                 if (str_contains($html, '{{PREVIEW_VERSION}}')) {
@@ -78,17 +117,21 @@ final class PageRenderer
                         $html = str_replace('</head>', '<link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/interface.css"></head>', $html);
                     }
                     $html = str_replace('</head>', '<script type="application/json" id="regen-interface-text">'
-                        . InterfaceText::dictionary(in_array($file, ['landing.html', 'pricing.html', 'login.html', 'register.html', 'verify-email.html'], true)) . '</script><script src="/js/interface.js" defer></script></head>', $html);
+                        . InterfaceText::dictionary($publicLocale || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'privacy.html'], true), $language) . '</script><script src="/js/interface.js" defer></script></head>', $html);
                 }
                 if (isset($destination)) {
                     $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-workspace.css"><script src="/js/candidate-navigation.js" defer></script></head>', $html);
                 }
                 $html = preg_replace_callback('/\{\{icon\.([a-z]+)\}\}/', static fn(array $match): string => WorkspaceShell::icon($match[1]), $html) ?? $html;
-                $html = preg_replace_callback('/\{\{i18n\.([A-Za-z0-9.]+)\}\}/', static fn(array $match): string => InterfaceText::html($match[1]), $html) ?? $html;
+                $html = preg_replace_callback('/\{\{i18n\.([A-Za-z0-9.]+)\}\}/', static fn(array $match): string => InterfaceText::html($match[1], $language), $html) ?? $html;
                 if (!empty($studio)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/editor-workbench.css"><script src="/js/studio-focus.js" defer></script></head>', $html);
                 if ($file === 'dashboard.html') $html = str_replace('</head>', '<link rel="stylesheet" href="/css/workspace-overview.css"></head>', $html);
                 if (in_array($file, ['store.html', 'token-activity.html', 'payments.html'], true)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/k-store.css"></head>', $html);
                 if (isset($destination)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/workspace-material.css"></head>', $html);
+                if (isset($destination) || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'reset-password.html'], true)) {
+                    $html = str_replace('<body class="', '<body class="candidate-ui ', $html);
+                    $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-ui.css"></head>', $html);
+                }
                 Http::html(self::versionAssets($root, strtr($html, $replacements)), $status);
             }
         }
@@ -109,10 +152,10 @@ final class PageRenderer
     private static function versionAssets(string $root,string $html): string
     {
         $versions=[];
-        return preg_replace_callback('~\b(src|href)="(/(?:css|js)/[^"?]+)(?:\?[^" ]*)?"~',static function(array $match)use($root,&$versions):string{
+        return preg_replace_callback('~\b(src|href)="(/(?:(?:css|js)/[^"?#]+|img/kerjayaku-brand\.svg))(?:\?[^"# ]*)?(#[^"]*)?"~',static function(array $match)use($root,&$versions):string{
             $asset=ltrim($match[2],'/');
             $versions[$asset]??=self::assetVersion($root,$asset);
-            return $match[1].'="'.$match[2].'?v='.$versions[$asset].'"';
+            return $match[1].'="'.$match[2].'?v='.$versions[$asset].($match[3] ?? '').'"';
         },$html)??$html;
     }
 }

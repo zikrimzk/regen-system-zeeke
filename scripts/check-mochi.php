@@ -168,6 +168,43 @@ $savedReply=$coach(static function(array $payload)use($fixture,$check,$savedDraf
     return $fixture($savedDraft);
 })->chat($saved,$profile);
 $check(($savedReply['suggestion']??null)===$savedDraft['suggestion'],'The coach can draft using verified saved professional details.');
+$draftRequest = ['intent'=>'draftFields', 'screen'=>'builder', 'section'=>'experience',
+    'message'=>'I supported inventory reporting at Example Supply. My title was Inventory Intern.',
+    'draftFields'=>[['field'=>'role','text'=>''],['field'=>'employer','text'=>''],['field'=>'experience','text'=>'']],
+    'history'=>[['role'=>'assistant','text'=>'Managed a team of 27.'],['role'=>'user','text'=>'I prepared weekly stock reports.']],
+    'savedResume'=>['employer'=>'Untrusted client data']];
+$fields = MochiCoach::chatInput($draftRequest);
+$check(MochiCoach::writingRequest($fields) && !isset($fields['savedResume']) && !$fields['useSavedResume'], 'Batch drafting is explicit and cannot supply a saved profile.');
+foreach (['email','phone','reference','qualification'] as $rejected) {
+    $invalid = array_replace($draftRequest, ['draftFields'=>[['field'=>$rejected,'text'=>'']]]);
+    $check(MochiCoach::chatInput($invalid) === null, 'Reject private and out-of-section fields.');
+}
+$batch = $coach(static function(array $payload) use ($check, $fixture): array {
+    $input = json_decode($payload['input'],true,16,JSON_THROW_ON_ERROR);
+    $check(count($input['fields']) === 3 && count($input['candidate_notes']) === 2
+        && !str_contains($payload['input'],'Managed a team'), 'Only candidate evidence can support the selected fields.');
+    return $fixture(['reply'=>'Review the drafts.','proposals'=>[
+        ['index'=>0,'text'=>'Inventory Intern','evidence'=>['Inventory Intern']],
+        ['index'=>1,'text'=>'Invented Company','evidence'=>['Example Supply']],
+        ['index'=>2,'text'=>'Managed 27 people supporting inventory reporting.','evidence'=>['supported inventory reporting']],
+    ]]);
+})->chat($fields,$profile);
+$check($batch['kind'] === 'draft' && array_column($batch['proposals'],'text') === ['Inventory Intern'], 'Accept a literal title and reject invented employers, numbers and responsibilities.');
+$repeated = MochiCoach::chatInput(array_replace($draftRequest, ['draftFields'=>[
+    ['field'=>'role','entry'=>1,'text'=>''], ['field'=>'role','entry'=>2,'text'=>''],
+]]));
+$ambiguous = $coach(static fn() => $fixture(['reply'=>'Review these titles.','proposals'=>[
+    ['index'=>0,'text'=>'Inventory Intern','evidence'=>['Inventory Intern']],
+    ['index'=>1,'text'=>'Inventory Intern','evidence'=>['Inventory Intern']],
+]]))->chat($repeated,$profile);
+$check($ambiguous['kind'] === 'question' && $ambiguous['proposals'] === [], 'Reject a repeated proposal assigned to multiple independent entries.');
+$empty = $coach(static fn() => $fixture(['reply'=>'Which task did you complete?','proposals'=>[]]))->chat($fields, []);
+$check($empty['kind'] === 'question' && $empty['proposals'] === [], 'Ask for more evidence when no field can be drafted.');
+$skills = MochiCoach::chatInput(array_replace($draftRequest, ['section'=>'skills','message'=>'I used Excel.',
+    'draftFields'=>[['field'=>'software','text'=>'']]]));
+$badSkills = $coach(static fn() => $fixture(['reply'=>'Review this list.','proposals'=>[
+    ['index'=>0,'text'=>'Excel, Python','evidence'=>['I used Excel']]]]))->chat($skills, []);
+$check($badSkills['proposals'] === [], 'Reject skill list entries absent from the quoted evidence.');
 $check(PackageAccess::cleanFeatures([MochiPolicy::PLAY=>null,MochiPolicy::CHAT=>10]) === [MochiPolicy::PLAY=>null,MochiPolicy::CHAT=>10],
     'Packages can offer play and a separate AI turn allowance.');
 $night = array_replace(MochiPolicy::DEFAULTS, ['start'=>'22:00','end'=>'06:00']);

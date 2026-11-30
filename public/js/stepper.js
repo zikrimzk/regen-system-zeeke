@@ -22,6 +22,8 @@ const Stepper = (() => {
   let previewFrame;
   let pending = Promise.resolve();
   let navigating = false;
+  let replacingSection = false;
+  let mochiWriting = false;
   let revision = 0;
   let saveState = 'saved';
   const saved = new Map();
@@ -144,6 +146,7 @@ const Stepper = (() => {
   }
 
   function changed(event) {
+    if (replacingSection || document.querySelector('.builder-left.is-final')) return;
     if (event?.target?.closest('.candidate-guidance,.contribution-builder')) return;
     if (event?.type === 'change' && !dirty && saved.get(steps[current].id) === serialise(readDraft())) return;
     dirty = true;
@@ -215,8 +218,8 @@ const Stepper = (() => {
     if (dirty && revision !== beforeSave && saveState === 'pending') timer = setTimeout(liveSave,900);
   }
 
-  async function navigate(index,validate = true) {
-    if (navigating || index === current) { sheet()?.close(); return; }
+  async function navigate(index,validate = true,focus = true) {
+    if (navigating || mochiWriting || index === current) { sheet()?.close(); return; }
     navigating = true;
     const leaving = steps[current];
     const forward = validate && index > current;
@@ -238,13 +241,13 @@ const Stepper = (() => {
       if (dirty) return; // Another edit arrived while the last save was in progress.
       sheet()?.close();
       if (index >= steps.length) {
-        App.showFinalScreen();
+        App.showFinalScreen(focus);
         if (forward) react('review');
         return;
       }
       current = Math.max(0,index);
       renderTrack();
-      await showStep(true);
+      await showStep(focus);
       if (forward) react(empty?'skipped':'completed');
     } finally {
       navigating = false;
@@ -255,7 +258,11 @@ const Stepper = (() => {
 
   async function showStep(focus = false) {
     const step = steps[current];
-    content().innerHTML = step.module.render(current + 1,data.writing||{});
+    // Replacing the outgoing section can fire a change while its focused input blurs.
+    replacingSection = true;
+    try {
+      content().innerHTML = step.module.render(current + 1,data.writing||{});
+    } finally { replacingSection = false; }
     content().scrollTop = 0;
     step.module.attachEvents(data[step.id]);
     FormCards.prepare(content());
@@ -285,8 +292,45 @@ const Stepper = (() => {
     return {...data};
   }
   function review() { return navigate(steps.length); }
+  function hasUnfinishedContribution() {
+    return [...content().querySelectorAll('.contribution-builder input, .contribution-builder textarea')]
+      .some(field => !field.disabled && field.type !== 'hidden' && field.value.trim());
+  }
+  function canNavigateForMochi() {
+    return !dirty && !navigating && !mochiWriting && !hasUnfinishedContribution();
+  }
+  async function openMochiSection(section) {
+    if (!canNavigateForMochi() || document.querySelector('.builder-left.is-final')) return false;
+    const index = section === 'review' ? steps.length : steps.findIndex(step => step.id === section);
+    if (index < 0) return false;
+    await navigate(index,false,false);
+    return section === 'review' ? !!document.querySelector('.builder-left.is-final') : steps[current].id === section;
+  }
   function setTemplate(id) {data.templateId = id;document.dispatchEvent(new CustomEvent('regen:template-changed',{detail:{id}}));Preview.refreshNow();}
   function setPreferences(values) {Object.assign(data,values);Preview.refreshNow();}
   async function resumeEditing() {renderTrack();await showStep();}
-  return {init,next:() => navigate(current + 1),back:() => navigate(current - 1,false),getDraftResume,review,setTemplate,setPreferences,resumeEditing,saveCurrentStep,hasUnsavedChanges:() => dirty};
+  async function applyMochi(proposal, request) {
+    if (proposal.documentId !== Number(Api.getResumeId())) return request();
+    const active = steps[current].id === proposal.section;
+    const editing = active && !document.querySelector('.builder-left.is-final');
+    const unfinishedContribution = editing && hasUnfinishedContribution();
+    if (mochiWriting || navigating || (active && (dirty || saveState !== 'saved' || unfinishedContribution))) return {reason:'dirty'};
+    mochiWriting = true;
+    if (editing) content().inert = true;
+    try {
+      const result = await request();
+      if (result.success) {
+        data[proposal.section] = result.data;
+        saved.set(proposal.section, serialise(result.data));
+        if (editing) await showStep();
+        else updateDraftPreview();
+        document.dispatchEvent(new Event('regen:studio-saved-content'));
+      }
+      return result;
+    } finally {
+      mochiWriting = false;
+      if (editing) content().inert = false;
+    }
+  }
+  return {init,next:() => navigate(current + 1),back:() => navigate(current - 1,false),getDraftResume,review,setTemplate,setPreferences,resumeEditing,saveCurrentStep,applyMochi,openMochiSection,canNavigateForMochi,hasUnsavedChanges:() => dirty};
 })();

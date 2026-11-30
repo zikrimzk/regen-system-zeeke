@@ -10,10 +10,32 @@ use PDO;
  */
 final class CampaignService
 {
-    public const COLORS = ['emerald','blue','amber','violet','neutral'];
     public const STATUSES = ['draft','active','paused','archived'];
+    private const DESTINATIONS = [
+        'overview' => '/dashboard',
+        'store' => '/store',
+        'profile' => '/profile',
+        'resume' => '/builder',
+        'letters' => '/cover-letters',
+        'templates' => '/templates',
+        'mochi' => '/mochi',
+        'notifications' => '/notifications',
+        'support' => '/support',
+        'payments' => '/store/payments',
+        'coins' => '/store/activity',
+        'privacy' => '/privacy',
+        'feedback' => null,
+    ];
 
     public function __construct(private readonly PDO $db) {}
+
+    private function destinationsAvailable(): bool
+    {
+        return (bool) $this->db->query(
+            "SELECT EXISTS(SELECT 1 FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='campaigns' AND COLUMN_NAME='action_target')"
+        )->fetchColumn();
+    }
 
     public function listing(int $page = 1): array
     {
@@ -28,7 +50,13 @@ final class CampaignService
         $items = $query->fetchAll();
         foreach ($items as &$item) $item['visibility'] = $this->visibility($item);
         unset($item);
-        return ['items'=>$items, 'total'=>$total, 'page'=>$page, 'pageSize'=>10, 'colors'=>self::COLORS, 'serverNow'=>gmdate(DATE_ATOM)];
+        $destinations = [];
+        $destinationsAvailable = $this->destinationsAvailable();
+        foreach ($destinationsAvailable ? self::DESTINATIONS : [] as $key => $href) {
+            $destinations[] = ['key'=>$key, 'label'=>InterfaceText::text('campaign.action.'.$key), 'href'=>$href];
+        }
+        return ['items'=>$items, 'total'=>$total, 'page'=>$page, 'pageSize'=>10, 'destinations'=>$destinations,
+            'destinationsAvailable'=>$destinationsAvailable, 'serverNow'=>gmdate(DATE_ATOM)];
     }
 
     private function visibility(array $campaign): array
@@ -52,11 +80,20 @@ final class CampaignService
     public function save(?int $id,array $body,int $adminId): int
     {
         $data=$this->validate($body);
+        if (!$this->destinationsAvailable()) {
+            if ($data['action_target'] !== null) {
+                throw new \DomainException(InterfaceText::text('admin.campaignMigrationRequired'));
+            }
+            unset($data['action_target']);
+        }
         $this->db->beginTransaction();
         try {
             if($id===null){
                 if($data['status']!=='draft')throw new \DomainException('Save a draft before publishing the campaign.');
-                $query=$this->db->prepare('INSERT INTO campaigns (title,body,color,status,audience,starts_at,ends_at,reward_enabled,reward_amount,reward_limit,total_claim_limit,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+                // All column names come from the fixed, server-owned validation result.
+                $columns = implode(',', array_keys($data));
+                $parameters = implode(',', array_fill(0, count($data) + 1, '?'));
+                $query=$this->db->prepare("INSERT INTO campaigns ($columns,created_by) VALUES ($parameters)");
                 $query->execute([...array_values($data),$adminId]);$id=(int)$this->db->lastInsertId();$before=null;
             }else{
                 $query=$this->db->prepare('SELECT * FROM campaigns WHERE id=? FOR UPDATE');$query->execute([$id]);$before=$query->fetch();
@@ -64,7 +101,11 @@ final class CampaignService
                 if((int)$before['version']!==(int)($body['version']??-1))throw new ConcurrentUpdate('This campaign changed in another session. Reopen it before saving.');
                 if($before['published_at']!==null&&$data['status']==='draft')throw new \DomainException('A published campaign can be paused or archived. Create a new draft for a separate campaign.');
                 if($data['total_claim_limit']>0&&$data['total_claim_limit']<(int)$before['claim_count'])throw new \DomainException('The campaign cap cannot be lower than the claims already awarded.');
-                $query=$this->db->prepare('UPDATE campaigns SET title=?,body=?,color=?,status=?,audience=?,starts_at=?,ends_at=?,reward_enabled=?,reward_amount=?,reward_limit=?,total_claim_limit=?,version=version+1,updated_at=UTC_TIMESTAMP() WHERE id=?');
+                if (array_key_exists('action_target', $data) && !array_key_exists('actionTarget', $body)) {
+                    $data['action_target'] = $before['action_target'];
+                }
+                $assignments = implode('=?,', array_keys($data)) . '=?';
+                $query=$this->db->prepare("UPDATE campaigns SET $assignments,version=version+1,updated_at=UTC_TIMESTAMP() WHERE id=?");
                 $query->execute([...array_values($data),$id]);
             }
             if($data['status']==='active')$this->db->prepare('UPDATE campaigns SET published_at=COALESCE(published_at,UTC_TIMESTAMP()),max_user_id=GREATEST(max_user_id,(SELECT COALESCE(MAX(id),0) FROM users)) WHERE id=?')->execute([$id]);
@@ -159,7 +200,13 @@ final class CampaignService
         $remaining=max(0,(int)$row['reward_limit']-$received);
         if((int)$row['total_claim_limit']>0)$remaining=min($remaining,max(0,(int)$row['total_claim_limit']-(int)$row['claim_count']));
         $eligibility=$this->db->prepare('SELECT email_verified_at FROM users WHERE id=?');$eligibility->execute([$userId]);$verified=$eligibility->fetchColumn();
-        return ['id'=>(int)$row['id'],'title'=>$row['title'],'body'=>$row['body'],'color'=>$row['color'],'status'=>$row['status'],'active'=>$this->isActive($row),'rewardEnabled'=>(bool)$row['reward_enabled'],'rewardAmount'=>(int)$row['reward_amount'],'claimsReceived'=>$received,'claimsRemaining'=>$remaining,'canClaim'=>($row['audience']==='all'||$verified!==null)&&$this->isActive($row)&&(bool)$row['reward_enabled']&&$remaining>0,'startsAt'=>$row['starts_at'],'endsAt'=>$row['ends_at']];
+        $active = $this->isActive($row);
+        $target = $row['action_target'] ?? '';
+        $eligible = $row['audience'] === 'all' || $verified !== null;
+        $action = $active && $eligible && array_key_exists($target, self::DESTINATIONS)
+            ? ['key'=>$target, 'href'=>self::DESTINATIONS[$target], 'kind'=>$target === 'feedback' ? 'feedback' : 'link']
+            : null;
+        return ['id'=>(int)$row['id'],'title'=>$row['title'],'body'=>$row['body'],'color'=>'neutral','status'=>$row['status'],'active'=>$active,'action'=>$action,'rewardEnabled'=>(bool)$row['reward_enabled'],'rewardAmount'=>(int)$row['reward_amount'],'claimsReceived'=>$received,'claimsRemaining'=>$remaining,'canClaim'=>$eligible&&$active&&(bool)$row['reward_enabled']&&$remaining>0,'startsAt'=>$row['starts_at'],'endsAt'=>$row['ends_at']];
     }
 
     private function activeCondition(string $alias): string
@@ -176,9 +223,14 @@ final class CampaignService
     {
         $title=Sanitizer::cleanText($body['title']??'',false,180);$text=Sanitizer::cleanText($body['body']??'',true,5000);
         $amount=filter_var($body['rewardAmount']??5,FILTER_VALIDATE_INT);$limit=filter_var($body['rewardLimit']??1,FILTER_VALIDATE_INT);$cap=filter_var($body['totalClaimLimit']??0,FILTER_VALIDATE_INT);
-        if(mb_strlen($title)<3||mb_strlen($text)<5||!in_array($body['color']??'',self::COLORS,true)||!in_array($body['status']??'',self::STATUSES,true)||!in_array($body['audience']??'all',['all','verified'],true)||!is_bool($body['rewardEnabled']??null)||$amount===false||$amount<1||$amount>1000||$limit===false||$limit<1||$limit>100||$cap===false||$cap<0||$cap>1000000)throw new \DomainException('Provide a title, message, valid color and reward settings. Rewards allow 1–1,000 tokens and 1–100 claims per user.');
+        if(mb_strlen($title)<3||mb_strlen($text)<5||!in_array($body['status']??'',self::STATUSES,true)||!in_array($body['audience']??'all',['all','verified'],true)||!is_bool($body['rewardEnabled']??null)||$amount===false||$amount<1||$amount>1000||$limit===false||$limit<1||$limit>100||$cap===false||$cap<0||$cap>1000000)throw new \DomainException('Provide a title, message, audience and valid reward settings. Rewards allow 1–1,000 Coin and 1–100 claims per user.');
+        $target = $body['actionTarget'] ?? null;
+        if ($target === '') $target = null;
+        if ($target !== null && (!is_string($target) || !array_key_exists($target, self::DESTINATIONS))) {
+            throw new \DomainException('Choose an available announcement destination.');
+        }
         $dates=[];foreach(['startsAt','endsAt'] as $key){$value=$body[$key]??null;if(!$value){$dates[]=null;continue;}$date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z',(string)$value,new \DateTimeZone('UTC'));if(!$date||$date->format('Y-m-d\TH:i:s\Z')!==$value)throw new \DomainException('Choose a valid campaign schedule.');$dates[]=$date->format('Y-m-d H:i:s');}
         if($dates[0]&&$dates[1]&&$dates[1]<=$dates[0])throw new \DomainException('The campaign must end after it starts.');
-        return ['title'=>$title,'body'=>$text,'color'=>$body['color'],'status'=>$body['status'],'audience'=>$body['audience']??'all','starts_at'=>$dates[0],'ends_at'=>$dates[1],'reward_enabled'=>(int)$body['rewardEnabled'],'reward_amount'=>$amount,'reward_limit'=>$limit,'total_claim_limit'=>$cap];
+        return ['title'=>$title,'body'=>$text,'status'=>$body['status'],'audience'=>$body['audience']??'all','starts_at'=>$dates[0],'ends_at'=>$dates[1],'reward_enabled'=>(int)$body['rewardEnabled'],'reward_amount'=>$amount,'reward_limit'=>$limit,'total_claim_limit'=>$cap,'action_target'=>$target];
     }
 }

@@ -9,7 +9,7 @@ final class RuntimeMailSettings
 
     private function path(): string
     {
-        return $this->root.'/storage/configuration';
+        return Storage::root($this->root).'/configuration';
     }
 
     public function read(): array
@@ -32,7 +32,7 @@ final class RuntimeMailSettings
             'username'=>$current['mail.smtp_username']??Config::get('mail.smtp_username',''),
             'encryption'=>$current['mail.smtp_encryption']??Config::get('mail.smtp_encryption','tls'),
             'fromEmail'=>$current['mail.from_email']??Config::get('mail.from_email',''),
-            'fromName'=>$current['mail.from_name']??Config::get('mail.from_name','ReGen'),
+            'fromName'=>Brand::display((string) ($current['mail.from_name']??Config::get('mail.from_name',Brand::NAME))),
             'passwordConfigured'=>($current['mail.smtp_password']??Config::get('mail.smtp_password',''))!=='',
             'savedInPortal'=>is_file($this->path().'/mail.json'),
         ];
@@ -41,7 +41,7 @@ final class RuntimeMailSettings
     public function validate(array $body): array
     {
         $host=trim((string)($body['host']??''));$port=filter_var($body['port']??null,FILTER_VALIDATE_INT);
-        $username=trim((string)($body['username']??''));$from=trim((string)($body['fromEmail']??''));$name=Sanitizer::cleanText($body['fromName']??'ReGen',false,100);
+        $username=trim((string)($body['username']??''));$from=trim((string)($body['fromEmail']??''));$name=Sanitizer::cleanText($body['fromName']??Brand::NAME,false,100);
         $encryption=(string)($body['encryption']??'');
         $current=$this->read();
         $password=(string)($body['smtpPassword']??'');

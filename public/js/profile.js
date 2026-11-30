@@ -7,17 +7,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   let sessionData = null;
   let sessionRevision = 0;
   let profileDirty=false;
+  let refreshRevision=0;
 
   const safe = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[character]));
+  const label = key => ReGenText.get('profile.'+key);
+  const dateTimeOptions = {timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium'};
   const format = value => {
     const date = Api.parseDate(value);
-    return date ? new Intl.DateTimeFormat('en-MY', {dateStyle:'medium',timeStyle:'short'}).format(date) : 'Not recorded';
+    return date ? new Intl.DateTimeFormat(ReGenText.locale, {...dateTimeOptions,timeStyle:'short'}).format(date) : label('notRecorded');
   };
   const formatDate = value => {
     const date = Api.parseDate(value);
-    return date ? new Intl.DateTimeFormat('en-MY', {dateStyle:'medium'}).format(date) : 'Not recorded';
+    return date ? new Intl.DateTimeFormat(ReGenText.locale, dateTimeOptions).format(date) : label('notRecorded');
   };
 
   function toast(title, message = '', type = 'success') {
@@ -65,21 +68,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   const notificationSettings = document.createElement('section');
   notificationSettings.className = 'settings-card';
   notificationSettings.id = 'notification-settings';
-  notificationSettings.innerHTML = '<div class="settings-card-head"><div><h2>Notifications</h2><p>Choose how ReGen sends account and support updates.</p></div></div><div data-preferences-content></div>';
+  const notificationText = key => ReGenText.get('profile.notification' + key);
+  notificationSettings.setAttribute('aria-labelledby', 'notification-title');
+  notificationSettings.innerHTML = `<div class="settings-card-head"><div><h2 id="notification-title">${safe(ReGenText.get('nav.notifications'))}</h2>
+    <p>${safe(notificationText('Summary'))}</p></div></div><div data-preferences-content></div>`;
   const notificationOptions = {
-    in_app_enabled:'On-screen alerts', browser_enabled:'Browser alerts',
-    account_email:'Account emails', support_email:'Support emails',
-    announcement_email:'Offer and announcement emails', security_email:'Security emails'
+    in_app_enabled:'OnScreen', browser_enabled:'Browser',
+    account_email:'Account', support_email:'Support',
+    announcement_email:'Offers', security_email:'Security'
   };
   async function loadNotificationSettings() {
     const host = notificationSettings.querySelector('[data-preferences-content]');
     const result = await Api.getNotificationPreferences();
     if (!result.success) {
-      host.innerHTML = '<p role="status">Could not load preferences.</p><button type="button" class="btn btn-secondary">Try again</button>';
+      host.innerHTML = `<p role="status">${safe(notificationText('LoadFailed'))}</p><button type="button" class="btn btn-secondary">${safe(ReGenText.get('common.retry'))}</button>`;
       host.querySelector('button').onclick = loadNotificationSettings;
       return;
     }
-    host.innerHTML = `<form class="profile-notification-form"><div class="settings-grid">${Object.entries(notificationOptions).map(([key,label])=>`<label><input type="checkbox" name="${key}"${result.preferences[key]?' checked':''}> ${label}</label>`).join('')}</div><div class="settings-actions"><span class="settings-feedback" role="status"></span><button type="submit" class="btn btn-primary">Save preferences</button></div></form>`;
+    host.innerHTML = `<form class="profile-notification-form" aria-describedby="notification-help">
+      <div class="settings-grid">${Object.entries(notificationOptions).map(([key,label])=>`<label><input type="checkbox" name="${key}"${result.preferences[key]?' checked':''}> ${safe(notificationText(label))}</label>`).join('')}</div>
+      <p id="notification-help">${safe(notificationText('BrowserHelp'))}</p>
+      <div class="settings-actions"><span class="settings-feedback" role="status"></span><button type="submit" class="btn btn-primary">${safe(notificationText('Save'))}</button></div></form>`;
     const form = host.querySelector('form');
     const browser = form.elements.browser_enabled;
     const status = form.querySelector('[role=status]');
@@ -87,14 +96,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!browser.checked) return;
       if (!('Notification' in window)) {
         browser.checked = false;
-        status.textContent = 'Browser alerts are unavailable on this device.';
+        status.textContent = notificationText('Unsupported');
         return;
       }
       browser.disabled = true;
       try { browser.checked = (await Notification.requestPermission()) === 'granted'; }
       catch { browser.checked = false; }
       finally { browser.disabled = false; }
-      if (!browser.checked) status.textContent = 'Browser alerts were left off.';
+      status.textContent = browser.checked ? '' : notificationText('PermissionOff');
     };
     form.onsubmit = async event => {
       event.preventDefault();
@@ -104,69 +113,63 @@ document.addEventListener('DOMContentLoaded', async () => {
       const values = Object.fromEntries(Object.keys(notificationOptions).map(key=>[key,form.elements[key].checked]));
       const updated = await Api.saveNotificationPreferences(values);
       setBusy(save,false);
-      status.textContent = updated.success ? 'Preferences saved.' : updated.message;
+      status.textContent = notificationText(updated.success ? 'Saved' : 'SaveFailed');
       if (updated.success) window.dispatchEvent(new CustomEvent('regen:live-change',{detail:{topic:'notifications'}}));
     };
   }
 
   function render(data) {
     profileDirty=false;
+    document.querySelector('.settings-aside a[href="#danger"]').hidden = !data.features?.selfDelete;
     const profile = data.profile || {};
     const initials = `${String(profile.first_name || '').charAt(0)}${String(profile.last_name || '').charAt(0)}`.toUpperCase() || 'U';
     root.innerHTML = `
       <section class="account-summary-card">
         <span class="account-summary-avatar" data-account-avatar>${safe(initials)}</span>
-        <div class="account-summary-copy"><p>Signed-in account</p><h2>${safe(profile.first_name)} ${safe(profile.last_name)}</h2><span>${safe(profile.email)}</span></div>
-        <div class="account-summary-meta"><span class="settings-badge ${profile.email_verified_at ? '' : 'is-warning'}">${profile.email_verified_at ? 'Email verified' : 'Email not verified'}</span><small>Member since ${safe(formatDate(profile.created_at))}</small></div>
+        <div class="account-summary-copy"><h2>${safe(profile.first_name)} ${safe(profile.last_name)}</h2><span>${safe(profile.email)}</span></div>
+        <div class="account-summary-meta"><span class="settings-badge ${profile.email_verified_at ? '' : 'is-warning'}">${safe(label(profile.email_verified_at ? 'verified' : 'unverified'))}</span><small>${safe(label('memberSince').replace('{date}',()=>formatDate(profile.created_at)))}</small></div>
       </section>
 
       <section class="settings-card" id="details">
-        <div class="settings-card-head"><div><p class="settings-card-index">01 · Profile</p><h2>Personal details</h2><p>Used for your account and resume defaults.</p></div></div>
+        <div class="settings-card-head"><div><h2>${safe(label('personalHeading'))}</h2><p>${safe(label('personalHint'))}</p></div></div>
         <form id="profile-form">
           <div class="settings-grid">
-            <div class="settings-field"><label for="first-name">First name</label><input id="first-name" autocomplete="given-name" maxlength="100" value="${safe(profile.first_name)}" required></div>
-            <div class="settings-field"><label for="last-name">Last name</label><input id="last-name" autocomplete="family-name" maxlength="100" value="${safe(profile.last_name)}" required></div>
-            <div class="settings-field"><label for="email">Account email</label><input id="email" value="${safe(profile.email)}" disabled><small>Sign-in and verification messages use this address.</small></div>
-            <div class="settings-field"><label for="phone">Phone</label><input id="phone" type="tel" inputmode="tel" maxlength="30" value="${safe(profile.phone)}" autocomplete="tel"></div>
-            <div class="settings-field is-wide"><label for="address">Address</label><textarea id="address" autocomplete="street-address" maxlength="500">${safe(profile.address)}</textarea></div>
+            <div class="settings-field"><label for="first-name">${safe(label('firstName'))}</label><input id="first-name" autocomplete="given-name" maxlength="100" value="${safe(profile.first_name)}" required></div>
+            <div class="settings-field"><label for="last-name">${safe(label('lastName'))}</label><input id="last-name" autocomplete="family-name" maxlength="100" value="${safe(profile.last_name)}" required></div>
+            <div class="settings-field"><label for="email">${safe(label('accountEmail'))}</label><input id="email" type="email" value="${safe(profile.email)}" aria-describedby="profile-email-hint" readonly><small id="profile-email-hint">${safe(label('accountEmailHint'))}</small></div>
+            <div class="settings-field"><label for="phone">${safe(label('phoneLabel'))}</label><input id="phone" type="tel" inputmode="tel" maxlength="30" value="${safe(profile.phone)}" autocomplete="tel"></div>
+            <div class="settings-field is-wide"><label for="address">${safe(label('addressLabel'))}</label><textarea id="address" autocomplete="street-address" maxlength="500">${safe(profile.address)}</textarea></div>
           </div>
-          <div class="settings-actions"><span class="settings-feedback" id="profile-feedback"></span><button class="btn btn-primary" id="profile-save" type="submit">Save details</button></div>
+          <div class="settings-actions"><span class="settings-feedback" id="profile-feedback" role="status"></span><button class="btn btn-primary" id="profile-save" type="submit">${safe(label('saveDetails'))}</button></div>
         </form>
         ${data.features?.emailChange && profile.has_password && !profile.google_linked ? `<details class="email-change"><summary>Change account email</summary><p>Changing the email signs you out. The new address must be verified before the next sign-in.</p><form id="email-form"><div class="settings-grid"><div class="settings-field"><label for="new-email">New email</label><input id="new-email" type="email" maxlength="200" autocomplete="email" required></div><div class="settings-field"><label for="email-password">Current password</label><input id="email-password" type="password" maxlength="128" autocomplete="current-password" required></div></div><div class="settings-actions"><span class="settings-feedback" id="email-feedback"></span><button class="btn btn-secondary" id="email-save" type="submit">Change email</button></div></form></details>` : ''}
       </section>
 
       <section class="settings-card" id="sign-in">
-        <div class="settings-card-head"><div><p class="settings-card-index">02 · Access</p><h2>Sign-in methods</h2><p>Secure, simple ways to sign in.</p></div></div>
+        <div class="settings-card-head"><h2>${safe(label('signIn'))}</h2></div>
         <div class="identity-list">
           <div class="identity-row"><span class="identity-mark" aria-hidden="true">G</span><div class="identity-copy"><strong>Google</strong><span>${profile.google_linked ? 'Connected to your account' : 'Connect your Google account'}</span></div>${profile.google_linked ? '<span class="settings-badge">Linked</span>' : `<div id="google-link-slot" class="identity-action"><span class="settings-muted">${data.google?.enabled ? 'Loading secure sign-in…' : 'Google sign-in is unavailable.'}</span></div>`}</div>
           <div class="identity-row"><span class="identity-mark">••</span><div class="identity-copy"><strong>Password</strong><span>${profile.has_password ? 'Ready when you need it' : 'Add another way to sign in'}</span></div><span class="settings-badge ${profile.has_password ? '' : 'is-warning'}">${profile.has_password ? 'Enabled' : 'Not set'}</span></div>
         </div>
         <details class="password-details"><summary>${profile.has_password ? 'Change password' : 'Add a password'}<span aria-hidden="true">+</span></summary><form id="password-form" class="password-settings-form">
-          <p class="settings-card-index">${profile.has_password ? 'Change password' : 'Add password'}</p>
           <div class="settings-grid">
             ${profile.has_password ? '<div class="settings-field is-wide"><label for="current-password">Current password</label><input id="current-password" type="password" maxlength="128" autocomplete="current-password" required></div>' : ''}
             <div class="settings-field"><label for="new-password">New password</label><input id="new-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><small>Use at least 10 characters.</small></div>
             <div class="settings-field"><label for="confirm-password">Confirm new password</label><input id="confirm-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></div>
           </div>
           <div class="settings-actions"><span class="settings-feedback" id="password-feedback"></span><button class="btn btn-secondary" id="password-save" type="submit">${profile.has_password ? 'Update password' : 'Add password'}</button></div>
-        </form>
+        </form></details>
       </section>
 
       <section class="settings-card" id="devices" aria-labelledby="device-history-title">
-        <div class="settings-card-head"><div><h2 id="device-history-title" tabindex="-1">Signed-in devices</h2><p>Manage access. Keep familiar devices close.</p></div><span class="settings-badge" id="active-session-count"></span></div>
+        <div class="settings-card-head"><div><h2 id="device-history-title" tabindex="-1">${safe(label('devices'))}</h2><p>${safe(label('devicesHint'))}</p></div><span class="settings-badge" id="active-session-count"></span></div>
         <div id="session-records"></div>
         <div class="session-tools"><button type="button" class="session-clear" id="clear-session-history">Clear history</button><nav class="session-pagination" id="session-pagination" aria-label="Device history pages"></nav></div>
         <p class="session-feedback" id="session-feedback" role="status" aria-live="polite"></p>
       </section>
-      <section class="settings-card install-settings" id="app"><img src="/img/app-icon-192.png" width="52" height="52" alt=""><div><h2>ReGen, within reach.</h2><p>Add your workspace to your home screen.</p><small>Editing and downloads need a connection.</small></div><button class="btn btn-secondary" type="button" data-install>Install ReGen</button></section>
-
-      ${data.features?.selfDelete ? `<section class="settings-card danger-card" id="danger"><div class="settings-card-head"><div><p class="settings-card-index">04 · Permanent action</p><h2>Delete account</h2><p>Deletes the account and its stored data.</p></div></div><div class="danger-warning"><strong>Data removed</strong><span>Profile details, resume content, uploaded photo, linked identity, AI usage records and device sessions.</span></div><form id="delete-form"><div class="settings-grid"><div class="settings-field"><label for="delete-confirm">Type DELETE</label><input id="delete-confirm" autocomplete="off" required></div>${profile.has_password ? '<div class="settings-field"><label for="delete-password">Current password</label><input id="delete-password" type="password" autocomplete="current-password" required></div>' : ''}</div><div class="settings-actions"><span class="settings-feedback" id="delete-feedback"></span><button class="btn btn-danger" type="submit">Delete account</button></div></form></section>` : ''}`;
-    root.querySelector("#app").before(notificationSettings);
+      ${data.features?.selfDelete ? `<section class="settings-card danger-card" id="danger"><div class="settings-card-head"><h2>${safe(label('delete'))}</h2></div><div class="danger-warning"><strong>Data removed</strong><span>Profile details, resume content, uploaded photo, linked identity, AI usage records and device sessions.</span></div><form id="delete-form"><div class="settings-grid"><div class="settings-field"><label for="delete-confirm">Type DELETE</label><input id="delete-confirm" autocomplete="off" required></div>${profile.has_password ? '<div class="settings-field"><label for="delete-password">Current password</label><input id="delete-password" type="password" autocomplete="current-password" required></div>' : ''}</div><div class="settings-actions"><span class="settings-feedback" id="delete-feedback" role="status"></span><button class="btn btn-danger" type="submit">${safe(label('delete'))}</button></div></form></section>` : ''}`;
+    root.querySelector('#devices').after(notificationSettings);
     renderSessions(data);
-    const install = root.querySelector('[data-install]');
-    if (install && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)) {
-      install.textContent = 'Installed on this device';install.disabled = true;
-    }
     bind(data);
   }
 
@@ -174,11 +177,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('profile-form')?.addEventListener('submit', async event => {
       event.preventDefault();
       const button = document.getElementById('profile-save');
+      const revision = refreshRevision;
       setBusy(button, true);
       const result = await Api.updateProfile({ firstName: document.getElementById('first-name').value, lastName: document.getElementById('last-name').value, phone: document.getElementById('phone').value, address: document.getElementById('address').value });
       setBusy(button, false);
-      feedback('profile-feedback', result.success ? 'Saved' : result.message || 'Could not save.', !result.success);
-      if (result.success) toast('Profile updated', 'Your account details were saved.');
+      feedback('profile-feedback', result.success ? label('detailsSaved') : result.message || label('detailsFailed'), !result.success);
+      if (result.success && revision === refreshRevision) {
+        profileDirty = false;
+        const saved = result.profile;
+        if (saved) root.querySelector('.account-summary-copy h2').textContent = [saved.first_name,saved.last_name].filter(Boolean).join(' ');
+      }
     });
 
     document.getElementById('email-form')?.addEventListener('submit', async event => {
@@ -338,18 +346,41 @@ document.addEventListener('DOMContentLoaded', async () => {
   confirmDialog.addEventListener('cancel', event => { event.preventDefault(); closeConfirmation(); });
   confirmDialog.addEventListener('click', event => { if (event.target === confirmDialog) closeConfirmation(); });
 
-  const result = await Api.getProfile();
-  if (!result.success) {
-    root.innerHTML = `<section class="settings-card"><h2>Account unavailable</h2><p class="settings-muted">${safe(result.message || 'Try signing in again.')}</p></section>`;
-    return;
+  async function loadAccount() {
+    root.setAttribute('aria-busy','true');
+    const result = await Api.getProfile();
+    root.setAttribute('aria-busy','false');
+    if (!result.success) {
+      root.innerHTML = `<section class="settings-card"><h2>${safe(label('unavailable'))}</h2><p class="settings-muted" role="status">${safe(result.message || label('retryLoad'))}</p>
+        ${result.status===401 ? `<a class="btn btn-primary" href="/login">${safe(ReGenText.get('common.signIn'))}</a>`
+          : `<button class="btn btn-secondary" type="button" id="profile-retry">${safe(ReGenText.get('common.retry'))}</button>`}</section>`;
+      root.querySelector('#profile-retry')?.addEventListener('click',event=>{event.currentTarget.disabled=true;void loadAccount();});
+      return;
+    }
+    render(result);
+    loadNotificationSettings();
+    const section = [...root.querySelectorAll('section[id]')].find(item=>location.hash==='#'+item.id);
+    section?.scrollIntoView({block:'start'});
+    ZeekeAccountMenu.setPhoto(result.avatarUrl || '');
   }
-  render(result);
-  loadNotificationSettings();
-  if(location.hash==="#notification-settings")notificationSettings.scrollIntoView({block:"start"});
-  ZeekeAccountMenu.setPhoto(result.avatarUrl || '');
-  root.addEventListener('input',()=>{profileDirty=true;});root.addEventListener('change',()=>{profileDirty=true;});
+  const edit = () => {profileDirty=true;refreshRevision++;};
+  root.addEventListener('input',edit);
+  root.addEventListener('change',edit);
+  window.addEventListener('regen:before-mochi-navigation',event=>{
+    if (profileDirty) event.preventDefault();
+  });
   let profileRefresh;
-  const liveProfile=event=>{if(event.detail?.topic&&!['profile'].includes(event.detail.topic))return;clearTimeout(profileRefresh);profileRefresh=setTimeout(async()=>{if(profileDirty||confirmDialog.open)return;const data=await Api.getProfile();if(data.success)render(data);},180);};
+  const reviewing = () => profileDirty || confirmDialog.open || root.contains(document.activeElement);
+  const liveProfile = event => {
+    if ((event.detail?.topic && event.detail.topic !== 'profile') || !root.querySelector('#profile-form')) return;
+    clearTimeout(profileRefresh);
+    profileRefresh = setTimeout(async()=>{
+      if (reviewing()) return;
+      const revision = ++refreshRevision;
+      const result = await Api.getProfile();
+      if (result.success && revision === refreshRevision && !reviewing()) render(result);
+    },180);
+  };
   window.addEventListener('regen:live-change',liveProfile);window.addEventListener('regen:reconcile',liveProfile);window.addEventListener('pagehide',()=>clearTimeout(profileRefresh));
-
+  await loadAccount();
 });

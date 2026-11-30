@@ -9,6 +9,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const feature = new URLSearchParams(location.search).get('feature') || '';
   const pages = {activity: 1, hero: 1, row: 1, owned: 1};
   const sessionReady = Api.getMe();
+  const recovery = document.createElement('div');
+  recovery.className = 'store-load-recovery';
+  recovery.hidden = true;
+  const recoveryMessage = document.createElement('p');
+  recoveryMessage.setAttribute('role','status');
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn btn-secondary';
+  retry.textContent = t('common.retry');
+  recovery.append(recoveryMessage,retry);
+  host.before(recovery);
   let current = null;
   let pending = false;
   let reload = false;
@@ -88,9 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const filter = response.feature && response.prices[response.feature]
       ? `<div class="package-filter"><h2>${copy('filtered', {feature: response.prices[response.feature].name})}</h2>
         <a class="btn btn-secondary" href="/store#package-offers">${copy('seeAll')}</a></div>` : '';
-    const heading = response.policy.title === 'Packages for your next application' ? copy('featured') : safe(response.policy.title);
-    const featured = offers('hero', heading);
-    const description = response.policy.description !== 'Choose the features and uses you need.' ? response.policy.description : '';
+    const featured = offers('hero', copy('featured'));
+    const {title, description, notice} = response.policy;
     const quick = offers('row', copy('quickOffers'));
     const listed = [...response.sections.hero.items, ...response.sections.row.items];
     const spotlight = response.policy.enabled && !response.feature
@@ -110,10 +120,13 @@ document.addEventListener('DOMContentLoaded', () => {
         <a class="btn btn-secondary" href="#package-offers">${copy('explore')}</a>
         ${artwork(listed.find(item => item.highlighted)?.coin_color ?? 'gold')}
       </section>` : '';
+    const catalogueTitle = title === 'Packages for your next application' ? t('store.catalogTitle') : title;
+    const catalogueDescription = description === 'Choose the features and uses you need.' ? t('public.packageDescription') : description;
+    const repeatsTitle = packageLead && !spotlight && catalogueTitle === t('store.catalogTitle');
     return `<div class="store-catalog-header${packageLead?'':' store-catalog-wallet-only'}">${packageLead}${balance(response.balance, {compact:true})}</div>`
-      + (description ? `<p class="token-offers-notice">${safe(description)}</p>` : '')
-      + (response.policy.notice ? `<p class="token-offers-notice">${safe(response.policy.notice)}</p>` : '')
-      + `<div id="package-offers" class="package-offers-anchor">${filter}${featured}${quick}
+      + `<div id="package-offers" class="package-offers-anchor"><header class="store-presentation-intro">
+        ${repeatsTitle ? '' : `<h2>${safe(catalogueTitle)}</h2>`}${catalogueDescription ? `<p>${safe(catalogueDescription)}</p>` : ''}
+        ${notice ? `<p class="token-offers-notice">${safe(notice)}</p>` : ''}</header>${filter}${featured}${quick}
         ${featured || quick ? '' : '<section class="token-section"><p class="token-empty">' + copy(response.feature ? 'noMatches' : response.policy.enabled ? 'comingSoon' : 'paused') + '</p></section>'}
       </div>`
       + (owned ? `<section class="token-section token-your-packages" id="your-packages"><div class="token-section-head"><h2>${copy('owned')}</h2></div>
@@ -127,7 +140,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function load() {
     if (pending) { reload = true; return; }
+    const recovering = document.activeElement === retry;
     pending = true;
+    retry.disabled = true;
     host.setAttribute('aria-busy', 'true');
     try {
       const response = await (activity ? Api.getTokenActivity(pages.activity)
@@ -142,7 +157,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const openBenefits = new Set([...host.querySelectorAll('.store-benefits-more[open]')]
         .map(detail => detail.closest('.store-catalog-item').id));
       host.innerHTML = activity ? activityView(response) : packageView(response);
-      if (walletOpen) host.querySelector('.store-wallet-breakdown').open = true;
+      const breakdown = host.querySelector('.store-wallet-breakdown');
+      if (walletOpen && breakdown) breakdown.open = true;
+      recovery.hidden = true;
+      if (recovering) host.closest('main')?.focus({preventScroll:true});
       for (const id of openBenefits) {
         const detail = document.getElementById(id)?.querySelector('.store-benefits-more');
         if (detail) detail.open = true;
@@ -157,10 +175,13 @@ document.addEventListener('DOMContentLoaded', () => {
         scheduleOffers([...response.sections.hero.items, ...response.sections.row.items]);
       }
     } catch (error) {
-      announce(error.message);
-      if (!current) host.innerHTML = `<div class="token-empty"><button type="button" class="btn btn-secondary" data-retry>${safe(t('common.retry'))}</button></div>`;
+      recovery.hidden = false;
+      recoveryMessage.textContent = error.message;
+      if (!current) host.replaceChildren();
     } finally {
       host.setAttribute('aria-busy', 'false');
+      retry.disabled = false;
+      if (recovering && !recovery.hidden) retry.focus({preventScroll:true});
       pending = false;
       if (reload) { reload = false; load(); }
     }
@@ -231,10 +252,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   host.addEventListener('click', async event => {
-    if (event.target.closest('[data-retry]')) {
-      announce('');
-      return load();
-    }
     const pager = event.target.closest('[data-pager]');
     if (pager) {
       if (pending) return;
@@ -270,6 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearTimeout(timer);
     timer = setTimeout(load, 180);
   };
+  retry.addEventListener('click', load);
   for (const name of ['regen:live-change', 'regen:reconcile', 'regen:wallet-changed', 'regen:promotion-ended']) {
     window.addEventListener(name, update);
   }

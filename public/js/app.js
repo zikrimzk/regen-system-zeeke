@@ -30,14 +30,17 @@ const App = (() => {
 
   // ── FINAL SCREEN ──────────────────────────────────────────────
   const reviewText = key => ReGenText.get('review.' + key);
+  let reviewRevision = '';
 
   function renderReviewPdf() {
     const pages = document.getElementById('final-pdf-pages');
     if (!pages) return;
+    reviewRevision = '';
     const countLabel = document.getElementById('final-page-count');
     countLabel.textContent = '';
     void PdfPages.render(pages, Api.documentUrl(), {
       scrollRoot: document.getElementById('step-content'),
+      onRevision: value => { reviewRevision = value || ''; },
       onPageCount: count => {
         countLabel.textContent = reviewText(count === 1 ? 'page' : 'pages')
           .replace('{count}', new Intl.NumberFormat(ReGenText.locale).format(count));
@@ -45,7 +48,7 @@ const App = (() => {
     });
   }
 
-  function showFinalScreen() {
+  function showFinalScreen(focus = true) {
     const content = document.getElementById('step-content');
     const navBar  = document.querySelector('.nav-bar');
     const stepperWrap = document.getElementById('stepper-wrap');
@@ -54,6 +57,9 @@ const App = (() => {
     if (stepperWrap) stepperWrap.classList.add('hidden');
     if (navBar)  navBar.classList.add('hidden');
     builder?.classList.add('is-final');
+    const url = new URL(location.href);
+    url.searchParams.set('review','1');
+    history.replaceState(null,'',url);
     document.dispatchEvent(new Event('regen:studio-review'));
 
     if (content) {
@@ -102,7 +108,7 @@ const App = (() => {
         </div>`;
 
       content.scrollTop = 0;
-      document.getElementById('resume-review-title').focus({preventScroll:true});
+      if (focus) document.getElementById('resume-review-title').focus({preventScroll:true});
       renderReviewPdf();
       document.getElementById('final-settings').onclick = () => document.getElementById('resume-layout-settings')?.click();
       content.querySelector('.review-paper-jump').onclick = event => {
@@ -112,8 +118,9 @@ const App = (() => {
         heading.focus({preventScroll:true});
       };
       document.getElementById('btn-download-pdf')?.addEventListener('click', async (e) => {
-        const res = await Api.downloadPdf(e.currentTarget);
+        const res = await Api.downloadPdf(e.currentTarget, 'resume.pdf', Api.getResumeId(), reviewRevision);
         if (!res.success && !res.handled) App.showToast(res.message || 'PDF download failed.', 'error');
+        if (res.code === 'DOCUMENT_CHANGED') renderReviewPdf();
       });
 
       document.getElementById('btn-back-to-edit')?.addEventListener('click', async () => {
@@ -390,6 +397,11 @@ const App = (() => {
     }
     await Stepper.init(resumeData);
     Studio.init(res.title, resumeData.templateId || 'classic');
+    window.addEventListener('regen:mochi-saved', () => {
+      if (!document.querySelector('.builder-left.is-final')) return;
+      renderReviewPdf();
+      void loadAtsReviewState();
+    });
     document.addEventListener('regen:writing-settings-changed',()=>{if(document.querySelector('.builder-left.is-final'))showFinalScreen();});
     document.addEventListener('regen:template-changed', renderReviewPdf);
     const templateButton = document.getElementById('change-resume-template');

@@ -1,221 +1,246 @@
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
   const home = document.getElementById('resume-home');
+  const refreshStatus = document.getElementById('progress-refresh-status');
   const preview = document.getElementById('dashboard-preview-modal');
   const pdfPages = document.getElementById('dashboard-pdf-pages');
-  const metrics = document.getElementById('dashboard-metrics');
-  const writing = document.getElementById('dashboard-ai-token-card');
-  const nextAction = document.getElementById('overview-next-action');
-  const t = (key, fallback) => ReGenText.get(key, fallback);
-  const safe = ReGenCommerce.safe;
-  const number = ReGenCommerce.number;
+  const t = ReGenText.get;
+  const {safe, number} = ReGenCommerce;
   const icon = ReGenIcons.icon;
-  let activeResume;
-  let revision = 0;
-  let signature, balance, dashboardState, coverAccess;
-  let renderedMetrics;
-  let identityRevision = 0;
+  const dateFormat = new Intl.DateTimeFormat(ReGenText.locale, {
+    timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short',
+  });
+  const percentFormat = new Intl.NumberFormat(ReGenText.locale, {style:'percent'});
+  let revision = 0, identityRevision = 0, timer, signature, focusBefore, previewRevision;
+  let coverAccess;
 
   function resumeUrl(id, section) {
     return '/builder?id=' + encodeURIComponent(id) + (section ? '&section=' + encodeURIComponent(section) : '');
   }
 
-  function formatDate(value) {
-    const date = Api.parseDate(value);
-    return date ? new Intl.DateTimeFormat(ReGenText.locale, {
-      timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short',
-    }).format(date) : t('dashboard.recent');
-  }
-
   function action(path, label, name, primary = false) {
-    const pricingLabel = path.startsWith('/builder') ? ` data-price-base="${safe(label)}"` : '';
-    return `<a class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" href="${path}"${pricingLabel}>${icon(name)}${safe(label)}</a>`;
+    return `<a class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" href="${path}" data-price-base="${safe(label)}">${icon(name)}${safe(label)}</a>`;
   }
 
-  function metric(mark, label, value, detail = '') {
-    return `<div class="overview-metric"><div class="overview-metric-title">${mark}<h2>${safe(label)}</h2></div>
-      <strong>${safe(value)}</strong>${detail ? `<p>${safe(detail)}</p>` : ''}</div>`;
+  function savedAt(value) {
+    const date = Api.parseDate(value);
+    if (!date) return '';
+    return `<time datetime="${date.toISOString()}">${safe(t('progress.lastSaved').replace('{date}', () => dateFormat.format(date)))}</time>`;
   }
 
-  function renderMetrics(dashboard, balance) {
-    const snapshot = JSON.stringify([dashboard === undefined, dashboard?.coverLetterCount, balance === undefined, balance?.total, balance?.coinColor]);
-    if (renderedMetrics === snapshot) return;
-    renderedMetrics = snapshot;
-    const count = dashboard ? number(dashboard.coverLetterCount) : null;
-    const documentMetrics = metric(icon('letter'), t('overview.letterCount'), count ?? '—',
-      dashboard ? '' : t('overview.dataUnavailable'));
-    const placeholder = '<div class="overview-metric overview-placeholder" aria-hidden="true"><span></span><strong></strong></div>';
-    metrics.innerHTML = (dashboard === undefined ? placeholder : documentMetrics)
-      + (balance === undefined ? placeholder : metric(ReGenCommerce.coin('small', balance?.coinColor), t('commerce.wallet'),
-        balance ? number(balance.total) : '—', balance ? '' : t('overview.balanceUnavailable')));
-    metrics.setAttribute('aria-busy', String(dashboard === undefined || balance === undefined));
-    if (balance) document.querySelector('.overview-store-coin').innerHTML = ReGenCommerce.coin('large', balance.coinColor);
+  function renderChecklist(profile, expanded, group) {
+    return `<details class="overview-section-details" id="progress-checklist"${expanded ? ' open' : ''}>
+      <summary id="progress-section-summary">${safe(t('overview.sectionList'))}</summary>
+      <button class="progress-link progress-reset" type="button" id="progress-show-all"${group ? '' : ' hidden'}>${safe(t('progress.showAll'))}</button>
+      <ul class="overview-milestones">${profile.sections.map(section => `
+        <li data-group="${section.optional ? 'optional' : 'core'}"${group && group !== (section.optional ? 'optional' : 'core') ? ' hidden' : ''}><a data-state="${section.complete ? 'done' : 'pending'}" href="${resumeUrl(profile.id, section.id)}">
+          ${icon(section.complete ? 'check' : 'circle')}
+          <span>${safe(t('section.' + section.id, section.label))}</span>
+          <small>${safe(t(section.complete ? 'overview.complete' : section.optional ? 'common.optional' : 'overview.incomplete'))}</small>
+        </a></li>`).join('')}</ul>
+    </details>`;
   }
 
-  function renderWriting(ai) {
-    const quota = ai?.quota;
-    const available = ai?.enabled === true && Number.isFinite(quota?.remaining);
-    writing.hidden = false;
-    writing.innerHTML = `<h2>${icon('sparkles')}${safe(t('dashboard.aiTitle'))}</h2>
-      <p>${safe(available
-        ? t('overview.aiRemaining').replace('{count}', number(quota.remaining))
-        : t('dashboard.aiUnavailable'))}</p>`;
+  function renderGroup(name, sections, activeGroup) {
+    const count = sections.filter(section => section.complete).length;
+    const label = t('progress.' + name + 'Sections');
+    const countLabel = t('progress.groupCount').replace('{done}', number(count)).replace('{total}', number(sections.length));
+    return `<button class="progress-group" id="progress-group-${name}" type="button" aria-controls="progress-checklist"
+      aria-pressed="${name === activeGroup}" data-progress-group="${name}">
+      <span class="progress-group-label">${safe(label)}${icon('next')}</span>
+      <span class="progress-group-count">${safe(countLabel)}</span>
+      <span class="progress-segments" aria-hidden="true">${sections.map(section => `<span${section.complete ? ' class="is-filled"' : ''}></span>`).join('')}</span>
+    </button>`;
+  }
+
+  function renderResume(profile, expanded, group) {
+    if (!profile) {
+      return `<section id="overview-next-action" class="progress-panel progress-start">
+        <h2>${safe(t('overview.startResume'))}</h2><p>${safe(t('overview.firstResumeGuide'))}</p>
+        <div class="progress-actions">${action('/templates', t('dashboard.choose'), 'template', true)}
+          <a class="progress-link" href="/resume-guide${ReGenText.locale === 'ms-MY' ? '?lang=ms' : ''}">${safe(t('progress.guideLink'))}</a>
+        </div></section>`;
+    }
+    const core = profile.sections.filter(section => !section.optional);
+    const optional = profile.sections.filter(section => section.optional);
+    const filled = profile.sections.filter(section => section.complete).length;
+    const next = core.find(section => section.id === profile.nextSection && !section.complete);
+    const reviewUrl = resumeUrl(profile.id) + '&review=1';
+    const coverage = t('overview.sectionCoverage').replace('{done}', number(filled)).replace('{total}', number(profile.sections.length));
+    const ratio = profile.sections.length ? filled / profile.sections.length : 0;
+    return `<section class="progress-panel progress-resume" aria-labelledby="progress-resume-title">
+        <div class="progress-document">
+          <span class="progress-icon">${icon('template')}</span>
+          <div><h2 id="progress-resume-title">${safe(profile.title || t('dashboard.untitled'))}</h2>${savedAt(profile.updatedAt)}</div>
+        </div>
+        <div class="progress-coverage">
+          <div class="progress-chart">
+            <div class="progress-dial" style="--progress-angle:${ratio * 360}deg" aria-hidden="true">
+              <strong>${safe(percentFormat.format(ratio))}</strong>
+            </div>
+            <div class="progress-coverage-copy">
+              <h3>${safe(t('overview.resumeProgress'))}</h3>
+              <span aria-hidden="true">${safe(coverage)}</span>
+              <progress class="sr-only" id="overview-resume-progress" aria-label="${safe(coverage)}" value="${filled}" max="${profile.sections.length}"></progress>
+            </div>
+          </div>
+          <div class="progress-group-controls">${renderGroup('core',core,group)}${renderGroup('optional',optional,group)}</div>
+        </div>
+        <div class="progress-actions" id="overview-next-action">
+          ${next ? action(resumeUrl(profile.id, next.id), t('overview.continueSection').replace('{section}', () => t('section.' + next.id, next.label)), 'edit', true)
+            : action(reviewUrl, t('overview.readyToReview'), 'check', true)}
+          <button class="btn btn-secondary" type="button" id="open-resume-preview" data-price-base="${safe(t('common.preview'))}">${icon('eye')}<span>${safe(t('common.preview'))}</span></button>
+          <button class="btn btn-secondary" type="button" id="download-resume" data-price-base="${safe(t('common.download'))}">${icon('download')}<span>${safe(t('common.download'))}</span></button>
+        </div>
+        <p class="progress-message" id="progress-download-status" role="status" hidden></p>
+        ${renderChecklist(profile, expanded, group)}
+      </section>`;
+  }
+
+  function renderReview(profile) {
+    if (!profile) return '';
+    const checks = (profile.atsReview?.checks || []).filter(check => check.status === 'improve');
+    const reviewUrl = resumeUrl(profile.id) + '&review=1';
+    const alreadyLinksToReview = !profile.sections.some(section => !section.optional && !section.complete);
+    return `<section class="progress-panel progress-review" aria-labelledby="overview-review-title">
+      <div class="progress-review-heading"><span class="progress-icon" aria-hidden="true">${icon('check')}</span>
+        <h2 id="overview-review-title">${safe(t('overview.reviewSuggestions'))}</h2></div>
+      ${checks.length ? `<ul>${checks.slice(0, 3).map(check => `<li>${safe(t('overview.review.' + check.label.replaceAll(/[^A-Za-z]/g, ''), check.label))}</li>`).join('')}</ul>`
+        : `<p>${safe(t('progress.reviewComplete'))}</p>`}
+      ${!alreadyLinksToReview ? `<a class="progress-link" href="${reviewUrl}">${safe(t('dashboard.reviewOpen'))}${icon('arrowRight')}</a>` : ''}
+    </section>`;
+  }
+
+  function renderLetters(count, letters) {
+    return `<section class="progress-panel progress-letters" aria-labelledby="progress-letters-title">
+      <div class="progress-letters-header">
+        <h2 id="progress-letters-title">${safe(t('overview.letterCount'))}</h2>
+        <strong aria-label="${safe(number(count) + ' ' + t('overview.letterCount'))}">${safe(number(count))}</strong>
+      </div>
+      ${letters.length ? `<ul class="progress-letter-list">${letters.map(letter => `
+        <li><a class="overview-recent-item" href="/cover-letters?id=${encodeURIComponent(letter.id)}">
+          <span class="progress-icon">${icon('letter')}</span>
+          <span><strong>${safe(letter.role)}</strong><span>${safe(letter.company)}</span>${savedAt(letter.updated_at)}</span>
+          ${icon('next')}
+        </a></li>`).join('')}</ul>`
+        : count === 0 ? `<p>${safe(t('progress.letterEmpty'))}</p>` : ''}
+      <a class="progress-link" href="/cover-letters${count ? '' : '?new=1'}">${safe(t(count ? 'progress.letterOpen' : 'overview.letterNext'))}${icon('arrowRight')}</a>
+    </section>`;
+  }
+
+  async function openPreview(id, opener) {
+    if (preview.open) return;
+    previewRevision = null;
+    focusBefore = opener;
+    preview.showModal();
+    await PdfPages.render(pdfPages, '/api/pdf/' + encodeURIComponent(id) + '/document', {
+      onRevision: value => { previewRevision = {id, value}; },
+    });
+  }
+
+  function renderBoard(profile, count, letters) {
+    const expanded = home.querySelector('.overview-section-details')?.open;
+    const group = home.querySelector('[data-progress-group][aria-pressed="true"]')?.dataset.progressGroup;
+    const focused = home.contains(document.activeElement) ? document.activeElement : null;
+    const focusedLink = focused?.getAttribute('href');
+    const focusedPanel = focused?.closest('.progress-panel');
+    const panelHeading = focusedPanel?.getAttribute('aria-labelledby');
+    home.innerHTML = `<div class="overview-board">${renderResume(profile, expanded, group)}${renderReview(profile)}${renderLetters(count, letters)}</div>`;
+    const matchingPanel = panelHeading ? document.getElementById(panelHeading)?.closest('.progress-panel') : home;
+    const replacement = focused?.id ? document.getElementById(focused.id) : focusedLink
+      ? Array.from(matchingPanel?.querySelectorAll('a') || []).find(link => link.getAttribute('href') === focusedLink) : null;
+    replacement?.focus({preventScroll:true});
+    if (!profile) return;
+    const checklist = home.querySelector('.overview-section-details');
+    const reset = checklist.querySelector('#progress-show-all');
+    const filters = [...home.querySelectorAll('[data-progress-group]')];
+    const selectGroup = groupId => {
+      checklist.open = true;
+      filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.progressGroup === groupId)));
+      checklist.querySelectorAll('[data-group]').forEach(row => { row.hidden = Boolean(groupId && row.dataset.group !== groupId); });
+      reset.hidden = !groupId;
+      checklist.querySelector('summary').focus();
+    };
+    filters.forEach(button => button.addEventListener('click', () => selectGroup(button.dataset.progressGroup)));
+    reset.addEventListener('click', () => selectGroup(''));
+    const open = home.querySelector('#open-resume-preview');
+    open.addEventListener('click', () => openPreview(profile.id, open));
+    home.querySelector('#download-resume').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const status = home.querySelector('#progress-download-status');
+      status.hidden = true;
+      const expected = previewRevision?.id === profile.id ? previewRevision.value : '';
+      const result = await Api.downloadPdf(button, 'resume.pdf', profile.id, expected);
+      if (!result.success && !result.handled) {
+        status.textContent = result.message || t('dashboard.unavailable');
+        status.hidden = false;
+        if (result.code === 'DOCUMENT_CHANGED') void openPreview(profile.id, open);
+      }
+    });
   }
 
   function renderError(result) {
-    activeResume = null;
-    nextAction.hidden = true;
-    nextAction.setAttribute('aria-busy', 'false');
     const expired = result.status === 401;
-    home.innerHTML = `<div class="overview-panel overview-empty"><h2>${safe(t(expired ? 'dashboard.authExpired' : 'dashboard.unavailable'))}</h2>
+    home.innerHTML = `<section class="progress-panel progress-start"><h2>${safe(t(expired ? 'dashboard.authExpired' : 'dashboard.unavailable'))}</h2>
       ${expired ? action('/login', t('common.signIn'), 'arrowRight', true) :
-        `<p>${safe(t('dashboard.loadError'))}</p><button class="btn btn-primary" id="retry-load" type="button">${safe(t('common.retry'))}</button>`}</div>`;
+        `<p>${safe(t('dashboard.loadError'))}</p><button class="btn btn-primary" id="retry-load" type="button">${safe(t('common.retry'))}</button>`}</section>`;
     home.querySelector('#retry-load')?.addEventListener('click', () => loadData(true));
   }
 
-  function bindResumeActions(profile) {
-    home.querySelector('#open-resume-preview').addEventListener('click', async () => {
-      if (!activeResume || preview.open) return;
-      preview.showModal();
-      await PdfPages.render(pdfPages, '/api/pdf/' + encodeURIComponent(activeResume) + '/document');
-    });
-    home.querySelector('#download-resume').addEventListener('click', async event => {
-      const error = home.querySelector('.overview-error');
-      error.hidden = true;
-      const result = await Api.downloadPdf(event.currentTarget, 'resume.pdf', profile.id);
-      if (!result.success && !result.handled) {
-        error.textContent = result.message || t('dashboard.unavailable');
-        error.hidden = false;
-      }
-    });
-  }
-
-  function recentDocument(title, detail, path, name) {
-    return `<a class="overview-recent-item" href="${path}"><span class="overview-file-icon">${icon(name)}</span>
-      <div><strong>${safe(title)}</strong><small>${safe(detail)}</small></div>${icon('arrowRight')}</a>`;
-  }
-
-  function renderChecklist(profile) {
-    const sections = (profile.sections || []).filter(section => !section.optional);
-    if (!sections.length) return '';
-    return `<ul class="overview-milestones" aria-label="${safe(t('overview.sectionList'))}">
-      ${sections.map(section => `<li><a data-state="${section.complete ? 'done' : 'pending'}" href="${resumeUrl(profile.id, section.id)}">
-        ${icon(section.complete ? 'check' : 'circle')}<span>${safe(t('section.' + section.id, section.label))}</span>
-        <small>${safe(t(section.complete ? 'overview.complete' : 'overview.incomplete'))}</small></a></li>`).join('')}
-      </ul>`;
-  }
-
-  function renderBoard(profile, latest) {
-    const resume = profile && `<div class="overview-resume-row">${recentDocument(profile.title || t('dashboard.untitled'),
-      t('studio.title') + ' · ' + formatDate(profile.updatedAt), resumeUrl(profile.id, profile.nextSection), 'template')}
-      <div class="overview-document-actions">
-        <button class="btn btn-secondary" type="button" id="open-resume-preview" data-price-base="${safe(t('common.preview'))}">${icon('eye')}<span>${safe(t('common.preview'))}</span></button>
-        <button class="btn btn-secondary" type="button" id="download-resume" data-price-base="${safe(t('common.download'))}">${icon('download')}<span>${safe(t('common.download'))}</span></button>
-      </div><p class="overview-error" role="alert" hidden></p></div>`;
-    const letter = latest && recentDocument([latest.role, latest.company].filter(Boolean).join(' · '),
-      t('nav.shortLetters') + ' · ' + formatDate(latest.updated_at), '/cover-letters?id=' + encodeURIComponent(latest.id), 'letter');
-    const recent = [
-      resume && [profile.updatedAt, resume],
-      letter && [latest.updated_at, letter],
-    ].filter(Boolean).sort(([left], [right]) => Api.parseDate(right) - Api.parseDate(left));
-    const next = profile?.sections?.find(section => section.id === profile.nextSection && !section.complete);
-    const nextLabel = next && t('section.' + next.id, next.label);
-    const title = next ? t('overview.continueSection').replace('{section}', nextLabel)
-      : t(profile ? 'overview.readyToReview' : 'overview.startResume');
-    const destination = !profile ? '/templates' : next ? resumeUrl(profile.id, next.id)
-      : resumeUrl(profile.id, 'references') + '&review=1';
-    const actionLabel = !profile ? t('dashboard.choose') : t(next ? 'dashboard.continue' : 'dashboard.reviewOpen');
-    const filled = (profile?.sections || []).filter(section => !section.optional && section.complete).length;
-    const total = (profile?.sections || []).filter(section => !section.optional).length;
-    nextAction.hidden = false;
-    nextAction.setAttribute('aria-busy', 'false');
-    const coverage = t('overview.sectionCoverage').replace('{done}', number(filled)).replace('{total}', number(total));
-    nextAction.innerHTML = `<div class="overview-next-content">${profile && total ? `<p class="overview-progress-caption">${safe(t('overview.resumeProgress'))}</p>` : ''}<h2>${safe(title)}</h2>${!profile ? `<p class="overview-first-resume">${safe(t('overview.firstResumeGuide'))}</p>` : ''}
-      <div class="overview-next-links">${action(destination, actionLabel, next || !profile ? 'edit' : 'check', true)}
-      </div></div>${profile && total ? `<div class="overview-progress-dial" style="--coverage:${filled/total*100}%">
-      <span aria-hidden="true">${number(filled)}<small>/${number(total)}</small></span>
-      <progress class="sr-only" id="overview-resume-progress" aria-label="${safe(coverage)}" value="${filled}" max="${total}"></progress></div>${renderChecklist(profile)}`
-      : `<div class="overview-next-art" aria-hidden="true"><div class="overview-next-paper">${icon('template')}<i></i><i></i><i></i></div></div>`}`;
-    home.innerHTML = `<section class="overview-recent"><header><h2>${safe(t('overview.recentDocuments'))}</h2></header>
-      ${recent.length ? recent.map(([, row]) => row).join('') : `<div class="overview-empty">
-        <p>${safe(t('dashboard.emptyText'))}</p></div>`}</section>`;
-    if (profile) bindResumeActions(profile);
-  }
-
-  function loadData(showLoading = false, refreshIdentity = true) {
-    const loading = ++revision;
-    if (showLoading) {
-      signature = undefined;
-      home.setAttribute('aria-busy', 'true');
-      home.innerHTML = `<p class="overview-loading" role="status">${safe(t('dashboard.loading'))}</p>`;
-      dashboardState = undefined;
-      renderMetrics(dashboardState, balance);
-    }
+  async function loadData(refreshIdentity = false) {
+    const id = ++revision;
+    if (!signature) home.setAttribute('aria-busy', 'true');
     if (refreshIdentity) {
-      const identityRequest = ++identityRevision;
-      Api.getMe().then(user => {
-        if (identityRequest !== identityRevision || !user.success) return;
+      const identity = ++identityRevision;
+      void Api.getMe().then(user => {
+        if (identity !== identityRevision || !user.success) return;
         ZeekeAccountMenu.init({userName: user.userName || t('nav.account'), initials: ZeekeAccountMenu.initialsFromUser(user.user)});
-        if (user.userName) document.querySelector('.dash-page-title').textContent = t('dashboard.welcomeName').replace('{name}', user.userName);
+        const firstName = user.user?.first_name?.trim();
+        const greeting = document.getElementById('overview-greeting');
+        if (firstName) greeting.textContent = t('dashboard.welcomeName').replace('{name}', () => firstName);
+        greeting.hidden = !firstName;
       });
     }
-    return Api.getOverview().then(dashboard => {
-      if (loading !== revision) return;
-      dashboardState = dashboard.success ? dashboard : null;
-      renderMetrics(dashboardState, balance);
-      renderWriting(dashboard.ai);
-      home.setAttribute('aria-busy', 'false');
-      if (!dashboard.success) {
-        signature = undefined;
-        renderError(dashboard);
-        return;
-      }
-      const {profile, latestLetter} = dashboard;
-      activeResume = profile?.id;
-      const nextSignature = JSON.stringify([profile, latestLetter]);
-      if (nextSignature === signature) return;
-      signature = nextSignature;
-      document.getElementById('dashboard-open-resume').href = profile ? resumeUrl(profile.id, profile.nextSection) : '/builder';
-      document.getElementById('dashboard-design-link').href = profile
-        ? resumeUrl(profile.id, profile.nextSection) + '&designs=1' : '/templates';
-      renderBoard(profile, latestLetter);
-    });
+    const result = await Api.getOverview();
+    if (id !== revision) return;
+    home.setAttribute('aria-busy', 'false');
+    refreshStatus.hidden = result.success || !signature || result.status === 401;
+    refreshStatus.textContent = refreshStatus.hidden ? '' : t('progress.refreshFailed');
+    if (!result.success) {
+      if (!signature || result.status === 401) { signature = undefined; renderError(result); }
+      return;
+    }
+    const {profile, coverLetterCount, recentLetters = []} = result;
+    const nextSignature = JSON.stringify([profile, coverLetterCount, recentLetters]);
+    if (signature === nextSignature) return;
+    signature = nextSignature;
+    renderBoard(profile, coverLetterCount, recentLetters);
   }
 
   document.getElementById('dashboard-preview-close').addEventListener('click', () => preview.close());
   preview.addEventListener('click', event => { if (event.target === preview) preview.close(); });
   preview.addEventListener('close', () => {
     PdfPages.clear(pdfPages);
-    document.getElementById('open-resume-preview')?.focus();
+    (focusBefore?.isConnected ? focusBefore : document.getElementById('open-resume-preview'))?.focus();
   });
 
-  let liveReload, identityPending = false;
-  const updateDashboard = event => {
-    if (event.detail?.topic && !['documents', 'profile', 'ai', 'features', 'store'].includes(event.detail.topic)) return;
-    clearTimeout(liveReload);
-    if (!event.detail?.topic || event.detail.topic === 'profile') identityPending = true;
-    liveReload = setTimeout(() => {
-      const refreshIdentity = identityPending;
-      identityPending = false;
-      loadData(false, refreshIdentity);
-    }, 180);
+  let identityPending = false;
+  const update = event => {
+    const topic = event.detail?.topic;
+    if (topic && !['documents', 'profile', 'features', 'store'].includes(topic)) return;
+    clearTimeout(timer);
+    identityPending ||= !topic || topic === 'profile';
+    timer = setTimeout(() => { const refreshIdentity = identityPending; identityPending = false; void loadData(refreshIdentity); }, 180);
   };
-  window.addEventListener('regen:balance-updated', event => {
-    balance = event.detail;
-    renderMetrics(dashboardState, balance);
-  });
-  window.addEventListener('regen:live-change', updateDashboard);
   window.addEventListener('regen:prices-updated', event => {
     const price = event.detail?.prices?.cover_letters;
     const canRead = !!price && (price.mode === 'free' || price.unlocked || price.packageUnlocked);
-    if (coverAccess !== undefined && canRead !== coverAccess) updateDashboard(event);
+    if (coverAccess !== undefined && canRead !== coverAccess) update(event);
     coverAccess = canRead;
   });
-  window.addEventListener('regen:reconcile', updateDashboard);
-  window.addEventListener('pagehide', () => clearTimeout(liveReload));
-  balance = window.ReGenTokens.getBalance();
-  void window.ReGenTokens.refresh().then(() => {
-    balance = window.ReGenTokens.getBalance() ?? null;
-    renderMetrics(dashboardState, balance);
-  });
-  loadData();
+  window.addEventListener('regen:live-change', update);
+  window.addEventListener('regen:reconcile', update);
+  window.addEventListener('regen:mochi-saved', update);
+  window.addEventListener('regen:session-expired', () => { if (preview.open) preview.close(); });
+  window.addEventListener('pagehide', () => clearTimeout(timer));
+  void loadData(true);
 });

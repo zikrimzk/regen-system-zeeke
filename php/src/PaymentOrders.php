@@ -56,6 +56,7 @@ final class PaymentOrders
             $update->execute([$gatewayId, $url, $order['link_expires_at'], $order['id'], gmdate('Y-m-d H:i:s',time()-self::CREATE_TIMEOUT_SECONDS)]);
             if ($update->rowCount() !== 1) throw new HitPayCheckoutException('checkout_window_closed');
             $order['state'] = 'pending';
+            $order['gateway_request_id'] = $gatewayId;
             $order['checkout_url'] = $url;
         } catch (\Throwable $error) {
             $reason = $error instanceof HitPayCheckoutException ? $error->reason : $error::class;
@@ -73,6 +74,34 @@ final class PaymentOrders
             $order['state'] = 'unavailable';
         }
         return $this->present($order);
+    }
+
+    public function cancel(int $userId, string $reference, string $mode, callable $cancelRequest): bool
+    {
+        $find = $this->db->prepare('SELECT state,gateway_mode,gateway_request_id FROM payment_orders WHERE user_id=? AND reference=?');
+        $find->execute([$userId, $reference]);
+        $order = $find->fetch();
+        if (!$order) return false;
+        if ($order['state'] === 'cancelled') return true;
+        if ($order['state'] !== 'pending' || $order['gateway_mode'] !== $mode || !HitPay::uuid($order['gateway_request_id'])) {
+            throw new ConcurrentUpdate('This checkout can no longer be cancelled.');
+        }
+
+        // Let HitPay close the link first. A completed webhook can still win the local update.
+        try {
+            $cancelRequest($mode, $order['gateway_request_id']);
+        } catch (HitPayCheckoutException $error) {
+            $find->execute([$userId, $reference]);
+            if ($find->fetchColumn() === 'cancelled') return true;
+            throw $error;
+        }
+        $update = $this->db->prepare("UPDATE payment_orders SET state='cancelled',checkout_url=NULL
+            WHERE user_id=? AND reference=? AND state IN ('pending','failed') AND gateway_mode=? AND gateway_request_id=?");
+        $update->execute([$userId, $reference, $mode, $order['gateway_request_id']]);
+        if ($update->rowCount() === 1) return true;
+        $find->execute([$userId, $reference]);
+        if ($find->fetchColumn() === 'cancelled') return true;
+        throw new ConcurrentUpdate('This checkout can no longer be cancelled.');
     }
 
     private function reserve(int $userId, int $packageId, string $requestKey, string $mode, array $input): array
@@ -180,7 +209,7 @@ final class PaymentOrders
             if ($order['state'] !== 'paid') {
                 if ($event === 'payment_request.completed' && ($payload['status'] ?? null) === 'completed') {
                     $this->fulfill($order, $payload);
-                } elseif ($event === 'payment_request.failed' && ($payload['status'] ?? null) === 'failed') {
+                } elseif ($order['state'] !== 'cancelled' && $event === 'payment_request.failed' && ($payload['status'] ?? null) === 'failed') {
                     $this->db->prepare("UPDATE payment_orders SET state='failed' WHERE id=?")->execute([$order['id']]);
                 }
             }
@@ -258,6 +287,7 @@ final class PaymentOrders
         $params = [];
         if ($userId !== null) {
             $filters[] = 'user_id=?';
+            $filters[] = "state<>'cancelled'";
             $params[] = $userId;
         } elseif ($reference !== null) {
             $filters[] = 'reference=?';
@@ -363,6 +393,8 @@ final class PaymentOrders
             'reference'=>$order['reference'],'package'=>$order['package_name'],'amountMinor'=>(int)$order['amount_minor'],
             'currency'=>$order['currency'],'mode'=>$order['gateway_mode'],'status'=>$status,
             'checkoutUrl'=>$checkout,'createdAt'=>$order['created_at'],'paidAt'=>$order['paid_at']??null,
+            'canCancel'=>!$admin && $order['state'] === 'pending' && $order['gateway_mode'] === HitPay::mode()
+                && HitPay::uuid($order['gateway_request_id'] ?? null) && HitPay::available(),
             'refundedMinor'=>(int)($order['refunded_minor']??0),'delivered'=>isset($order['grant_id']),
             ...($admin?['userId'=>$order['user_id'],'requestId'=>$order['gateway_request_id'],'chargeId'=>$order['gateway_charge_id']]:[]),
         ];

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="{{LANGUAGE}}" data-commercial-appearance data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="{{i18n.guide.intro}}">
+  <meta name="robots" content="{{ROBOTS}}">
+  {{CANONICAL}}
+  {{LANDING_ALTERNATES}}
+  <meta name="theme-color" content="#f8f8f9">
+  <title>{{i18n.guide.title}} | {{BRAND_NAME}}</title>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/privacy.js" defer></script>
+</head>
+<body class="commercial-ui privacy-policy-page">
+  <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
+  {{PUBLIC_READING_HEADER}}
+  <main id="main-content" tabindex="-1">
+    <section class="policy-intro product-stage-tone" aria-labelledby="policy-title">
+      <div class="site-container">
+        <h1 id="policy-title">{{i18n.guide.title}}</h1>
+        <p>{{i18n.guide.intro}}</p>
+      </div>
+    </section>
+    <div class="policy-layout site-container">
+      <nav class="policy-contents" aria-labelledby="policy-contents-title">
+        <h2 id="policy-contents-title">{{i18n.privacyNotice.contents}}</h2>
+        <ul>
+          <li><a href="#internship">{{i18n.guide.internTitle}}</a></li>
+          <li><a href="#setup">{{i18n.guide.formatTitle}}</a></li>
+          <li><a href="#evidence">{{i18n.guide.evidenceTitle}}</a></li>
+          <li><a href="#tailor">{{i18n.guide.tailorTitle}}</a></li>
+          <li><a href="#cover-letter">{{i18n.guide.letterTitle}}</a></li>
+          <li><a href="#review">{{i18n.guide.reviewTitle}}</a></li>
+        </ul>
+      </nav>
+      <div class="policy-body">
+        <section id="internship" aria-labelledby="internship-title">
+          <h2 id="internship-title">{{i18n.guide.internTitle}}</h2>
+          <dl class="policy-data">
+            <div><dt>{{i18n.guide.student}}</dt><dd>{{i18n.guide.intern}}</dd></div>
+            <div><dt>{{i18n.guide.fresher}}</dt><dd>{{i18n.guide.fresherBody}}</dd></div>
+          </dl>
+        </section>
+        <section id="setup" aria-labelledby="setup-title">
+          <h2 id="setup-title">{{i18n.guide.formatTitle}}</h2>
+          <p>{{i18n.guide.format}}</p>
+          <p>{{i18n.guide.order}}</p>
+          <p>{{i18n.guide.design}}</p>
+          <a class="product-link" href="/resume-templates">{{i18n.guide.templates}}</a>
+        </section>
+        <section id="evidence" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">{{i18n.guide.evidenceTitle}}</h2>
+          <p>{{i18n.guide.evidence}}</p>
+          <dl class="policy-data">
+            <div><dt>{{i18n.guide.exampleTitle}}</dt><dd>{{i18n.guide.example}}</dd></div>
+            <div><dt>Assist Me</dt><dd>{{i18n.guide.assist}}</dd></div>
+            <div><dt>Refine Me</dt><dd>{{i18n.guide.refine}}</dd></div>
+            <div><dt>Mochi</dt><dd>{{i18n.guide.mochi}}</dd></div>
+          </dl>
+        </section>
+        <section id="tailor" aria-labelledby="tailor-title">
+          <h2 id="tailor-title">{{i18n.guide.tailorTitle}}</h2>
+          <p>{{i18n.guide.tailor}}</p>
+          <p>{{i18n.guide.tailorCheck}}</p>
+        </section>
+        <section id="cover-letter" aria-labelledby="cover-letter-title">
+          <h2 id="cover-letter-title">{{i18n.guide.letterTitle}}</h2>
+          <p>{{i18n.guide.letter}}</p>
+          <p>{{i18n.guide.letterCheck}}</p>
+          <a class="product-link" href="/cover-letters">{{i18n.studio.lettersTitle}}</a>
+        </section>
+        <section id="review" aria-labelledby="review-title">
+          <h2 id="review-title">{{i18n.guide.reviewTitle}}</h2>
+          <p>{{i18n.guide.review}}</p>
+          <p>{{i18n.guide.export}}</p>
+          <a class="product-link" href="/dashboard">{{i18n.landing.progressAction}}</a>
+        </section>
+      </div>
+    </div>
+  </main>
+  {{PUBLIC_FOOTER}}
+</body>
+</html>

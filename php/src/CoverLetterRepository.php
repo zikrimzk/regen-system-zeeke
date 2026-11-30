@@ -18,14 +18,14 @@ final class CoverLetterRepository
         $q->execute([$userId]);
         return $q->fetchAll() ?: [];
     }
-    public function latestForResume(int $userId, int $resumeId): ?array
+    public function recentForResume(int $userId, int $resumeId): array
     {
         $query = $this->db->prepare(
             'SELECT id, company, role, updated_at FROM cover_letters
-             WHERE user_id = ? AND resume_id = ? ORDER BY updated_at DESC, id DESC LIMIT 1',
+             WHERE user_id = ? AND resume_id = ? ORDER BY updated_at DESC, id DESC LIMIT 3',
         );
         $query->execute([$userId, $resumeId]);
-        return $query->fetch() ?: null;
+        return $query->fetchAll() ?: [];
     }
     public function get(int $id, int $userId): ?array
     {
@@ -76,6 +76,16 @@ final class CoverLetterRepository
         (new RecoveryService($this->db))->snapshot($userId, 'Before cover letter deletion');
         $q = $this->db->prepare('DELETE FROM cover_letters WHERE id=? AND user_id=?');
         $q->execute([$id, $userId]);
+        });
+    }
+
+    public function saveBody(int $id, int $userId, string $body): bool
+    {
+        return DocumentWriteGuard::run($this->db, $userId, function () use ($id, $userId, $body): bool {
+            (new RecoveryService($this->db))->snapshot($userId, 'Before cover letter update', null, true);
+            $query = $this->db->prepare('UPDATE cover_letters SET body=?, updated_at=NOW() WHERE id=? AND user_id=?');
+            $query->execute([self::cleanBody($body), $id, $userId]);
+            return $query->rowCount() === 1;
         });
     }
 }

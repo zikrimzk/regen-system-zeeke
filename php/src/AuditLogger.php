@@ -62,7 +62,7 @@ final class AuditLogger
                 'auth.login_success'=>['security','New sign-in','Your account was signed in to. Review your devices in Profile if this was unexpected.'],
                 'auth.google_login_success'=>['security','Google sign-in','Your account was signed in to using Google.'],
                 'profile.password_changed'=>['security','Password changed','Your account password was changed. Contact Support immediately if you did not make this change.'],
-                'profile.google_linked'=>['security','Google account linked','A Google identity was linked to your ReGen account.'],
+                'profile.google_linked'=>['security','Google account linked','A Google identity was linked to your Kerjayaku account.'],
                 'profile.email_changed'=>['security','Email address changed','Your account email address was changed and requires verification.'],
                 'profile.session_revoked'=>['security','Device signed out','A device session was revoked from your account.'],
                 'profile.updated'=>['account','Profile updated','Your account profile details were updated.'],

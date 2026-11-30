@@ -1,10 +1,10 @@
-const CACHE_VERSION = 'regen-public-20261123-k-store';
+const CACHE_VERSION = 'regen-public-20261130-kerjayaku';
 const POLICY_CACHE = 'regen-storage-policy-v1';
 const POLICY_KEY = '/__regen_storage_policy__';
-const SHELL = ['/offline', '/css/site.css', '/js/theme.js', '/js/interface.js', '/js/privacy.js', '/js/public-product.js', '/js/commerce-ui.js', '/js/landing-pricing.js', '/js/pwa.js', '/fonts/Inter-Latin.woff2', '/img/mochi-coach.webp', '/manifest.webmanifest'];
-const publicAsset = path => /^(?:\/css\/[a-z0-9-]+\.css|\/js\/[a-z0-9-]+\.js|\/fonts\/[a-z0-9-]+\.(?:ttf|woff2)|\/img\/(?:brand-wordmark(?:-(?:116|232|348))?|app-icon-192|app-icon-512|app-icon-maskable|apple-touch-icon|social-preview|app-preview-wide|app-preview-narrow)\.(?:png|jpg|webp)|\/img\/templates\/(?:classic|executive|modern|minimal|editorial|precision|heritage|horizon|signature|essential|graduate|atlas|meridian|keystone|counsel|impact)-(?:320|640|1280)\.webp|\/samples\/(?:classic|executive|modern|minimal|editorial|precision|heritage|horizon|signature|essential|graduate|atlas|meridian|keystone|counsel|impact)\.pdf|\/manifest\.webmanifest)$/i.test(path);
+const SHELL = ['/offline', '/css/site.css', '/js/theme.js', '/js/interface.js', '/js/privacy.js', '/js/public-product.js', '/js/commerce-ui.js', '/js/landing-pricing.js', '/js/pwa.js', '/fonts/Inter-Latin.woff2', '/img/mochi-coach.webp', '/favicon.ico', '/favicon.svg', '/img/kerjayaku-brand.svg', '/manifest.webmanifest'];
+const publicAsset = path => /^\/(?:favicon\.(?:ico|svg)|img\/kerjayaku-brand\.svg)$/.test(path) || /^(?:\/css\/[a-z0-9-]+\.css|\/js\/[a-z0-9-]+\.js|\/fonts\/[a-z0-9-]+\.(?:ttf|woff2)|\/img\/(?:brand-wordmark(?:-(?:116|232|348))?|app-icon-192|app-icon-512|app-icon-maskable|apple-touch-icon|social-preview|app-preview-wide|app-preview-narrow)\.(?:png|jpg|webp)|\/img\/templates\/(?:classic|executive|modern|minimal|editorial|precision|heritage|horizon|signature|essential|graduate|atlas|meridian|keystone|counsel|impact)-(?:320|640|1280)\.webp|\/samples\/(?:classic|executive|modern|minimal|editorial|precision|heritage|horizon|signature|essential|graduate|atlas|meridian|keystone|counsel|impact)\.pdf|\/manifest\.webmanifest)$/i.test(path);
 const publicDemo = path => path === '/site/templates.json' || /^\/demo\/(?:templates|letters)\/(?:classic|executive|modern|minimal|editorial|precision|heritage|horizon|signature|essential|graduate|atlas|meridian|keystone|counsel|impact)$/.test(path);
-const marketingAsset = path => /^\/img\/marketing\/studios\/(?:workspace|resume-(?:desktop|mobile(?:-2x)?)|letter-(?:desktop|mobile(?:-2x)?))-(?:en|ms)\.webp$/.test(path);
+const marketingAsset = path => /^\/img\/marketing\/mockups\/(?:resume-studio-(?:laptop|mobile|sections)|resume-writing-closeup|dashboard-progress-closeup|resume-template-(?:laptop|mobile)|mochi-chat-(?:laptop|mobile)|cover-letter-closeup)(?:-compact)?\.webp$/.test(path);
 let policy;
 let policyExpires = 0;
 let policyRevision = 0;
@@ -51,23 +51,23 @@ async function warmAssets() {
   }
   const landing = await warmPath('/').catch(() => null);
   const versioned = new Map();
-  const heroImages = new Set();
+  const marketingImages = new Set();
   if (landing?.ok) {
     const html = await landing.text();
-    const assetReferences = /\b(?:href|src)="(\/(?:css|js)\/[a-z0-9-]+\.(?:css|js))\?v=([a-f0-9]{12})"/gi;
+    const assetReferences = /\b(?:href|src)="(\/(?:(?:css|js)\/[a-z0-9-]+\.(?:css|js)|img\/kerjayaku-brand\.svg))\?v=([a-f0-9]{12})(?:#[a-z]+)?"/gi;
     for (const [, path, version] of html.matchAll(assetReferences)) versioned.set(path, `${path}?v=${version}`);
     const image = html.match(/<img id="hero-document-image" src="(\/img\/templates\/[a-z]+-320\.webp)"/i)?.[1];
-    if (image && publicAsset(image)) heroImages.add(image);
-    for (const [, source] of html.matchAll(/<img src="(\/img\/marketing\/studios\/[^"]+)"[^>]*>/gi)) {
-      if (marketingAsset(new URL(source,self.location.origin).pathname) && /\/(workspace|letter-mobile)-/.test(source)) heroImages.add(source);
-    }
-    for (const [, source] of html.matchAll(/(\/img\/marketing\/studios\/letter-mobile-2x-(?:en|ms)\.webp(?:\?v=[a-f0-9]{12})?) 780w/g)) {
-      heroImages.add(source);
+    if (image && publicAsset(image)) marketingImages.add(image);
+    for (const [imageTag] of html.matchAll(/<(?:img|source)\b[^>]+>/gi)) {
+      const sources = imageTag.matchAll(/\/img\/marketing\/mockups\/[a-z0-9-]+\.webp(?:\?v=[a-f0-9]{12})?/gi);
+      for (const [source] of sources) {
+        if (marketingAsset(new URL(source,self.location.origin).pathname)) marketingImages.add(source);
+      }
     }
   }
   if (policy && revision === policyRevision) {
-    const paths = SHELL.map(path => versioned.get(path) || path);
-    paths.push(...heroImages);
+    const paths = SHELL.map(path => versioned.get(path.split('?')[0]) || path);
+    paths.push(...marketingImages);
     await Promise.allSettled(paths.map(warmPath));
   }
 }
@@ -80,7 +80,7 @@ function warm() {
   return warming;
 }
 function offlinePage() {
-  return new Response('<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Kerjaya. · Offline</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;padding:32px;min-height:80vh;display:grid;place-content:center}main{max-width:420px}h1{font-size:36px;line-height:1.1;letter-spacing:-.04em}p{opacity:.75}a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;background:#087653;color:white;text-decoration:none}</style><main><strong>Kerjaya.</strong><h1>A moment offline.</h1><p>Reconnect to open your workspace. Your private documents are kept online.</p><a href="/">Try again</a></main></html>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  return new Response('<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Kerjayaku · Offline</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;padding:32px;min-height:80vh;display:grid;place-content:center}main{max-width:420px}h1{font-size:36px;line-height:1.1;letter-spacing:-.04em}p{opacity:.75}a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;background:#087653;color:white;text-decoration:none}</style><main><strong>Kerjayaku</strong><h1>A moment offline.</h1><p>Reconnect to open your workspace. Your private documents are kept online.</p><a href="/">Try again</a></main></html>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
 }
 self.addEventListener('install',event => {
   event.waitUntil((async () => {await warm(); await self.skipWaiting();})());

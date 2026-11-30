@@ -26,6 +26,17 @@ try {
     ], $admin);
     (new ReGen\MochiProfile($database))->save($seed['userId'], ['action'=>'skip']);
     (new ReGen\NotificationService($database))->notify($seed['userId'],'account','QA notification','Synthetic inbox item for browser checks.','/notifications','qa-notice',false);
+    if (getenv('KERJAYAKU_KPROGRESS_QA') === '1') {
+        $database->exec("UPDATE feature_prices SET mode='free', token_cost=0 WHERE feature_key='pdf_download'");
+        (new ReGen\ResumeRepository($database))->updateTitle($seed['resumeId'], $seed['userId'], 'Internship resume');
+        $letters = new ReGen\CoverLetterRepository($database);
+        foreach (['Operations Intern','Accounts Intern','Technical Assistant','Graduate Analyst'] as $role) {
+            $letters->save(null, $seed['userId'], $seed['resumeId'], ReGen\CoverLetterRepository::clean([
+                'company'=>'Fixture Company', 'role'=>$role, 'letter_date'=>'2026-11-29',
+                'body'=>'I prepared and tested weekly inventory reports during my course project.',
+            ]));
+        }
+    }
     $evidence = getenv('KERJAYAKU_02N_EVIDENCE') ?: $root . '/docs/kerjayaku/phase-02n/screenshots';
     $process = proc_open(
         ['node', __DIR__ . '/capture-phase02n.cjs', $fixture->base, $evidence, (string) $seed['resumeId']],

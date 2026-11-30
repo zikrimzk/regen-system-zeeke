@@ -73,7 +73,7 @@
   <link rel="stylesheet" href="/css/commercial.css">
   <link rel="stylesheet" href="/css/auth-journey.css">
 </head>
-<body class="commercial-ui auth-journey-page user-workspace auth-page auth-login-page">
+<body class="commercial-ui auth-journey-page auth-showcase-page user-workspace auth-page auth-login-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
   <div id="toast-container"></div>
   <div id="page-loader"><div class="spinner"></div><p></p></div>
@@ -84,8 +84,6 @@
   </header>
 
   <main id="main-content" tabindex="-1" class="auth-body">
-
-
     <div class="auth-card">
       <h1 class="auth-card-title">{{i18n.commercial.loginTitle}}</h1>
       <p class="auth-card-subtitle">{{i18n.commercial.loginDesc}}</p>
@@ -100,7 +98,7 @@
 
         <div class="auth-form-group">
           <label class="auth-label" for="email">{{i18n.commercial.authEmail}}</label>
-          <input type="email" id="email" class="auth-input" placeholder="nama@example.com" maxlength="200" autocomplete="email" required autofocus>
+          <input type="email" id="email" class="auth-input" placeholder="nama@example.com" maxlength="200" autocomplete="email" required>
         </div>
 
         <div class="auth-form-group">
@@ -120,23 +118,27 @@
         </div>
         <button type="submit" class="auth-submit-btn" id="login-btn">{{i18n.common.signIn}}</button>
 
-        <p class="auth-recaptcha-note" id="login-recaptcha-status" role="status" aria-live="polite" hidden><span>{{i18n.auth.captcha}}</span></p>
+        <p class="auth-recaptcha-note" id="login-recaptcha-status" role="status" hidden>
+          <span data-recaptcha-disclosure>{{i18n.auth.captcha}}
+            <span aria-label="{{i18n.auth.captchaPolicies}}"><a href="https://policies.google.com/privacy">{{i18n.auth.captchaPrivacy}}</a> · <a href="https://policies.google.com/terms">{{i18n.auth.captchaTerms}}</a></span>
+          </span>
+          <span data-recaptcha-error hidden>{{i18n.auth.captchaUnavailable}}</span>
+        </p>
 
         <div class="auth-link-row">
           {{i18n.commercial.authNew}} <a href="/register">{{i18n.commercial.authCreate}}</a>
         </div>
       </form>
     </div>
-    <aside class="auth-mochi-guide" id="auth-mochi-guide" data-auth-mood="welcome">
-      <div class="auth-guide-copy">
-        <h2>{{i18n.commercial.authMochiTitle}}</h2>
-        <p>{{i18n.commercial.authMochiCopy}}</p>
+    <aside class="auth-mochi-guide product-stage-tone" id="auth-mochi-guide" data-auth-mood="welcome">
+      <div class="auth-poster-copy">
+        <h2>{{i18n.commercial.authStageTitle}}</h2>
       </div>
-      <div class="auth-mochi-stage">
-        <figure class="product-frame"><figcaption>Resume Studio</figcaption>{{MARKETING_AUTH}}</figure>
-        <img src="/img/mochi-coach.webp" width="96" height="96" alt="" id="auth-mochi-avatar">
+      <div class="auth-poster-device">{{MARKETING_AUTH}}</div>
+      <div class="auth-guide-message">
+        <img src="/img/mochi-coach.webp" width="56" height="56" alt="" id="auth-mochi-avatar">
+        <p id="auth-mochi-speech-text">{{i18n.auth.mochiWelcome}}</p>
       </div>
-      <p id="auth-mochi-speech-text">{{i18n.auth.mochiWelcome}}</p>
     </aside>
   </main>
 

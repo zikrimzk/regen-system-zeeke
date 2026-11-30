@@ -1,4 +1,22 @@
 :root {
+  /* Shared by public entry pages and the candidate workspace. */
+  --kerjayaku-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --kerjayaku-canvas: #f3f3f4;
+  --kerjayaku-surface: #ffffff;
+  --kerjayaku-subtle: #ebebed;
+  --kerjayaku-ink: #19191c;
+  --kerjayaku-muted: #555559;
+  --kerjayaku-border: #dedee1;
+  --kerjayaku-accent: #a31e36;
+  --kerjayaku-action: #b31e36;
+  --kerjayaku-feature: #272528;
+  --kerjayaku-chrome: #f8f8f9;
+  --kerjayaku-gold: #f5de9c;
+  --kerjayaku-stage-base: #21171c;
+  --kerjayaku-stage-glow: #4e2a31;
+  --kerjayaku-stage-text: #fff8f3;
+  --kerjayaku-stage-muted: #dfcbd0;
+  --kerjayaku-stage: radial-gradient(ellipse at 76% 53%, var(--kerjayaku-stage-glow), transparent 64%), var(--kerjayaku-stage-base);
   --color-canvas: #ffffff;
   --color-editorial: #f7f7f8;
   --color-panel: #ffffff;
@@ -65,6 +83,20 @@
 :root[data-appearance="dark"] .product-wordmark{color:var(--color-ink,#f5f5f5)}
 :root[data-theme="dark"] .product-wordmark span,
 :root[data-appearance="dark"] .product-wordmark span{color:var(--color-brand-red,#d93848)}
+
+:root[data-theme="dark"] {
+  --kerjayaku-canvas: #141415;
+  --kerjayaku-surface: #1b1b1c;
+  --kerjayaku-subtle: #29292b;
+  --kerjayaku-ink: #f4f4f5;
+  --kerjayaku-muted: #bfbfc3;
+  --kerjayaku-border: #38383b;
+  --kerjayaku-accent: #ffadb9;
+  --kerjayaku-action: #b1263e;
+  --kerjayaku-feature: #262528;
+  --kerjayaku-chrome: #202021;
+  --kerjayaku-gold: #f6dea1;
+}
 
 :root[data-theme="dark"], :root[data-appearance="dark"] {
   --color-canvas: #141519;

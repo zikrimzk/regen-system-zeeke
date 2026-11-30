@@ -4,6 +4,8 @@ SMTP can now be configured in **Administration → Email → Test Email → Conf
 
 Broadcasts, purchase receipts, and welcome emails use the notification worker cron. Broadcast email requires recipient opt-in, checked again at delivery. A signed HitPay confirmation queues a receipt to the buyer's verified ReGen email. Password sign-ups get a welcome line in the verification email immediately and a separate welcome email after verification. New Google accounts queue the welcome email on creation. Receipts and welcome emails are account messages and do not require optional alert consent.
 
+An account without saved notification preferences receives on-screen alerts and account, support and security emails by default. Browser alerts require a manual choice and browser permission. Saved preferences and the global email policy still govern delivery.
+
 Permanent SMTP rejections stop automatically. Temporary failures retry with increasing delays starting at 30 minutes, jitter and a five-attempt ceiling. A lost final acknowledgement is held as uncertain for administrator review to avoid a duplicate. SMTP acceptance is not confirmation of inbox delivery. These distinctions follow [SMTP retry and timeout semantics](https://www.rfc-editor.org/rfc/rfc5321.html). Requested verification and reset messages retain their direct delivery path.
 
 ReGen now accepts the familiar Laravel-style `MAIL_*` settings. You only need a working mailbox and File Manager access. You do not need SSH, Composer, a Google app password or an email API.

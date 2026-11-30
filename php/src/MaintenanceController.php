@@ -29,11 +29,20 @@ final class MaintenanceController
         header('Cache-Control: no-store');
         $returnTo = Routes::returnTarget($returnTo, includeAuth: true) ?? '/dashboard';
         $safe = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $estimate = '';
+        $date = $state['estimatedAt'] ?? $state['endsAt'];
+        if ($date) {
+            $time = new \DateTimeImmutable($date, new \DateTimeZone('UTC'));
+            $local = $time->setTimezone(new \DateTimeZone('Asia/Kuala_Lumpur'));
+            $estimate = ($state['estimatedAt'] ? 'Estimated return ' : 'Scheduled return ') . $local->format('j M Y, g:i a') . ' MYT';
+        }
         PageRenderer::render($root, 'maintenance.html', [
             '{{MAINTENANCE_TITLE}}' => $safe($state['title']),
             '{{MAINTENANCE_MESSAGE}}' => $safe($state['message']),
             '{{MAINTENANCE_RETURN}}' => $safe($returnTo),
             '{{MAINTENANCE_PREVIEW}}' => $preview ? 'true' : 'false',
+            '{{MAINTENANCE_ESTIMATE}}' => $safe($estimate),
+            '{{MAINTENANCE_ESTIMATE_STATE}}' => $estimate === '' ? ' hidden' : '',
         ], $code);
     }
 }

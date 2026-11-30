@@ -12,6 +12,25 @@ $check = static function (bool $ok, string $message) use (&$checks): void {
     $checks++;
     if (!$ok) throw new RuntimeException($message);
 };
+$path = '/payment-request/@fixture/2c78be0b-943b-4d92-9aca-36243b0807a7/checkout';
+foreach (['checkout.hit-pay.com', 'securecheckout.hit-pay.com'] as $host) {
+    $url = 'https://' . $host . $path;
+    $check(HitPay::checkoutUrl($url, 'live') === $url, 'Live checkout accepts the exact provider host.');
+    $check(HitPay::checkoutUrl($url, 'sandbox') === null, 'A live host is not accepted in sandbox.');
+}
+foreach ([
+    'http://checkout.hit-pay.com' . $path,
+    'https://checkout.hit-pay.com.example.org' . $path,
+    'https://checkout.sandbox.hit-pay.com' . $path,
+    'https://checkout.hit-pay.com:443' . $path,
+    'https://checkout.hit-pay.com/login',
+] as $url) {
+    $check(HitPay::checkoutUrl($url, 'live') === null, 'Live checkout retains scheme, exact-host, authority and path checks.');
+}
+if (in_array('--url-only', $argv, true)) {
+    echo "HitPay checkout URL checks passed ($checks assertions).\n";
+    exit;
+}
 $fixture = new StoreHttpFixture($root);
 try {
     $ids = $fixture->start();
@@ -91,7 +110,8 @@ try {
     (new NotificationService($db))->work($mailer);
     $receipt->execute([$receiptKey]);
     $check($receipt->fetchColumn()==='accepted' && count($delivered)===1
-        && $delivered[0][0]==='amina@qa.regen.local' && str_contains($delivered[0][2],$order['reference']),
+        && $delivered[0][0]==='amina@qa.regen.local' && $delivered[0][1]==='Your Kerjayaku payment receipt'
+        && str_contains(quoted_printable_decode($delivered[0][2]),'/store/payments?order='.$order['reference']),
         'The queue delivers a transactional receipt to the verified buyer without optional email opt-in.');
     $active = (new TokenStore($db))->packages(false,1,false,$user)['items'][0];
     $otherOffer = (new TokenStore($db))->packages(false,1,false,$other)['items'][0];
@@ -130,6 +150,56 @@ try {
     } finally {
         ini_set('error_log', $previousLog);
     }
+    $db->prepare("UPDATE token_packages SET name='ReGen 20' WHERE id=?")->execute([$package]);
+    $custom = (int)$db->query('SELECT MAX(id) FROM token_packages')->fetchColumn();
+    $db->prepare("UPDATE token_packages SET name='ReGen 20 Custom' WHERE id=?")->execute([$custom]);
+    $migration = file_get_contents($root.'/database/migrations/029_kerjayaku_package_names.sql');
+    $check($db->exec($migration)===1 && $db->exec($migration)===0, 'The migration updates the exact legacy label once.');
+    $check($db->query('SELECT name FROM token_packages WHERE id='.$package)->fetchColumn()==='Kerjayaku 20'
+        && $db->query('SELECT name FROM token_packages WHERE id='.$custom)->fetchColumn()==='ReGen 20 Custom'
+        && $orders->history($user,1,$order['reference'])['selected']['package']===$last['package'],
+        'Only the known catalog label changes. Custom labels and paid-order snapshots are preserved.');
+
+    $cancelId = '2c78be0b-943b-4d92-9aca-36243b0807ac';
+    $cancelled = $orders->start($user, [...$input, 'version'=>$input['version']+2, 'requestKey'=>'2c78be0b-943b-4d92-9aca-36243b0807ad'], 'sandbox',
+        static fn(array $quote): array => [
+            'id'=>$cancelId, 'url'=>'https://checkout.sandbox.hit-pay.com/payment-request/@fixture/'.$cancelId.'/checkout',
+            'reference_number'=>$quote['reference'], 'amount'=>'12.00', 'currency'=>'MYR', 'status'=>'pending',
+        ]);
+    $cancelCalls = 0;
+    $providerCancel = static function(string $mode, string $request) use ($cancelId, &$cancelCalls, $check): void {
+        ++$cancelCalls;
+        $check($mode === 'sandbox' && $request === $cancelId, 'Only the stored provider request is sent to cancellation.');
+    };
+    $cancelReference = $cancelled['reference'];
+    $check(!$orders->cancel($other,$cancelReference,'sandbox',$providerCancel) && $cancelCalls === 0, 'Only the owner can cancel a checkout.');
+    try {
+        $orders->cancel($user,$order['reference'],'sandbox',$providerCancel);
+        throw new RuntimeException('Paid checkout was cancelled.');
+    } catch (ConcurrentUpdate) {
+        $check($cancelCalls === 0, 'A paid checkout never reaches the provider cancellation endpoint.');
+    }
+    try {
+        $orders->cancel($user,$cancelReference,'sandbox',static function (): void {
+            throw new HitPayCheckoutException('curl_request_failed', 28, 0);
+        });
+        throw new RuntimeException('An unconfirmed cancellation was accepted.');
+    } catch (HitPayCheckoutException) {
+        $check($orders->selected($user,$cancelReference)['status'] === 'pending', 'Provider failure leaves the checkout visible as pending.');
+    }
+    $before = $orders->history($user,1,null)['total'];
+    $check($orders->cancel($user,$cancelReference,'sandbox',$providerCancel)
+        && $orders->cancel($user,$cancelReference,'sandbox',$providerCancel)
+        && $cancelCalls === 1, 'A confirmed cancellation is idempotent.');
+    $check($orders->history($user,1,null)['total'] === $before - 1
+        && $orders->history(null,1,$cancelReference)['items'][0]['status'] === 'cancelled'
+        && $orders->selected($user,$cancelReference)['checkoutUrl'] === null, 'The closed link leaves candidate history but remains auditable.');
+    $late = [...$payload, 'id'=>$cancelId, 'reference_number'=>$cancelReference,
+        'payments'=>[[...$payload['payments'][0], 'id'=>'2c78be0b-943b-4d92-9aca-36243b0807ae']]];
+    $check($webhook('payment_request','failed',[...$late,'status'=>'failed']) === 200
+        && $orders->selected($user,$cancelReference)['status'] === 'cancelled', 'A delayed failure leaves the checkout cancelled.');
+    $check($webhook('payment_request','completed',$late) === 200
+        && $orders->selected($user,$cancelReference)['status'] === 'paid', 'A verified late completion can still reconcile and restore the paid order.');
     echo "HitPay order, signature, benefit delivery and history checks passed ($checks assertions; no provider calls).\n";
     if (($argv[1]??'') === '--preview') {
         echo 'Local preview: '.$fixture->base."\n";

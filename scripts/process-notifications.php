@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 $loader=require dirname(__DIR__).'/vendor/autoload.php';
 $releaseMap=dirname(__DIR__).'/autoload-map.php';
 if(is_file($releaseMap)){$loader->addPsr4('ReGen\\',dirname(__DIR__).'/src',true);$loader->addClassMap(require $releaseMap);}
-use ReGen\{Config,Database,EmailVerificationService,ManagedRealtime,NotificationService,RealtimeEvents,SupportAttachments};
+use ReGen\{Config,Database,EmailVerificationService,ManagedRealtime,MochiConversation,NotificationService,RealtimeEvents,SupportAttachments};
 $root=is_file(dirname(__DIR__).'/bootstrap.php')?dirname(__DIR__,2):dirname(__DIR__);
 $mode = $argv[1] ?? '';
 if ($argc > 2 || !in_array($mode, ['', '--status'], true)) {
@@ -43,6 +43,7 @@ try {
     (new ManagedRealtime($db))->flush();
     $events->prune();
     (new SupportAttachments($db))->prune();
+    (new MochiConversation($db))->prune();
 }
 catch (Throwable $error) {
     fwrite(STDERR, 'Notification maintenance failed: '.$error::class."\n");

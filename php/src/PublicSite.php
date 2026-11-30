@@ -5,6 +5,18 @@ namespace ReGen;
 
 final class PublicSite
 {
+    private const INDEXABLE = ['/', '/resume-templates', '/resume-guide', '/privacy'];
+
+    public static function isIndexable(string $path): bool
+    {
+        return in_array($path, self::INDEXABLE, true);
+    }
+
+    public static function landingLanguage(): string
+    {
+        return ($_GET['lang'] ?? null) === 'ms' ? 'ms' : 'en';
+    }
+
     public static function dispatch(string $root): void
     {
         $path = Http::path();
@@ -13,15 +25,42 @@ final class PublicSite
         $validBase = filter_var($base, FILTER_VALIDATE_URL)
             && in_array(parse_url($base, PHP_URL_SCHEME), ['http', 'https'], true);
         $base = $validBase ? $base : '';
+        $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $metadata = [
+            '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($base . $path) . '">',
+            '{{ROBOTS}}' => Config::get('app.env') === 'production' ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
+        ];
 
-        if ($path === '/packages') {
+        if ($path === '/favicon.ico') {
+            foreach ([$root . '/public/favicon.ico', $root . '/favicon.ico'] as $icon) {
+                if (!is_file($icon)) continue;
+                header('Content-Type: image/x-icon');
+                header('Content-Length: ' . filesize($icon));
+                header('Cache-Control: public, max-age=86400');
+                if (Http::method() === 'GET') readfile($icon);
+                exit;
+            }
+            Http::html('Icon not found.', 404);
+        }
+
+        if ($path === '/resume-guide') {
+            $language = self::landingLanguage();
+            $malay = $language === 'ms';
+            $canonical = $base . $path . ($malay ? '?lang=ms' : '');
+            header('Content-Language: ' . $language . '-MY');
+            PageRenderer::render($root, 'resume-guide.html', [
+                '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($canonical) . '">',
+                '{{LANDING_ALTERNATES}}' => self::alternateLinks($base, $path, $escape),
+            ] + $metadata);
+        }
+
+        if (in_array($path, ['/pricing', '/packages', '/pricing.html', '/packages.html'], true)) {
             $language = $_GET['lang'] ?? null;
-            Http::redirect('/pricing' . (in_array($language, ['en', 'ms'], true) ? '?lang=' . $language : ''), 302);
+            Http::redirect('/' . (in_array($language, ['en', 'ms'], true) ? '?lang=' . $language : '') . '#premium', 301);
         }
         if ($path === '/resume-templates') {
             try { $templates = (new TemplateManagement(Database::connection()))->catalogue(); }
             catch (\Throwable) { $templates = []; }
-            $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $cards = '';
             foreach ($templates as $template) {
                 $id = $escape($template['id']);
@@ -33,48 +72,95 @@ final class PublicSite
                     . '<a class="text-link" href="/demo/templates/' . $id . '" aria-label="' . InterfaceText::html('common.preview') . ' ' . $name . '">' . InterfaceText::html('common.preview') . '</a>'
                     . ' <a class="text-link" href="/samples/' . $id . '.pdf" aria-label="PDF: ' . $name . '">PDF</a></div></article>';
             }
-            PageRenderer::render($root, 'templates-gallery.html', [
+            PageRenderer::render($root, 'templates-gallery.html', $metadata + [
                 '{{PUBLIC_TEMPLATE_CARDS}}' => $cards ?: '<p role="status">' . InterfaceText::html('public.heroUnavailable') . '</p>',
                 '{{PUBLIC_TEMPLATE_FILTER_STATE}}' => $cards === '' ? ' hidden' : '',
             ]);
         }
-        if ($path === '/' || $path === '/pricing') {
-            $encode = static fn(mixed $data): string => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
-            $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        if ($path === '/') {
             $settings = [];
-            try { $settings = (new AdminRepository(Database::connection()))->settings(); }
-            catch (\Throwable) { /* Keep public information available without database access. */ }
-            $brand = $settings['appName'] ?? 'ReGen';
-            $brand = trim((string) $brand);
-            if ($brand === '' || $brand === 'ReGen') $brand = Brand::NAME;
-            $brandMarkup = $brand === Brand::NAME ? Brand::wordmark() : '<span class="site-brand-name">' . $escape($brand) . '</span>';
-            header('Vary: Cookie', false);
+            $showMochi = true;
+            $templateCount = count(TemplateCatalog::all());
+            try { $database = Database::connection(); }
+            catch (\Throwable) { $database = null; }
+            if ($database !== null) {
+                try { $settings = (new AdminRepository($database))->settings(); }
+                catch (\Throwable) { /* Keep public information available if settings are unavailable. */ }
+                try {
+                    $mochi = (new MochiPolicy($database))->settings();
+                    $showMochi = $mochi['enabled'] && $mochi['preview'];
+                }
+                catch (\Throwable) { /* The supplied product mockup works without live services. */ }
+                try { $templateCount = count((new TemplateManagement($database))->catalogue()); }
+                catch (\Throwable) { /* Use the bundled catalogue when visibility settings are unavailable. */ }
+            }
+            $brand = Brand::display(trim((string) ($settings['appName'] ?? '')), Brand::NAME);
+            $language = self::landingLanguage();
+            $malay = $language === 'ms';
+            $englishUrl = $base . '/';
+            $malayUrl = $englishUrl . '?lang=ms';
+            $landingUrl = $malay ? $malayUrl : $englishUrl;
+            $locale = $language . '-MY';
+            $socialImage = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png');
+            $siteId = $englishUrl . '#website';
+            $siteSchema = $base === '' ? '' : '<script type="application/ld+json">' . json_encode([
+                '@context' => 'https://schema.org',
+                '@graph' => [
+                    [
+                        '@type' => 'Organization',
+                        '@id' => $englishUrl . '#organization',
+                        'name' => Brand::PRODUCT,
+                        'legalName' => Brand::COMPANY,
+                        'url' => $englishUrl,
+                        'logo' => $base . '/img/app-icon-512.png',
+                    ],
+                    [
+                        '@type' => 'WebSite',
+                        '@id' => $siteId,
+                        'name' => Brand::PRODUCT,
+                        'alternateName' => Brand::NAME,
+                        'url' => $englishUrl,
+                        'inLanguage' => ['en-MY', 'ms-MY'],
+                        'publisher' => ['@id' => $englishUrl . '#organization'],
+                    ],
+                    [
+                        '@type' => 'WebPage',
+                        '@id' => $landingUrl . '#webpage',
+                        'url' => $landingUrl,
+                        'name' => InterfaceText::text('landing.meta', $language),
+                        'description' => InterfaceText::text('landing.metaDescription', $language),
+                        'inLanguage' => $locale,
+                        'isPartOf' => ['@id' => $siteId],
+                        'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $socialImage, 'width' => 1200, 'height' => 630],
+                    ],
+                ],
+            ], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . '</script>';
+            header('Content-Language: ' . $language . '-MY');
             header('Cache-Control: ' . (isset($_GET['lang']) ? 'private, no-store' : 'public, max-age=0, must-revalidate'));
             header_remove('Pragma');
-            $view = [
+            $switchLanguage = $malay ? 'en' : 'ms';
+            $switchLabel = $malay ? 'EN' : 'BM';
+            PageRenderer::render($root, 'landing.html', [
+                '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($landingUrl) . '">',
+                '{{LANDING_ALTERNATES}}' => self::alternateLinks($base, '/', $escape),
+                '{{LANDING_SCHEMA}}' => $siteSchema,
+                '{{LANDING_HOME}}' => $malay ? '/?lang=ms' : '/',
+                '{{GUIDE_URL}}' => $malay ? '/resume-guide?lang=ms' : '/resume-guide',
+                '{{LANDING_LANGUAGE_LINK}}' => '<a class="language-link" href="/?lang=' . $switchLanguage . '" hreflang="'
+                    . $switchLanguage . '-MY" lang="' . $switchLanguage . '" data-language-switch aria-label="' . $switchLabel
+                    . ' · ' . ($malay ? 'English' : 'Bahasa Melayu') . '">' . $switchLabel . '</a>',
                 '{{BRAND_NAME}}' => $escape($brand),
-                '{{PUBLIC_BRAND}}' => $brandMarkup,
-                '{{CANONICAL}}' => $base !== '' ? '<link rel="canonical" href="' . $escape($base . $path) . '">' : '',
-                '{{ROBOTS}}' => Config::get('app.env') === 'production' ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
-            ];
-            if ($path === '/pricing') {
-                $pricing = self::pricing();
-                if (!$pricing['success'] || !($pricing['policy']['showOnLanding'] ?? false) || $pricing['total'] < 1) {
-                    $view['{{ROBOTS}}'] = 'noindex,nofollow';
-                }
-                PageRenderer::render($root, 'pricing.html', $view + ['{{PRICING_CATALOGUE}}' => $encode($pricing)]);
-            }
-            $publicPackages = [];
-            try {
-                $store = new TokenStore(Database::connection());
-                $policy = $store->policy();
-                if ($policy['enabled'] && $policy['showOnLanding']) $publicPackages = $store->packages(false, 1, true)['items'];
-            } catch (\Throwable) { /* Use the factual evergreen promotion. */ }
-            PageRenderer::render($root, 'landing.html', $view + [
-                '{{COMMERCIAL_PROMOTION}}' => PublicProduct::promotion($publicPackages),
-                '{{SITE_URL}}' => $escape($base . '/'),
-                '{{SOCIAL_IMAGE}}' => $escape($base . '/img/social-preview.png'),
-            ]);
+                '{{MOCHI_SHOWCASE_VISIBILITY}}' => $showMochi ? '' : ' hidden',
+                '{{LANDING_EXPLORE}}' => InterfaceText::html($showMochi ? 'landing.explore' : 'landing.exploreAi', $language),
+                '{{LANDING_EXPLORE_LINK}}' => $showMochi ? '#mochi-tool' : '#ai-writing',
+                '{{LANDING_INTRO}}' => InterfaceText::html($showMochi ? 'landing.intro' : 'landing.introAi', $language),
+                '{{LANDING_TEMPLATE_TITLE}}' => InterfaceText::html($templateCount >= 15 ? 'landing.templateTitleCount' : 'landing.templateTitle', $language),
+                '{{LANDING_TEMPLATES_LINK}}' => $malay ? '/resume-templates?lang=ms' : '/resume-templates',
+                '{{SITE_URL}}' => $escape($landingUrl),
+                '{{SOCIAL_IMAGE}}' => $escape($socialImage),
+                '{{OG_LOCALE}}' => $malay ? 'ms_MY' : 'en_MY',
+                '{{OG_ALTERNATE}}' => $malay ? 'en_MY' : 'ms_MY',
+            ] + $metadata);
         }
         if ($path === '/design-system' && in_array(Config::get('app.env'), ['development','test','testing'], true)) {
             header('Cache-Control: no-store');
@@ -82,6 +168,10 @@ final class PublicSite
         }
         if ($path === '/offline') {
             PageRenderer::render($root, 'offline.html');
+        }
+        if ($path === '/privacy') {
+            header('Cache-Control: private, no-store');
+            PageRenderer::render($root, 'privacy.html', $metadata);
         }
         if ($path === '/site/pricing.json') {
             header('Cache-Control: no-store');
@@ -116,7 +206,9 @@ final class PublicSite
             if (Config::get('app.env') !== 'production') {
                 echo "User-agent: *\nDisallow: /\n";
             } else {
-                echo "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /builder\nDisallow: /dashboard\nDisallow: /profile\nDisallow: /templates\nDisallow: /cover-letters\nDisallow: /demo/\nDisallow: /site/\nDisallow: /offline\n";
+                echo "User-agent: *\nAllow: /\n";
+                $private = array_merge(array_keys(Routes::PAGES), ['/api/', '/demo/', '/site/', '/offline', '/payments', '/token-activity']);
+                foreach ($private as $route) echo 'Disallow: ' . $route . "\n";
                 if ($base !== '') echo 'Sitemap: ' . $base . "/sitemap.xml\n";
             }
             exit;
@@ -124,13 +216,29 @@ final class PublicSite
         if ($path === '/sitemap.xml') {
             header('Content-Type: application/xml; charset=utf-8');
             header('Cache-Control: public, max-age=3600');
-            $location = htmlspecialchars($base . '/', ENT_XML1 | ENT_QUOTES, 'UTF-8');
             echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
             echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-            if ($base !== '') echo '<url><loc>' . $location . '</loc></url>';
+            if ($base !== '' && Config::get('app.env') === 'production') {
+                foreach (self::INDEXABLE as $publicPath) {
+                    echo '<url><loc>' . htmlspecialchars($base . $publicPath, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
+                }
+                echo '<url><loc>' . htmlspecialchars($base . '/?lang=ms', ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
+                echo '<url><loc>' . htmlspecialchars($base . '/resume-guide?lang=ms', ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
+            }
             echo '</urlset>';
             exit;
         }
+    }
+
+    private static function alternateLinks(string $base, string $path, callable $escape): string
+    {
+        if ($base === '') return '';
+        $url = $base . $path;
+        $links = '';
+        foreach (['en-MY'=>$url, 'ms-MY'=>$url . '?lang=ms', 'x-default'=>$url] as $locale => $alternate) {
+            $links .= '<link rel="alternate" hreflang="' . $locale . '" href="' . $escape($alternate) . '">' . "\n  ";
+        }
+        return $links;
     }
 
     private static function mochiPreview(): array
@@ -147,7 +255,7 @@ final class PublicSite
             $show=$policy['enabled']&&$policy['showOnLanding'];$empty=['items'=>[],'total'=>0,'page'=>1,'pageSize'=>12];
             return ['success'=>true,'policy'=>$policy,'prices'=>(new FeaturePricing($db))->all(),'sections'=>$show?$store->sections(true,null,$heroPage,$rowPage):['hero'=>$empty,'row'=>$empty],...($show?$store->packages(false,$page,true):$empty)];
         } catch (\Throwable) {
-            return ['success'=>false,'policy'=>['enabled'=>false,'title'=>'ReGen packages','description'=>'Plans for your next application.','notice'=>'Packages are currently unavailable.'],'items'=>[],'prices'=>[],'total'=>0,'page'=>1];
+            return ['success'=>false,'policy'=>['enabled'=>false,'title'=>'Kerjayaku packages','description'=>'Plans for your next application.','notice'=>'Packages are currently unavailable.'],'items'=>[],'prices'=>[],'total'=>0,'page'=>1];
         }
     }
 }

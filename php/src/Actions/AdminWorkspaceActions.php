@@ -37,6 +37,9 @@ trait AdminWorkspaceActions
             if (preg_match('#^/api/admin/users/(\d+)/sessions$#D', $path, $match) && $method === 'GET') {
                 $this->administratorUserSessions((int) $match[1]);
             }
+            if (preg_match('#^/api/admin/users/(\d+)/sessions/(\d+)/revoke$#D', $path, $match) && $method === 'POST') {
+                $this->administratorRevokeUserSession((int) $match[1], (int) $match[2]);
+            }
             if (preg_match('#^/api/admin/tickets/(\d+)/reopen$#D', $path, $match) && $method === 'POST') {
                 (new SupportRepository($this->db))->reopen(
                     (int) $match[1], Session::adminId(), (int) (Http::jsonBody()['version'] ?? 0)
@@ -96,17 +99,30 @@ trait AdminWorkspaceActions
         if (!$this->admins->userById($id)) {
             throw new \OutOfBoundsException('Account not found.');
         }
-        $count = $this->db->prepare('SELECT COUNT(*) FROM account_sessions WHERE user_id=?');
+        $count = $this->db->prepare('SELECT COUNT(*) FROM account_sessions WHERE user_id=? AND history_hidden_at IS NULL');
         $count->execute([$id]);
         $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / 10));
         $page = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
         $query = $this->db->prepare(
             'SELECT id, device_label, browser_label, last_seen_at, created_at, revoked_at
-             FROM account_sessions WHERE user_id=? ORDER BY last_seen_at DESC, id DESC
+             FROM account_sessions WHERE user_id=? AND history_hidden_at IS NULL ORDER BY last_seen_at DESC, id DESC
              LIMIT 10 OFFSET ' . (($page - 1) * 10)
         );
         $query->execute([$id]);
-        Http::json(['success' => true, 'items' => $query->fetchAll(), 'total' => $total, 'page' => $page, 'pageSize' => 10]);
+        $items = $query->fetchAll();
+        foreach ($items as &$item) {
+            $item['state'] = $item['revoked_at'] !== null ? 'signed_out'
+                : (strtotime($item['created_at'] . ' UTC') < time() - Session::USER_TTL ? 'expired' : 'not_revoked');
+        }
+        unset($item);
+        Http::json(['success' => true, 'items' => $items, 'total' => $total, 'page' => $page, 'pageSize' => 10]);
+    }
+
+    private function administratorRevokeUserSession(int $userId, int $sessionId): never
+    {
+        RateLimiter::enforce('admin-revoke-device', (string) Session::adminId(), 60, 3600);
+        $changed = $this->accounts->revokeManagedSession($userId, $sessionId, Session::adminId());
+        Http::json(['success' => true, 'revoked' => $changed]);
     }
 }

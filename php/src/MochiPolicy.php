@@ -155,6 +155,15 @@ final class MochiPolicy
         return (int)$query->fetchColumn();
     }
 
+    public function allowance(int $userId, int $limit, int $budget): array
+    {
+        $used = $this->usedToday($userId);
+        $appPaused = $budget <= $this->usedToday();
+        $now = new DateTimeImmutable('now', new DateTimeZone(self::TIMEZONE));
+        return ['limit'=>$limit,'used'=>$used,'remaining'=>max(0, $limit - $used),
+            'paused'=>$appPaused, 'resetsAt'=>$now->modify('tomorrow')->format(DATE_ATOM)];
+    }
+
     private static function bucket(?int $userId, DateTimeImmutable $day): string
     {
         return hash('sha256', 'mochi-daily|' . ($userId ?? 'app') . '|' . $day->format('Y-m-d'));

@@ -102,17 +102,25 @@ final class AdminRepository
     }
 
     /** @return array{items:list<array<string,mixed>>,total:int} */
-    public function users(string $search, int $page, int $limit): array
+    public function users(string $search, int $page, int $limit, string $status = '', string $verification = ''): array
     {
         $offset = ($page - 1) * $limit;
-        $where = '';
+        $filters = [];
         $params = [];
         if ($search !== '') {
-            $where = ' WHERE email LIKE ? OR first_name LIKE ? OR last_name LIKE ?';
+            $filters[] = '(u.email LIKE ? OR u.first_name LIKE ? OR u.last_name LIKE ?)';
             $term = '%' . $search . '%';
             $params = [$term, $term, $term];
         }
-        $count = $this->db->prepare('SELECT COUNT(*) FROM users' . $where);
+        if ($status !== '') {
+            $filters[] = 'u.account_status = ?';
+            $params[] = $status;
+        }
+        if ($verification !== '') {
+            $filters[] = $verification === 'verified' ? 'u.email_verified_at IS NOT NULL' : 'u.email_verified_at IS NULL';
+        }
+        $where = $filters ? ' WHERE ' . implode(' AND ', $filters) : '';
+        $count = $this->db->prepare('SELECT COUNT(*) FROM users u' . $where);
         $count->execute($params);
         $statement = $this->db->prepare(
             "SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.account_status,
@@ -120,7 +128,7 @@ final class AdminRepository
                     CASE WHEN " . ($this->settings()['aiRenewable']?'':'1=1 OR ') . "w.window_started_at > UNIX_TIMESTAMP() - " . ((int)$this->settings()['aiRenewalHours'] * 3600) . " THEN COALESCE(w.request_count, 0) ELSE 0 END AS ai_used,
                     EXISTS(SELECT 1 FROM user_identities i WHERE i.user_id = u.id AND i.provider = 'google') AS google_linked
              FROM users u LEFT JOIN ai_usage_windows w ON w.user_id = u.id" . $where .
-            ' ORDER BY u.created_at DESC LIMIT ' . (int) $limit . ' OFFSET ' . (int) $offset
+            ' ORDER BY u.created_at DESC, u.id DESC LIMIT ' . (int) $limit . ' OFFSET ' . (int) $offset
         );
         $statement->execute($params);
         $items=$statement->fetchAll() ?: [];
@@ -177,12 +185,12 @@ final class AdminRepository
             'aiRenewable' => ($values['ai_renewable'] ?? '1') === '1',
             'aiCosts' => array_combine(AiQuotaService::OPERATIONS, array_map(fn($op) => max(0, min(1000, (int) ($values['ai_cost_' . $op] ?? 1))), AiQuotaService::OPERATIONS)),
             'bootstrapAdminEnabled' => ($values['bootstrap_admin_enabled'] ?? '0') === '1',
-            'appName' => $values['app_name'] ?? 'ReGen',
+            'appName' => Brand::display((string) ($values['app_name'] ?? ''), Brand::NAME),
             'supportEmail' => $values['support_email'] ?? '',
             'registrationEnabled' => ($values['registration_enabled'] ?? '1') === '1',
             'googleLoginEnabled' => ($values['google_login_enabled'] ?? '1') === '1',
             'maintenanceMode' => ($values['maintenance_mode'] ?? '0') === '1',
-            'maintenanceMessage' => $values['maintenance_message'] ?? 'ReGen is undergoing scheduled maintenance.',
+            'maintenanceMessage' => $values['maintenance_message'] ?? 'Kerjayaku is undergoing scheduled maintenance.',
             'userSelfDeleteEnabled' => ($values['user_self_delete_enabled'] ?? '1') === '1',
             'profileEmailChangeEnabled' => ($values['profile_email_change_enabled'] ?? '1') === '1',
             'maxActiveSessions' => (int) ($values['max_active_sessions'] ?? 5),

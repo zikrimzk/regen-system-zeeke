@@ -1,3 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" role="img" aria-label="ReGen">
-  <image href="/img/favicon-logo.png" width="1254" height="1254"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Kerjayaku</title>
+  <defs><linearGradient id="kerjayaku-red" x1="0" x2=".4" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ed3149"/><stop offset="1" stop-color="#a70d28"/></linearGradient>
+    <linearGradient id="kerjayaku-gold" x1=".3" x2=".8" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ffd572"/><stop offset="1" stop-color="#cc8728"/></linearGradient><linearGradient id="kerjayaku-background" x2=".7" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#3a2b36"/><stop offset="1" stop-color="#1f181e"/></linearGradient></defs>
+  <rect x="2" y="2" width="92" height="92" rx="22" fill="url(#kerjayaku-background)"/>
+  <g transform="translate(16 17) scale(.225)" color="#fff8f5"><path fill="currentColor" d="M63 34h60v96c-31 13-59 31-83 59V58c0-13 10-24 23-24Z M140 191l49-46 91 111h-88Z"/>
+      <path fill="url(#kerjayaku-red)" d="M1 263c15-39 46-73 89-99 30-18 61-23 92-39 29-15 53-35 70-59-14 35-47 67-86 102-38 33-67 63-80 95Z"/>
+      <path fill="url(#kerjayaku-gold)" d="M104 145c43-18 89-51 126-104l-22-8L275 1l-7 66-16-18c-38 50-90 80-148 96Z"/></g>
 </svg>

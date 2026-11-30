@@ -84,7 +84,7 @@ final class ResumeReview
         if($outOfOrder&&$writing['dateOrder']==='entered')$info('Entry order','Some dated entries are not newest first. Choose Newest first in Document settings, or keep a deliberate order. No gap explanation is assumed.');
         $info('Targeting',$writing['jobDescription']!==''?'Job notes are available to guide AI relevance. They do not prove applicant skills or produce a job-match score.':'Add a job description in Document settings to give AI a target. General editing still works without it.');
         $info('Document length',$writing['documentType']==='academic-cv'?'Academic CVs can be longer. Follow discipline and employer requirements; retain accurate research and publication status.':'For most job applications, keep relevant material concise, often one or two pages. Review the actual PDF; no automatic page limit is enforced.');
-        $info('Export structure','ReGen uses one reading column, standard headings and selectable PDF text. This check has not parsed your exported PDF in an employer ATS.');
+        $info('Export structure','Kerjayaku uses one reading column, standard headings and selectable PDF text. This check has not parsed your exported PDF in an employer ATS.');
         if($r['showPhoto'])$info('Photo','This design has a portrait layout. Choose a text-only design for online applications unless the employer or local convention requests a photo.');
         if($r['references']!==[])$info('References','Include referees only when requested or appropriate for this application, and obtain their permission.');
         $info('Human proofreading','Check names, links, dates, grammar, punctuation and every factual claim. Local checks cannot verify truth or certify spelling and grammar.');

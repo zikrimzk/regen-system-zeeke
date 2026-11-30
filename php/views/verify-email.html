@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Verify your ReGen account email.">
-  <title>Verify email | ReGen powered by Zeeke</title>
+  <meta name="description" content="{{i18n.auth.verifyCopy}}">
+  <title>{{i18n.auth.verifyTitle}} | {{BRAND_NAME}}</title>
   <link rel="icon" href="/img/app-icon-192.png" type="image/png">
   <script src="/js/theme.js?v=20261105r15"></script>
   <link rel="stylesheet" href="/css/main.css?v=20261105r15">
   <link rel="stylesheet" href="/css/auth.css?v=20261105r15">
   <link rel="stylesheet" href="/css/workspace.css?v=20261105r15">
   <link rel="stylesheet" href="/css/product.css?v=20261105r15">
-  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ReGen"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="{{BRAND_NAME}}"><meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/appearance.css?v=20261105r15">
@@ -68,8 +68,9 @@
   <link rel="apple-touch-startup-image" href="/img/launch/launch-768-1024-2-landscape.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: dark)">
   <link rel="apple-touch-startup-image" href="/img/launch/launch-820-1180-2-portrait.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
   <link rel="apple-touch-startup-image" href="/img/launch/launch-820-1180-2-landscape.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="/css/auth-journey.css">
 </head>
-<body class="user-workspace auth-page auth-journey-page auth-verification-page">
+<body class="user-workspace auth-page auth-journey-page auth-recovery-page auth-verification-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
   <header class="auth-header">
     <a class="auth-home" href="/" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a>
@@ -109,7 +110,12 @@
         </div>
         <button type="submit" class="auth-secondary-btn" id="resend-verification-btn">{{i18n.auth.resend}}</button>
 
-        <p class="auth-recaptcha-note" id="verification-recaptcha-status" role="status" aria-live="polite" hidden><span>{{i18n.auth.captcha}}</span></p>
+        <p class="auth-recaptcha-note" id="verification-recaptcha-status" role="status" hidden>
+          <span data-recaptcha-disclosure>{{i18n.auth.captcha}}
+            <span aria-label="{{i18n.auth.captchaPolicies}}"><a href="https://policies.google.com/privacy">{{i18n.auth.captchaPrivacy}}</a> · <a href="https://policies.google.com/terms">{{i18n.auth.captchaTerms}}</a></span>
+          </span>
+          <span data-recaptcha-error hidden>{{i18n.auth.captchaUnavailable}}</span>
+        </p>
       </form>
 
       <div class="auth-verification-links">

@@ -167,6 +167,28 @@ final class AccountRepository
         return $statement->rowCount() === 1;
     }
 
+    public function revokeManagedSession(int $userId, int $sessionId, int $adminId): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $query = $this->db->prepare('SELECT revoked_at FROM account_sessions
+                WHERE id=? AND user_id=? AND history_hidden_at IS NULL FOR UPDATE');
+            $query->execute([$sessionId, $userId]);
+            $session = $query->fetch();
+            if (!$session) throw new \OutOfBoundsException('Device session not found for this account.');
+            $changed = $session['revoked_at'] === null && $this->revokeSession($userId, $sessionId);
+            if ($changed) {
+                (new AuditLogger($this->db))->log('admin.user_session_revoked', 'user', $userId,
+                    ['sessionId' => $sessionId], 'admin', $adminId);
+            }
+            $this->db->commit();
+            return $changed;
+        } catch (\Throwable $error) {
+            $this->db->rollBack();
+            throw $error;
+        }
+    }
+
     public function revokeCurrentSession(int $userId): void
     {
         $statement = $this->db->prepare(

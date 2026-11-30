@@ -4,6 +4,7 @@ declare(strict_types=1);
 use ReGen\Application;
 use ReGen\Config;
 use ReGen\Database;
+use ReGen\DeploymentSurface;
 use ReGen\ErrorReporter;
 use ReGen\Http;
 use ReGen\PaymentWebhookController;
@@ -65,6 +66,7 @@ Config::load($projectRoot);
 ini_set('display_errors', Config::get('app.env') === 'production' ? '0' : '1');
 ini_set('log_errors', '1');
 Http::applySecurityHeaders();
+DeploymentSurface::enforce();
 if (Http::method() === 'GET' && Http::path() === '/api/health') ReadinessController::serve();
 if (Routes::legacyPage(Http::path(), Http::method()) === '/') {
     Http::redirect(Routes::pageUrl('/', (string) ($_SERVER['REQUEST_URI'] ?? '/')));

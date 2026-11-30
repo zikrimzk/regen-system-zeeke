@@ -131,6 +131,7 @@ window.ReGenTokens=(()=>{
   }
   async function refresh(){
     if(request)return request;
+    if(!navigator.onLine)return;
     request=(async()=>{
       const revision=balanceRevision;
       const result=await Api.getFeaturePrices();if(!result.success)return;
@@ -238,6 +239,7 @@ window.ReGenTokens=(()=>{
   const update=event=>{if(event.detail?.topic&&!['store','pricing','wallet','ai'].includes(event.detail.topic))return;clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,180);};
   ['regen:live-change','regen:reconcile','regen:wallet-changed','regen:bonus-updated','regen:priced-action-completed'].forEach(name=>window.addEventListener(name,update));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  window.addEventListener('online',()=>{if(!document.hidden)refresh();});
   window.addEventListener('pagehide',()=>{observer?.disconnect();clearTimeout(refreshTimer);clearInterval(pollTimer);});
   window.addEventListener('pageshow',event=>{if(event.persisted){observer?.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy','data-loading']});clearInterval(pollTimer);pollTimer=setInterval(()=>{if(!document.hidden&&!window.ReGenLive?.connected)refresh();},90000);refresh();}});
   return {authorize,showAccess,getPrice:key=>prices[key],getBalance:()=>balance,fetch:protectedFetch,bind,refresh,setAiCosts,updateBalance};

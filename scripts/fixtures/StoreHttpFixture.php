@@ -93,7 +93,7 @@ final class StoreHttpFixture
         $ready = false;
         for ($attempt=0;$attempt<60;$attempt++) {
             $handle=curl_init($this->base . '/api/health');
-            curl_setopt_array($handle,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>1]);
+            curl_setopt_array($handle,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>3]);
             $body=(string)curl_exec($handle);$status=curl_getinfo($handle,CURLINFO_RESPONSE_CODE);unset($handle);
             if ($status===200 && (json_decode($body,true)['success']??false)) {$ready=true;break;}
             usleep(100000);

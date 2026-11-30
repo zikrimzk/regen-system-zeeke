@@ -8,6 +8,30 @@ trait PaymentActions
 {
     private function paymentRoutes(string $path, string $method): void
     {
+        if ($path === '/api/store/payments/cancel' && $method === 'POST') {
+            $userId = Session::userId();
+            RateLimiter::enforce('hitpay-cancel', (string)$userId, 8, 60);
+            $reference = Http::jsonBody()['reference'] ?? null;
+            if (!PaymentOrders::validReference($reference)) {
+                Http::json(['success'=>false,'code'=>'PAYMENT_NOT_FOUND'],422);
+            }
+            if (!HitPay::available() || !(new SchemaReadiness($this->db))->paymentCancellationReady()) {
+                Http::json(['success'=>false,'code'=>'PAYMENT_CANCEL_UNAVAILABLE'],503);
+            }
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            try {
+                $gateway = new HitPay();
+                if (!(new PaymentOrders($this->db))->cancel($userId, $reference, HitPay::mode(), $gateway->cancel(...))) {
+                    Http::json(['success'=>false,'code'=>'PAYMENT_NOT_FOUND'],404);
+                }
+                Http::json(['success'=>true]);
+            } catch (ConcurrentUpdate) {
+                Http::json(['success'=>false,'code'=>'PAYMENT_CANCEL_CONFLICT'],409);
+            } catch (\ReGen\HitPayCheckoutException $error) {
+                error_log('[HitPay cancellation] '.$reference.' reason='.$error->reason.' http_status='.(int)$error->httpStatus);
+                Http::json(['success'=>false,'code'=>'PAYMENT_CANCEL_UNCONFIRMED'],502);
+            }
+        }
         if ($path === '/api/store/checkout' && $method === 'POST') {
             if (!HitPay::available()) Http::json(['success'=>false,'message'=>'Checkout is currently unavailable.'],503);
             $userId = Session::userId();
@@ -32,10 +56,12 @@ trait PaymentActions
         ], true)) return;
         $orders = new PaymentOrders($this->db);
         if ($path === '/api/admin/store/payment-analytics') {
+            $readiness = (new SchemaReadiness($this->db))->payments();
             $days = in_array($_GET['days'] ?? '', ['7','30','90'], true) ? (int) $_GET['days'] : 30;
             $mode = in_array($_GET['mode'] ?? '', HitPay::MODES, true)
                 ? $_GET['mode'] : (HitPay::mode() === 'sandbox' ? 'sandbox' : 'live');
-            Http::json(['success'=>true,'mode'=>$mode,...$orders->analytics($days,$mode)]);
+            if (!$readiness['schemaReady']) Http::json(['success'=>false,'message'=>'Apply payment migration 026 before opening package sales.'],503);
+            Http::json(['success'=>true,'mode'=>$mode,'checkout'=>$readiness,...$orders->analytics($days,$mode)]);
         }
         $reference = $_GET['order'] ?? null;
         if ($reference !== null && !PaymentOrders::validReference($reference)) {
@@ -48,7 +74,7 @@ trait PaymentActions
         $options = [
             'query'=>is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']),0,80) : '',
             'status'=>in_array($_GET['status'] ?? '', [
-                'creating','pending','failed','unavailable','paid','refunded','partially_refunded','link_expired',
+                'creating','pending','failed','unavailable','paid','refunded','partially_refunded','link_expired','cancelled',
             ], true) ? $_GET['status'] : '',
             'days'=>in_array($_GET['days'] ?? '', ['7','30','90'], true) ? (int) $_GET['days'] : 0,
             'mode'=>in_array($_GET['mode'] ?? '', HitPay::MODES, true) ? $_GET['mode'] : '',

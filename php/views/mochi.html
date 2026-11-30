@@ -17,15 +17,11 @@
   <main id="main-content" class="mochi-room" tabindex="-1">
     <header class="mochi-room-heading">
       <h1>{{i18n.nav.mochi}}</h1>
-      <p>{{i18n.mochi.roomIntro}}</p>
     </header>
     <p class="mochi-room-closed" data-mochi-room-closed role="status">{{i18n.mochi.checking}}</p>
     <section class="mochi-room-scene" data-mochi-den aria-label="{{i18n.mochi.roomHangout}}" hidden>
       <div class="mochi-den-stage mochi-room-interior" data-mochi-den-stage>
-        <div class="mochi-room-decor" aria-hidden="true">
-          <span class="mochi-room-window"></span><span class="mochi-room-floor"></span><span class="mochi-room-rug"></span>
-          <span class="mochi-room-cushion"></span>
-        </div>
+        <span class="mochi-room-floor" aria-hidden="true"></span>
       </div>
       <div class="mochi-room-toolbar">
         <div class="mochi-room-speech">
@@ -33,18 +29,20 @@
           <p class="mochi-den-line" data-mochi-den-line role="status"></p>
           <small class="mochi-room-play-hint">{{i18n.mochi.roomTap}}</small>
         </div>
+        <div class="mochi-den-actions">
+          <button type="button" class="btn btn-primary" data-mochi-den-chat data-mochi-open aria-haspopup="dialog" aria-controls="mochi-panel" aria-expanded="false">{{icon.conversation}} {{i18n.mochi.chat}}</button>
+          <button type="button" class="btn btn-ghost" data-mochi-room-support data-mochi-support hidden>{{i18n.mochi.productHelp}}</button>
+          <a class="btn btn-primary" data-mochi-adopt href="/store?feature=mochi_play" hidden>{{i18n.mochi.roomAdopt}}</a>
+          <button type="button" class="btn btn-secondary" data-mochi-kenal hidden>{{i18n.mochi.roomMeet}}</button>
+        </div>
         <div data-mochi-room-play hidden>
           <label for="mochi-activity">{{i18n.mochi.roomActivity}}</label>
           <select id="mochi-activity" data-mochi-activity></select>
-          <button type="button" class="btn btn-secondary" data-mochi-play-activity>{{i18n.mochi.roomPlay}}</button>
-          <button type="button" class="btn btn-secondary" data-mochi-surprise>{{i18n.mochi.roomShuffle}}</button>
-          <button type="button" class="btn btn-secondary" data-mochi-room-sound aria-pressed="false" hidden></button>
-        </div>
-        <div class="mochi-den-actions">
-          <button type="button" class="mochi-den-kenal" data-mochi-den-chat data-mochi-open aria-haspopup="dialog" aria-controls="mochi-panel" aria-expanded="false">{{icon.conversation}} {{i18n.mochi.chat}}</button>
-          <button type="button" class="mochi-den-kenal" data-mochi-room-support data-mochi-support hidden>{{i18n.mochi.productHelp}}</button>
-          <a class="mochi-den-kenal" data-mochi-adopt href="/store?feature=mochi_play" hidden>{{i18n.mochi.roomAdopt}}</a>
-          <button type="button" class="mochi-den-kenal" data-mochi-kenal hidden>{{i18n.mochi.roomMeet}}</button>
+          <div class="mochi-room-play-actions">
+            <button type="button" class="btn btn-secondary" data-mochi-play-activity>{{icon.play}}{{i18n.mochi.roomPlay}}</button>
+            <button type="button" class="btn btn-secondary mochi-room-icon" data-mochi-surprise aria-label="{{i18n.mochi.roomShuffle}}" title="{{i18n.mochi.roomShuffle}}">{{icon.shuffle}}</button>
+            <button type="button" class="btn btn-secondary mochi-room-icon" data-mochi-room-sound aria-label="{{i18n.mochi.roomSound}}" aria-pressed="false" title="{{i18n.mochi.roomSoundOff}}" hidden><span class="mochi-sound-on">{{icon.sound}}</span><span class="mochi-sound-off">{{icon.mute}}</span></button>
+          </div>
         </div>
       </div>
     </section>

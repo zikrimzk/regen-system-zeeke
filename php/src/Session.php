@@ -42,6 +42,7 @@ final class Session
 
         $secure = self::isHttps();
         $ttl = self::USER_TTL;
+        $surface = (string) Config::get('app.surface', 'combined');
 
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
@@ -51,9 +52,9 @@ final class Session
         ini_set('session.sid_bits_per_character', '6');
         ini_set('session.lazy_write', '1');
         if ((string) Config::get('session.driver', 'files') === 'database' && $db instanceof PDO) {
-            session_set_save_handler(new DatabaseSessionHandler($db, $ttl), true);
+            session_set_save_handler(new DatabaseSessionHandler($db, $ttl, $surface), true);
         } else {
-            self::ensureWritableSavePath();
+            session_save_path(Storage::directory($surface === 'combined' ? 'sessions' : 'sessions/' . $surface));
         }
         $configuredName = (string) Config::get('session.name', 'regen_sid');
         $cookieName = preg_replace('/[^A-Za-z0-9_-]/', '_', $configuredName) ?: 'regen_sid';
@@ -308,11 +309,6 @@ final class Session
     public static function recordUserActivity(): void
     {
         $_SESSION['lastActivityAt'] = time();
-    }
-
-    private static function ensureWritableSavePath(): void
-    {
-        session_save_path(Storage::directory('sessions'));
     }
 
     private static function persistCookie(int $expires): void

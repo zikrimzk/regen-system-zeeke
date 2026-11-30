@@ -34,7 +34,9 @@ trait DocumentActions
         $template = TemplateCatalog::get($resume['resume_data']['templateId'] ?? 'classic');
         if ($method === 'GET' && $action === '' && $id === null) {
             $letters = $repo->list(Session::userId());
-            $payload = ['success'=>true, 'data'=>$letters, 'template'=>$template, 'documentGeneration'=>\ReGen\DocumentWriteGuard::generation($this->db, Session::userId())];
+            $settings = array_intersect_key($resume['resume_data'], array_flip(['templateId', 'appearance', 'writing', 'sectionOrder']));
+            $payload = ['success'=>true, 'data'=>$letters, 'template'=>$template, 'settings'=>$settings,
+                'documentGeneration'=>\ReGen\DocumentWriteGuard::generation($this->db, Session::userId())];
             if ($studio) {
                 $candidate = $_GET['letter'] ?? '';
                 $selected = $candidate !== '' ? $candidate : ($letters[0]['id'] ?? null);
@@ -42,7 +44,7 @@ trait DocumentActions
                 $payload['studio'] = [
                     'accountId' => Session::userId(),
                     'resumeId' => (int) $resume['id'],
-                    'settings' => array_intersect_key($resume['resume_data'], array_flip(['templateId', 'appearance', 'writing', 'sectionOrder'])),
+                    'settings' => $settings,
                     'letter' => $draft !== null && (int) $draft['resume_id'] === (int) $resume['id'] ? $draft : null,
                 ];
             }
@@ -60,10 +62,12 @@ trait DocumentActions
             if (trim((string) ($letter['body'] ?? '')) === '') Http::json(['success'=>false,'message'=>'Write your cover letter before downloading it.'], 422);
             if($action==='pdf')try{(new \ReGen\TemplateAccess($this->db))->assertExport(Session::userId(),$resume['resume_data']['templateId']??'classic');}catch(\ReGen\TemplateAccessDenied $error){$this->templateAccessError($error);}
             RateLimiter::enforce('pdf', (string) Session::userId(), 20, 60);
+            $revision = $this->pdfRevision($html, $action === 'pdf');
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $output = $this->pdf->generateHtml($html,$action==='document'&&$this->previewNeedsWatermark());
             if($action==='pdf')$this->completeDocumentDownload($resume['resume_data']);else Http::completeSuccess();
             header('Content-Type: application/pdf');
+            header('X-Document-Revision: ' . $revision);
             header('Content-Disposition: '.($action==='document'?'inline':'attachment').'; filename="'.\ReGen\ResumeWriting::filename($resume['resume_data'],'letter').'"');
             header('Content-Length: '.strlen($output));
             echo $output;
@@ -125,9 +129,11 @@ trait DocumentActions
         }
         $watermark = $this->previewNeedsWatermark();
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-        $output = $this->pdf->generateHtml(CoverLetterTemplate::buildHtml($resume, $letter), $watermark);
+        $html = CoverLetterTemplate::buildHtml($resume, $letter);
+        $output = $this->pdf->generateHtml($html, $watermark);
         Http::completeSuccess();
         header('Content-Type: application/pdf');
+        header('X-Document-Revision: ' . $this->pdfRevision($html));
         header('Content-Disposition: inline; filename="Cover-letter.pdf"');
         header('Cache-Control: private, no-store');
         header('Content-Length: ' . strlen($output));
@@ -137,7 +143,7 @@ trait DocumentActions
 
     private function requireDocumentContacts(array $resume): void
     {
-        $personal = is_array($resume['personal'] ?? null) ? $resume['personal'] : [];
+        $personal = Sanitizer::sanitizeSection('personal', $resume['personal'] ?? []);
         if (trim((string) ($personal['fullName'] ?? '')) === ''
             || !filter_var((string) ($personal['email'] ?? ''), FILTER_VALIDATE_EMAIL)
             || trim((string) ($personal['phone'] ?? '')) === '') {
@@ -149,13 +155,16 @@ trait DocumentActions
     {
         RateLimiter::enforce('pdf', (string) Session::userId(), 20, 60);
         $row = $this->resumeOr404($id);
-        $resume = Sanitizer::sanitizeResume($row['resume_data']);
+        $resume = $row['resume_data'];
         $this->requireDocumentContacts($resume);
         try{(new \ReGen\TemplateAccess($this->db))->assertExport(Session::userId(),$resume['templateId']??'classic');}catch(\ReGen\TemplateAccessDenied $error){$this->templateAccessError($error);}
+        $html = ResumeTemplate::buildHtml($resume);
+        $revision = $this->pdfRevision($html, true);
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-        $output = $this->pdf->generate($resume);
+        $output = $this->pdf->generateHtml($html);
         $this->completeDocumentDownload($resume);
         header('Content-Type: application/pdf');
+        header('X-Document-Revision: ' . $revision);
         header('Content-Disposition: attachment; filename="' . \ReGen\ResumeWriting::filename($resume) . '"');
         header('Content-Length: ' . strlen($output));
         echo $output;
@@ -179,9 +188,11 @@ trait DocumentActions
             $resume['personal'] = $personal;
         }
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-        $output = $this->pdf->generate($resume,$this->previewNeedsWatermark());
+        $html = ResumeTemplate::buildHtml($resume);
+        $output = $this->pdf->generateHtml($html,$this->previewNeedsWatermark());
         Http::completeSuccess();
         header('Content-Type: application/pdf');
+        header('X-Document-Revision: ' . $this->pdfRevision($html));
         header('Content-Disposition: inline; filename="Resume.pdf"');
         header('Cache-Control: private, no-store');
         header('Content-Length: ' . strlen($output));
@@ -204,6 +215,17 @@ trait DocumentActions
     {
         $price=(new \ReGen\FeaturePricing($this->db))->all(Session::userId())['pdf_download'];
         return $price['mode']!=='free'&&!$price['unlocked'];
+    }
+
+    private function pdfRevision(string $html, bool $download = false): string
+    {
+        // Check the print content before watermarking or settling a download use.
+        $revision = hash('sha256', $html);
+        $expected = $_SERVER['HTTP_X_DOCUMENT_REVISION'] ?? '';
+        if ($download && $expected !== '' && !hash_equals($revision, $expected)) {
+            Http::json(['success'=>false, 'code'=>'DOCUMENT_CHANGED', 'message'=>\ReGen\InterfaceText::text('review.documentChanged')], 409);
+        }
+        return $revision;
     }
 
     private function completeDocumentDownload(array $resume): void

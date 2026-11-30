@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace ReGen\Actions;
 
+use ReGen\Brand;
 use ReGen\Config;
 use ReGen\AiQuotaService;
+use ReGen\DeploymentSurface;
 use ReGen\EmailVerificationService;
 use ReGen\Http;
 use ReGen\MochiPolicy;
@@ -38,7 +40,8 @@ trait AdminActions
     {
         $policy = new MochiPolicy($this->db);
         $settings = $policy->settings();
-        Http::json(['success'=>true, 'mochi'=>$settings, 'available'=>MochiPolicy::available($settings),'usedToday'=>$policy->usedToday()]);
+        Http::json(['success'=>true, 'mochi'=>$settings, 'available'=>MochiPolicy::available($settings),
+            'usedToday'=>$policy->usedToday(), 'landingPreviewUrl'=>DeploymentSurface::candidatePath('/#career-tools')]);
     }
 
     private function adminMochiAccount(int $userId, string $method): never
@@ -83,7 +86,7 @@ trait AdminActions
             Http::json(['success' => false, 'message' => 'Support email is invalid.'], 422);
         }
         $settings = [
-            'appName' => Sanitizer::cleanText($body['appName'] ?? 'ReGen', false, 60) ?: 'ReGen',
+            'appName' => Brand::display(trim(Sanitizer::cleanText($body['appName'] ?? '', false, 60)), Brand::NAME),
             'supportEmail' => $supportEmail,
             'registrationEnabled' => filter_var($body['registrationEnabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'googleLoginEnabled' => filter_var($body['googleLoginEnabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -197,7 +200,13 @@ trait AdminActions
     {
         $search = Sanitizer::cleanText($_GET['search'] ?? '', false, 120);
         $page = max(1, (int) ($_GET['page'] ?? 1));
-        Http::json(['success' => true, ...$this->admins->users($search, $page, 25)]);
+        $status = $_GET['status'] ?? '';
+        $verification = $_GET['verification'] ?? '';
+        if (!in_array($status, ['', 'active', 'suspended', 'disabled'], true)
+            || !in_array($verification, ['', 'verified', 'unverified'], true)) {
+            Http::json(['success' => false, 'message' => 'Choose a valid account status and verification filter.'], 422);
+        }
+        Http::json(['success' => true, ...$this->admins->users($search, $page, 25, $status, $verification)]);
     }
 
     private function adminCreateUserAccount(): never

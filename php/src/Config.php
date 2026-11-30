@@ -56,6 +56,10 @@ final class Config
         if (!preg_match('/^[a-z0-9][a-z0-9._-]{1,100}$/iD', $mochiModel)) {
             $mochiModel = MochiCoach::DEFAULT_MODEL;
         }
+        $mochiAgentModel = trim((string) $read('MOCHI_AGENT_OPENAI_MODEL', ''));
+        if (!preg_match('/^[a-z0-9][a-z0-9._-]{1,100}$/iD', $mochiAgentModel)) {
+            $mochiAgentModel = $mochiModel;
+        }
         $recaptchaScoreValue = filter_var(
             $read('RECAPTCHA_MIN_SCORE', '0.5'),
             FILTER_VALIDATE_FLOAT
@@ -82,8 +86,16 @@ final class Config
             'null', '' => 'none',
             default => $mailEncryption,
         };
+        $surface = DeploymentSurface::read($projectRoot);
+        $storagePath = trim((string) $read('APP_STORAGE_PATH', ''));
+        if ($surface !== 'combined') {
+            $storagePath = Storage::validateSharedPath($storagePath, $projectRoot);
+        }
         self::$values = [
             'app.env' => $appEnv,
+            'app.surface' => $surface,
+            'app.admin_url' => rtrim((string) $read('APP_ADMIN_URL', ''), '/'),
+            'app.storage_path' => $storagePath,
             'realtime.transport' => (string)$read('REALTIME_TRANSPORT','auto'),
             'realtime.pusher_app_id' => (string)$read('PUSHER_APP_ID',''),
             'realtime.pusher_key' => (string)$read('PUSHER_APP_KEY',''),
@@ -113,7 +125,7 @@ final class Config
             'recaptcha.secret_key' => trim((string) $read('RECAPTCHA_SECRET_KEY', '')),
             'recaptcha.min_score' => $recaptchaMinScore,
             'mail.from_email' => trim((string) $mailRead('MAIL_FROM_ADDRESS', 'MAIL_FROM_EMAIL')),
-            'mail.from_name' => trim((string) $read('MAIL_FROM_NAME', 'ReGen')),
+            'mail.from_name' => trim((string) $read('MAIL_FROM_NAME', Brand::PRODUCT)),
             'mail.reply_to' => trim((string) $read('MAIL_REPLY_TO', '')),
             'mail.transport' => strtolower(trim((string) $mailRead('MAIL_MAILER', 'MAIL_TRANSPORT', 'smtp'))),
             'mail.smtp_host' => trim((string) $mailRead('MAIL_HOST', 'SMTP_HOST')),
@@ -130,6 +142,11 @@ final class Config
             'openai.suggest_ip_minute_limit' => $aiSuggestIpMinuteLimit,
             'mochi.enabled' => filter_var($read('MOCHI_AI_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
             'mochi.model' => $mochiModel,
+            'mochi.agent_model' => $mochiAgentModel,
+            'mochi.public_lookup' => filter_var($read('MOCHI_PUBLIC_LOOKUP_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'mochi.agent_max_rounds' => max(2, min(4, (int) $read('MOCHI_AGENT_MAX_ROUNDS', 3))),
+            'mochi.agent_timeout_ms' => max(5000, min(26000, (int) $read('MOCHI_AGENT_TIMEOUT_MS', 26000))),
+            'mochi.agent_output_budget' => max(3200, min(12000, (int) $read('MOCHI_AGENT_OUTPUT_BUDGET', 8000))),
             'lookup.user_agent' => (string) $read(
                 'LOOKUP_USER_AGENT',
                 'ReGenByZeeke/1.0 (institution lookup)'

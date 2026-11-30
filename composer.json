@@ -1,6 +1,6 @@
 {
   "name": "zeeke/regen-resume-builder",
-  "description": "ReGen resume management, powered by Zeeke - PHP runtime",
+  "description": "Kerjayaku career workspace and administration portal",
   "type": "project",
   "license": "proprietary",
   "require": {
@@ -39,11 +39,17 @@
       "@php scripts/check-writing.php",
       "@php scripts/check-assistance.php",
       "@php scripts/check-mochi.php",
+      "@php scripts/check-mochi-agent.php --unit",
       "@php scripts/check-mail-config.php"
     ],
     "release": [
       "@check",
       "@php scripts/build-release.php"
+    ],
+    "release:split": [
+      "@php scripts/build-site-css.php",
+      "@php scripts/build-release.php --surface=candidate",
+      "@php scripts/build-release.php --surface=admin"
     ]
   }
 }

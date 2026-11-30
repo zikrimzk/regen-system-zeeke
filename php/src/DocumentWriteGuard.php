@@ -9,7 +9,7 @@ final class DocumentWriteGuard
     {
         $q=$db->prepare('SELECT generation FROM document_generations WHERE user_id=?');$q->execute([$userId]);return (int)$q->fetchColumn();
     }
-    public static function run(PDO $db,int $userId,callable $write): mixed
+    public static function run(PDO $db,int $userId,callable $write, bool $publish = true): mixed
     {
         $own=!$db->inTransaction();if($own)$db->beginTransaction();
         try {
@@ -20,7 +20,7 @@ final class DocumentWriteGuard
                 if(!ctype_digit($value)||(int)$value!==self::generation($db,$userId))throw new DocumentRecoveryConflict('Your documents were recovered after this editor was opened. Copy any unsaved writing, then reopen the document before saving.');
             }
             $result=$write();
-            (new RealtimeEvents($db))->publish('documents','user',$userId);
+            if ($publish) (new RealtimeEvents($db))->publish('documents','user',$userId);
             if($own)$db->commit();return $result;
         }catch(\Throwable $e){if($own&&$db->inTransaction())$db->rollBack();throw $e;}
     }

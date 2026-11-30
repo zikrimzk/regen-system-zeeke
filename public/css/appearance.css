@@ -163,7 +163,7 @@ input::placeholder,textarea::placeholder {color:var(--text-3);opacity:1}
 .user-workspace .danger-card {border-color:var(--danger-border)}.user-workspace .danger-card h2 {color:var(--danger)}
 .user-workspace .danger-warning {background:var(--danger-bg);border-color:var(--danger-border)}.user-workspace .danger-warning :is(strong,span) {color:var(--danger)}
 .user-workspace .btn-danger {background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
-.user-workspace :is(dialog,.account-confirm,.session-recovery,.pwa-dialog),.pwa-dialog {background:var(--surface);color:var(--text);border:1px solid var(--glass-rim);border-radius:24px;box-shadow:var(--shadow-lg)}
+.user-workspace :is(dialog:not(:where(.mochi-panel)),.account-confirm,.session-recovery,.pwa-dialog),.pwa-dialog {background:var(--surface);color:var(--text);border:1px solid var(--glass-rim);border-radius:24px;box-shadow:var(--shadow-lg)}
 dialog::backdrop {background:#0008;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .user-workspace :is(.settings-heading,.document-settings-dialog .settings-heading,.dashboard-preview-header,.dashboard-preview-toolbar,.final-preview-header) {background:var(--surface);color:var(--text)}
 .user-workspace :is(.preview-stage,.dashboard-preview-stage,.letter-preview-stage,.final-preview-stage) {background:var(--surface-2)}
@@ -193,6 +193,8 @@ dialog::backdrop {background:#0008;backdrop-filter:blur(8px);-webkit-backdrop-fi
 .quiet-page main .text-link {display:block;margin-top:12px}.quiet-page>footer {font-size:12px;color:var(--text-2);padding:24px;text-align:center}
 @keyframes surface-enter {from {opacity:0;transform:translateY(8px)}to {opacity:1;transform:none}}
 .workspace-main,.dashboard-content,.auth-card {animation:surface-enter 450ms var(--ease) both}
+/* These headings host Mochi, which needs viewport positioning and workspace stacking. */
+.dashboard-content,.template-page .workspace-main {animation:none}
 @media (max-width:980px) {.user-workspace .auth-body {gap:40px}.user-workspace #stepper-wrap {display:none}}
 @media (max-width:700px) {
   
@@ -299,7 +301,6 @@ dialog::backdrop {background:#0008;backdrop-filter:blur(8px);-webkit-backdrop-fi
 .session-tools{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px}.session-clear{border:0;background:none;font-size:13px;color:var(--text-2);min-height:44px;padding:8px 0}.session-clear:hover{color:var(--text)}.session-clear:disabled{opacity:.45;cursor:default}
 .session-pagination{display:flex;align-items:center;gap:12px}.session-pagination>span{font-size:12px;white-space:nowrap;color:var(--text-2)}.session-pagination button{width:40px;height:40px;border:1px solid var(--border);border-radius:50%;font-size:22px;color:var(--text);background:var(--surface-2)}.session-pagination button:disabled{opacity:.3;cursor:default}
 .session-feedback{font-size:12px;color:var(--text-2);line-height:1.6;margin-top:10px}.session-feedback:empty{display:none}
-.install-settings{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:18px}.install-settings>img{border-radius:15px;box-shadow:0 2px 8px #0002}.install-settings p{font-size:14px;color:var(--text-2);margin-top:6px}.install-settings small{font-size:12px;color:var(--text-2);display:block;margin-top:5px}
 /* FINAL REVIEW HAS ONE ADAPTIVE GRID; ITS SIDEBAR NEVER INHERITS TWO PHONE COLUMNS. */
 .user-workspace .final-layout{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);gap:24px;width:100%;max-width:1320px;margin:auto;align-items:start}
 .user-workspace .final-sidebar{display:flex;flex-direction:column;gap:20px;min-width:0;grid-template-columns:none}
@@ -322,7 +323,6 @@ dialog::backdrop {background:#0008;backdrop-filter:blur(8px);-webkit-backdrop-fi
 @media(max-width:560px){
  .user-workspace .identity-row{padding:18px 16px;grid-template-columns:36px minmax(0,1fr) auto;gap:12px}.user-workspace .identity-mark{width:36px;height:36px;font-size:16px}.user-workspace .identity-copy span{font-size:12px}.user-workspace .identity-row .settings-badge{font-size:11px;padding:5px 7px}
  .user-workspace .device-row{grid-template-columns:36px minmax(0,1fr);gap:12px;padding:18px 16px}.user-workspace .device-mark{width:36px;height:36px}.user-workspace .device-row .btn{grid-column:2;justify-self:start;margin:0;min-height:40px;padding:8px 16px}.user-workspace .device-copy strong{font-size:15px}.user-workspace .device-copy span{font-size:12px}.session-tools{flex-direction:column;align-items:stretch;gap:8px}.session-clear{text-align:left}.session-pagination{justify-content:space-between}.session-pagination button{width:44px;height:44px}
- .install-settings{grid-template-columns:44px minmax(0,1fr);gap:16px}.install-settings>img{width:44px;height:44px}.install-settings .btn{grid-column:1/-1;justify-self:start}.user-workspace .install-settings h2{font-size:20px}
  .user-workspace .settings-card{padding:24px 20px}.user-workspace .account-summary-meta{display:flex;align-items:center;justify-content:flex-start;gap:12px}
 }
 @media(prefers-reduced-transparency:reduce){:root{--popover-bg:var(--surface)}}
@@ -368,8 +368,8 @@ dialog::backdrop {background:#0008;backdrop-filter:blur(8px);-webkit-backdrop-fi
  body.builder-page{height:var(--app-viewport-bottom,100dvh);min-height:0}
  body.builder-page .builder-layout{height:calc(var(--app-viewport-bottom,100dvh) - var(--builder-header-height,var(--appbar-h)));min-height:0}
  body.user-workspace #step-content{scroll-padding-block:20px}
- body.user-workspace dialog[open]{max-height:calc(var(--app-visible-height,100dvh) - 24px);overscroll-behavior:contain}
- body.user-workspace[data-keyboard-open=true] dialog[open]{position:fixed;top:calc(var(--app-visual-top,0px) + 12px);bottom:auto;margin:0 auto}
+ body.user-workspace dialog[open]:not(:where(.mochi-panel)){max-height:calc(var(--app-visible-height,100dvh) - 24px);overscroll-behavior:contain}
+ body.user-workspace[data-keyboard-open=true] dialog[open]:not(:where(.mochi-panel)){position:fixed;top:calc(var(--app-visual-top,0px) + 12px);bottom:auto;margin:0 auto}
  body.user-workspace[data-keyboard-open=true] .nav-bar{padding-top:6px;padding-bottom:6px;row-gap:0}
  body.user-workspace[data-keyboard-open=true] :is(.form-textarea,.points-editor){max-height:clamp(104px,calc(var(--app-visible-height,100dvh) - 220px),220px);scroll-margin-block:16px}
 }
