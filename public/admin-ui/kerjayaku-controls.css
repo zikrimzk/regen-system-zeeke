@@ -1,0 +1,105 @@
+/* Kerjayaku Admin: settings layout and enhanced controls (see public/js/admin-enhance.js).
+   Settings read like a native preferences pane: each switch is a tile with its words on the left and the switch on
+   the right, and a group of switches sits two or three to a row on wide screens. */
+
+/* Switch tiles */
+.k-switch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--k-2); }
+.k-switch-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+.k-admin .k-switch-grid > label.k-check.form-switch, .k-sheet .k-switch-grid > label.k-check.form-switch {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--k-4);
+  min-height: 56px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--k-line);
+  border-radius: 10px;
+  background: var(--k-surface);
+  transition: border-color var(--k-quick) ease, background-color var(--k-quick) ease;
+}
+.k-switch-grid > label.k-check.form-switch:hover { border-color: var(--k-line-strong); background: var(--k-hover); }
+.k-switch-grid > label.k-check.form-switch:has(.form-check-input:focus-visible) { border-color: var(--k-focus); box-shadow: var(--k-focus-ring); }
+.k-switch-grid > label.k-check.form-switch:has(.form-check-input:disabled) { cursor: not-allowed; background: var(--k-surface-2); }
+.k-switch-grid > label.k-check.form-switch > span { flex: 1; min-width: 0; }
+.k-switch-grid > label.k-check.form-switch > span strong { display: block; color: var(--k-ink); font-size: var(--k-text-secondary); font-weight: var(--k-weight-medium); }
+.k-switch-grid > label.k-check.form-switch .k-muted { margin: 1px 0 0; font-size: 12.5px; line-height: 1.4; }
+:root[data-theme="dark"] .k-switch-grid > label.k-check.form-switch { background: var(--k-surface-2); }
+.k-sheet .k-switch-grid > label.k-check.form-switch { background: var(--k-surface-2); }
+
+/* Number stepper: [ − | 12 | + ] */
+.k-stepper { display: flex; align-items: stretch; width: 100%; max-width: 13rem; }
+.k-stepper > .k-step, .k-stepper > .form-control { min-height: var(--k-control); }
+.k-stepper > .form-control { flex: 1; min-width: 3.5rem; border-radius: 0; text-align: center; -moz-appearance: textfield; }
+.k-stepper > .form-control::-webkit-inner-spin-button, .k-stepper > .form-control::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.k-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  border: 1px solid var(--k-control-line);
+  background: var(--k-surface-2);
+  color: var(--k-ink-2);
+  cursor: pointer;
+  transition: background-color var(--k-quick) ease, color var(--k-quick) ease;
+}
+.k-step:first-child { border-inline-end: 0; border-radius: var(--k-radius-control) 0 0 var(--k-radius-control); }
+.k-step:last-child { border-inline-start: 0; border-radius: 0 var(--k-radius-control) var(--k-radius-control) 0; }
+.k-step svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.k-step:hover:not(:disabled) { background: var(--k-subtle); color: var(--k-ink); }
+.k-step:active:not(:disabled) { background: var(--k-line); }
+.k-step:disabled { color: var(--k-line-strong); cursor: not-allowed; }
+.k-stepper.is-disabled .k-step { background: var(--k-subtle); }
+.k-stepper:focus-within .k-step { border-color: var(--k-focus); }
+.k-num-input + .k-stepper, .k-stepper:has(.k-num-input) { max-width: 11rem; }
+
+/* Segmented choice that drives a short select */
+.form-select.k-proxied { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.k-segmented.k-choice { display: flex; width: fit-content; max-width: 100%; margin: 0; }
+.k-segmented.k-choice button { min-height: 30px; }
+.k-segmented.k-choice button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Text areas: a quiet count near the limit */
+.k-count-hint { display: block; margin-block-start: 4px; color: var(--k-muted); font-size: 11.5px; text-align: end; font-variant-numeric: tabular-nums; }
+.k-count-hint.is-near { color: var(--k-warning); }
+.k-admin textarea.form-control { min-height: 72px; resize: vertical; }
+
+/* Password reveal */
+.k-password { position: relative; }
+.k-password > .form-control { padding-inline-end: 40px; }
+.k-reveal { position: absolute; inset-block: 3px; inset-inline-end: 3px; display: grid; place-items: center; width: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--k-icon); cursor: pointer; }
+.k-reveal:hover { background: var(--k-subtle); color: var(--k-ink); }
+.k-reveal:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 0; }
+.k-reveal svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.k-reveal[aria-pressed="true"] { color: var(--k-accent-ink); }
+
+/* Client pages */
+.k-table tr[data-k-page-hidden] { display: none !important; }
+.k-client-pager { padding: var(--k-3) var(--k-4); }
+
+/* Page forms: once something changes, the save bar floats at the bottom so it is never missed. */
+form.is-dirty > .k-page-actions {
+  position: sticky;
+  bottom: var(--k-4);
+  z-index: 5;
+  justify-content: flex-end;
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 8px 8px 8px var(--k-4);
+  border-radius: 12px;
+  background: var(--k-surface);
+  box-shadow: var(--k-shadow-menu);
+  animation: k-float-in var(--k-standard) var(--k-spring);
+}
+form.is-dirty > .k-page-actions::before { content: attr(data-unsaved); align-self: center; margin-inline-end: var(--k-2); color: var(--k-muted); font-size: 13px; }
+@keyframes k-float-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Settings pages: one readable column with cards that do not stretch across a wide screen. */
+.admin-view > form.k-stack.k-narrow { max-width: 880px; }
+
+@media (max-width: 767.98px) {
+  .k-switch-grid { grid-template-columns: minmax(0, 1fr); }
+  .k-stepper { max-width: none; }
+  form.is-dirty > .k-page-actions { width: auto; margin-inline: 0; bottom: max(var(--k-3), env(safe-area-inset-bottom)); }
+}

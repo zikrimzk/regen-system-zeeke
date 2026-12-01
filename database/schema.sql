@@ -456,6 +456,7 @@ CREATE TABLE IF NOT EXISTS user_feedback (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_feedback_submission (user_id,submission_key),
   INDEX idx_feedback_report (created_at,rating),
+  INDEX idx_feedback_status (status),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS feedback_rewards (
@@ -532,6 +533,7 @@ CREATE TABLE IF NOT EXISTS security_incidents (
   updated_by INT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_security_incident_status (status),
   FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

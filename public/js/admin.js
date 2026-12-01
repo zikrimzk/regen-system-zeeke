@@ -489,11 +489,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     alertRead=(async()=>{
       const response=await api('/api/admin/alerts');if(!response.success)return;
       for(const badge of document.querySelectorAll('#admin-alert-count,#admin-sidebar-alert-count')){badge.hidden=!response.unread;badge.textContent=response.unread>99?'99+':String(response.unread);}
-      document.getElementById('admin-alerts-button')?.setAttribute('aria-label',`Notifications, ${response.unread} unread`);
+      document.getElementById('admin-alerts-button')?.setAttribute('aria-label',ReGenText.get('nav.notifications','Notifications')+(response.unread?', '+ReGenText.get('shell.unread','{count} unread').replace('{count}',response.unread):''));
       const latest=response.items[0]?.id||0;
       if(latestAlertId!==null&&Number(latest)>Number(latestAlertId)){
         const item=response.items[0];
-        if(response.preferences.in_app_enabled&&window.ReGenLive?.isLeader!==false)toast(item.title,item.body,'warning',8000);
+        if(response.preferences.in_app_enabled&&window.ReGenLive?.isLeader!==false&&!notePanelOpen())toast(item.title,item.body,'info',8000);
+        // A new notification: the bell rings once and an open panel shows it straight away.
+        const bell=document.getElementById('admin-alerts-button');bell?.classList.remove('is-ringing');void bell?.offsetWidth;bell?.classList.add('is-ringing');
+        if(notePanelOpen())renderNotePanel();
         if(window.ReGenLive?.isLeader!==false&&response.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification('Kerjayaku administration',{body:item.title,tag:'regen-admin-'+item.id});
         if(activeView==='alerts')modules.views.alerts();
       }
@@ -520,7 +523,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     access = window.ReGenAdminAccess({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin});
     Object.assign(modules.views, access.views);
     const shared={root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp,refreshAlerts:alertChanged};
-    Object.assign(modules.views, window.ReGenAdminSettings(shared).views, window.ReGenAdminAccount(shared).views);
+    const account = window.ReGenAdminAccount(shared);
+    Object.assign(modules.views, window.ReGenAdminSettings(shared).views, account.views); modules.notePanel = account.panel;
     const sales = window.ReGenAdminSales(shared);
     Object.assign(modules.views, sales.views); modules.userPackages = sales.userPackages;
     Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);
@@ -535,7 +539,31 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
   }
-  document.getElementById('admin-alerts-button')?.addEventListener('click',()=>show('alerts', true));
+  // Notification panel under the bell: the latest items, live, with a link to the full inbox.
+  const bellButton = document.getElementById('admin-alerts-button');
+  const notePanel = document.getElementById('k-note-panel');
+  function notePanelOpen() { return notePanel && !notePanel.hidden; }
+  function closeNotePanel(returnFocus = false) {
+    if (!notePanelOpen()) return;
+    notePanel.hidden = true;
+    bellButton.setAttribute('aria-expanded', 'false');
+    if (returnFocus) bellButton.focus();
+  }
+  async function renderNotePanel() {
+    if (!modules.notePanel) return;
+    if (!notePanel.firstElementChild) notePanel.innerHTML = '<div class="k-note-panel-loading" role="status"><span></span><span></span><span></span></div>';
+    await modules.notePanel(notePanel, () => closeNotePanel());
+  }
+  bellButton?.addEventListener('click', () => {
+    if (notePanelOpen()) return closeNotePanel();
+    shellUI?.closeMenus();
+    notePanel.hidden = false;
+    bellButton.setAttribute('aria-expanded', 'true');
+    renderNotePanel().then(() => notePanel.querySelector('a, button:not([hidden])')?.focus({preventScroll: true}));
+  });
+  notePanel?.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeNotePanel(true); } });
+  document.addEventListener('pointerdown', event => { if (notePanelOpen() && !notePanel.contains(event.target) && !bellButton.contains(event.target)) closeNotePanel(); });
+
   // Command menu entries: only pages this administrator can open, and actions the shell can really perform.
   const iconFor = view => {
     const link = document.querySelector(`#k-nav [data-view="${CSS.escape(view)}"]`);

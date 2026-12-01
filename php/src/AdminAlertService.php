@@ -49,20 +49,22 @@ final class AdminAlertService
         }
     }
 
-    public function inbox(array $admin,int $page=1): array
+    /** One page of the inbox. total is the size of the list being paged (everything, or unread only); all counts everything. */
+    public function inbox(array $admin,int $page=1,bool $unreadOnly=false): array
     {
         $modules = $this->inboxModules($admin);
-        if (!$modules) return ['items'=>[], 'unread'=>0, 'total'=>0,'page'=>1,'pageSize'=>20,'preferences'=>$this->preferences((int)$admin['id'])];
+        if (!$modules) return ['items'=>[], 'unread'=>0, 'all'=>0, 'total'=>0,'page'=>1,'pageSize'=>20,'preferences'=>$this->preferences((int)$admin['id'])];
         $placeholders = implode(',', array_fill(0,count($modules),'?'));
         $params = [(int)$admin['id'], ...$modules];
         $page=max(1,$page);
-        $query = $this->db->prepare('SELECT id,module,title,body,read_at,created_at FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.') ORDER BY id DESC LIMIT 20 OFFSET '.min(100000,($page-1)*20));
+        $query = $this->db->prepare('SELECT id,module,title,body,read_at,created_at FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.')'.($unreadOnly?' AND read_at IS NULL':'').' ORDER BY id DESC LIMIT 20 OFFSET '.min(100000,($page-1)*20));
         $query->execute($params);
-        $count = $this->db->prepare('SELECT COUNT(*) FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.') AND read_at IS NULL');
+        // Both counts in one pass over the same rows.
+        $count = $this->db->prepare('SELECT COUNT(*) AS all_count, COALESCE(SUM(read_at IS NULL),0) AS unread_count FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.')');
         $count->execute($params);
-        $items=$query->fetchAll();$unread=(int)$count->fetchColumn();
-        $count=$this->db->prepare('SELECT COUNT(*) FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.')');$count->execute($params);
-        return ['items'=>$items,'unread'=>$unread,'total'=>(int)$count->fetchColumn(),'page'=>$page,'pageSize'=>20,'preferences'=>$this->preferences((int)$admin['id'])];
+        $counts = $count->fetch() ?: ['all_count'=>0,'unread_count'=>0];
+        $unread=(int)$counts['unread_count'];$all=(int)$counts['all_count'];
+        return ['items'=>$query->fetchAll(),'unread'=>$unread,'all'=>$all,'total'=>$unreadOnly?$unread:$all,'page'=>$page,'pageSize'=>20,'preferences'=>$this->preferences((int)$admin['id'])];
     }
 
     public function read(int $adminId,?int $id=null): void

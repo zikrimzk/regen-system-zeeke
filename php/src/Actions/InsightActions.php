@@ -82,7 +82,7 @@ trait InsightActions
             }
             if ($path==='/api/admin/alerts' && $method==='GET') {
                 (new AdminAlertService($this->db))->detect();
-                Http::json(['success'=>true,...(new AdminAlertService($this->db))->inbox($this->admins->findById(Session::adminId()),(int)($_GET['page']??1))]);
+                Http::json(['success'=>true,...(new AdminAlertService($this->db))->inbox($this->admins->findById(Session::adminId()),(int)($_GET['page']??1),($_GET['filter']??'')==='unread')]);
             }
             if ($path==='/api/admin/alerts/read' && $method==='POST') { $body=Http::jsonBody();(new AdminAlertService($this->db))->read(Session::adminId(),isset($body['id'])?(int)$body['id']:null);Http::json(['success'=>true]); }
             if ($path==='/api/admin/alerts' && $method==='DELETE') {

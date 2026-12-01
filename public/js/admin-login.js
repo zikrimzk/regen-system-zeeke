@@ -34,7 +34,7 @@
   const showStep = which => {
     passwordForm.hidden = which !== 'password';
     codeForm.hidden = which !== 'code';
-    welcome.hidden = which === 'code';
+    if (welcome) welcome.hidden = which === 'code';
     title.textContent = which === 'code' ? title.dataset.codeTitle : signInTitle;
     setStep(which === 'code' ? 2 : 1);
     if (which === 'code') { codeForm.reset(); code.focus(); }

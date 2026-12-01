@@ -9,17 +9,19 @@
   <title>{{i18n.admin.brand}} | {{BRAND_NAME}}</title>
   <link rel="icon" href="/img/app-icon-192.png" type="image/png">
   <script src="/js/theme.js?v=20261105r15"></script>
-  <script src="/admin-ui/admin-shell.js?v=r9"></script>
+  <script src="/admin-ui/admin-shell.js?v=r10"></script>
   <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/admin-ui/bootstrap.min.css?v=5.3.2">
   <link rel="stylesheet" href="/css/main.css?v=20261105r15">
   <link rel="stylesheet" href="/css/privacy.css?v=20261105r15">
   <link rel="stylesheet" href="/css/campaigns.css">
   <link rel="stylesheet" href="/css/support-attachments.css">
-  <link rel="stylesheet" href="/css/k-tokens.css?v=r9">
-  <link rel="stylesheet" href="/admin-ui/kerjayaku-admin.css?v=r9">
-  <link rel="stylesheet" href="/admin-ui/kerjayaku-components.css?v=r9">
-  <link rel="stylesheet" href="/admin-ui/kerjayaku-overview.css?v=r9">
+  <link rel="stylesheet" href="/css/k-tokens.css?v=r10">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-admin.css?v=r10">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-components.css?v=r10">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-overview.css?v=r10">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-controls.css?v=r11">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-notifications.css?v=r11">
   <script src="/js/privacy.js?v=20261105r15" defer></script>
 </head>
 <body class="admin-page k-admin">
@@ -89,7 +91,10 @@
               </div>
             </div>
           </div>
-          <button type="button" class="k-icon-button k-alerts" id="admin-alerts-button" aria-label="{{i18n.nav.notifications}}" title="{{i18n.nav.notifications}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="k-count" id="admin-alert-count" hidden></span></button>
+          <div class="k-menu-anchor">
+          <button type="button" class="k-icon-button k-alerts" id="admin-alerts-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="k-note-panel" aria-label="{{i18n.nav.notifications}}" title="{{i18n.nav.notifications}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="k-count" id="admin-alert-count" hidden></span></button>
+            <div class="k-menu k-note-panel" id="k-note-panel" role="dialog" aria-label="{{i18n.nav.notifications}}" hidden></div>
+          </div>
         </div>
       </header>
 
@@ -136,7 +141,7 @@
   <script src="/js/campaigns.js"></script>
   <script src="/js/support-attachments.js"></script>
   <script src="/js/admin-kit.js"></script>
-  <script src="/js/admin-access.js?v=r9"></script>
+  <script src="/js/admin-access.js?v=r10"></script>
   <script src="/js/admin-activity.js"></script>
   <script src="/js/admin-users.js"></script>
   <script src="/js/admin-pricing.js"></script>
@@ -144,12 +149,13 @@
   <script src="/js/admin-email.js"></script>
   <script src="/js/admin-product.js"></script>
   <script src="/js/admin-care.js"></script>
-  <script src="/js/admin-reports.js?v=r9"></script>
+  <script src="/js/admin-reports.js?v=r10"></script>
   <script src="/js/admin-settings.js"></script>
   <script src="/js/admin-account.js"></script>
   <script src="/js/admin-sales.js"></script>
-  <script src="/js/admin-shell-ui.js?v=r9"></script>
-  <script src="/js/admin.js?v=r9"></script>
+  <script src="/js/admin-shell-ui.js?v=r10"></script>
+  <script src="/js/admin-enhance.js?v=r10"></script>
+  <script src="/js/admin.js?v=r11"></script>
   <script src="/js/ui.js?v=20261105r15" defer></script>
   <script src="/js/mobile-viewport.js?v=20261105r15" defer></script>
 </body>

@@ -118,6 +118,37 @@ used the old design.
   logo, because its sandboxed frame cannot load remote images.
 - **Release.** `css/k-tokens.css` is added to the admin-surface style allow-list.
 
+## R3 settings, controls, notifications (same date)
+
+- **Sign-in:** a minimal internal form (one card, logo, "Administration" label, fields). Browser autofill keeps the field colours.
+- **Maintenance:** a plain status page. It has a thin "checking" line, a pulsing status, a details list (status,
+  expected back, your work) and English and Malay copy. The estimate row now shows only the Malaysia time.
+- **Settings layout and controls** (`public/js/admin-enhance.js`, `admin-ui/kerjayaku-controls.css`). These are
+  presentation only, so the native controls stay the source of truth:
+  - Runs of switches become setting tiles (words left, switch right), 2–3 per row on wide screens.
+  - Number fields get − / + steppers that respect min, max, step and disabled.
+  - Selects with 2–4 short options get a segmented control that drives the select.
+  - Text areas grow with their content and show a count near the limit.
+  - Password fields get a show/hide button.
+  - On page forms, the save bar floats with "Unsaved changes" once something changes.
+- **Table pages:** tables longer than 15 rows are paged on the client (Previous/Next, "1–15 of 22"). Rows a module
+  filters out are not counted. Tables the server already pages are left alone. All rows still load on first
+  request, so the server payload is unchanged for those tables.
+- **Notifications:**
+  - The bell opens a live panel with the latest six, mark-all-read and "View all". A new notification rings the bell
+    and refreshes an open panel.
+  - The inbox is grouped by day, with All/Unread filters, area icons, relative times and hover actions.
+  - `GET /api/admin/alerts?filter=unread` is supported, and both counts come from one query.
+- **Database:** `040_admin_queue_indexes.sql` (additive) indexes `user_feedback.status` and
+  `security_incidents.status` for the navigation badge counts. It is mirrored in `schema.sql`.
+  **It must be applied to each database.**
+- **QA (signed in):**
+  - AI usage, My profile, Mochi, Feature availability (paging with filter), the bell panel and the inbox were
+    checked in light and dark. The inbox items were shown with sample data injected in the browser only.
+  - All 33 pages were swept at 1024px with no errors, clipping or wrapped buttons.
+  - Phone widths remain unverified while signed in. The emulator changes the user agent, which ends the bound
+    session.
+
 ## Remaining work (next phases)
 - Per-module composition passes. Each module still uses its A2–A11 layout. The next passes should redesign them one
   module at a time, in this order: Users and profile, Support, Pricing, Email, System settings, Security and Health,

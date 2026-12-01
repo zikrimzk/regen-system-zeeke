@@ -42,10 +42,10 @@ final class MaintenanceController
         if ($date) {
             $time = new \DateTimeImmutable($date, new \DateTimeZone('UTC'));
             $local = $time->setTimezone(new \DateTimeZone('Asia/Kuala_Lumpur'));
-            $label = InterfaceText::text($state['estimatedAt'] ? 'maint.estimated' : 'maint.scheduled');
+            // The page labels the row ("Expected back"); the value is the Malaysia time alone.
             $estimate = InterfaceText::language() === 'ms'
-                ? $label . ' ' . $local->format('j/n/Y, g:i a') . ' waktu Malaysia'
-                : $label . ' ' . $local->format('j M Y, g:i a') . ' MYT';
+                ? $local->format('j/n/Y, g:i a') . ' waktu Malaysia'
+                : $local->format('j M Y, g:i a') . ' MYT';
         }
         PageRenderer::render($root, 'maintenance.html', [
             '<html lang="en" data-k-system>' => '<html lang="' . self::localised($state)['language'] . '" data-k-system>',

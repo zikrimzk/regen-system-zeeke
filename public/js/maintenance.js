@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     document.getElementById('maintenance-title').textContent=malay?state.titleMs:state.title;
     document.getElementById('maintenance-message').textContent=malay?state.messageMs:state.message;
     const estimate=document.getElementById('maintenance-estimate');const when=state.estimatedAt||state.endsAt;estimate.hidden=!when;
-    if(when)estimate.querySelector('span').textContent=(state.estimatedAt?document.body.dataset.estimated:document.body.dataset.scheduled)+' '+date(when);
+    if(when)estimate.querySelector('span').textContent=date(when);
     if (!state.active && !preview) {
       const destination = document.body.dataset.returnTo || '/dashboard';
       const returnPath = destination.split('?')[0];
