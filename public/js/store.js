@@ -88,8 +88,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const label = feature.key === 'templates'
           ? (feature.tiers || ['basic', 'premium']).map(tier => t('commerce.' + tier)).join(' + ') + ' · ' + t('nav.templates')
           : feature.name;
-        const remaining = feature.remaining === null ? (feature.unlimited ? safe(t('commerce.unlimited')) : copy('included'))
-          : copy('usesLeft', {left: number(feature.remaining), total: number(feature.included)});
+        const remaining = feature.expired ? safe(window.ReGenText?.get('commerce.featureEnded', 'Ended') || 'Ended')
+          : feature.remaining === null ? (feature.unlimited ? safe(t('commerce.unlimited')) : copy('included'))
+          : copy('usesLeft', {left: number(feature.remaining), total: number(feature.included)})
+            + (feature.reset ? ' <small>' + safe(window.ReGenText?.get('commerce.resets_' + feature.reset, {day:'resets daily',week:'resets weekly',month:'resets monthly'}[feature.reset]) || '') + '</small>' : '');
         return `<li><span>${safe(label)}</span><strong>${remaining}</strong></li>`;
       }).join('');
       return `<article class="token-owned"><div><h3>${safe(grant.package_name)}</h3>

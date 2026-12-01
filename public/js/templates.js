@@ -67,7 +67,8 @@ window.ReGenTemplates = (() => {
       const packageFeature = createLocked ? 'resume_create' : 'templates';
       const cost = Number(access.cost || 0) + (creating && price?.accessState === 'token_fallback' ? Number(price.cost) : 0);
       const alreadyApplied = !creating && access.state === 'current';
-      if (alreadyApplied) return '';
+      // Turned off by an administrator: packages would not help, so no store link (the card shows why).
+      if (alreadyApplied || access.state === 'blocked') return '';
       const label = creating ? text('studio.templateCreate','Create resume') : text('studio.templateUse','Use design');
       const actionLabel = busy ? text('studio.templateApplying','Applying…') : cost ? label + ' (' + cost + ' Coin)' : label;
       return blocked

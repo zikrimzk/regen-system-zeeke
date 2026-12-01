@@ -362,9 +362,88 @@ window.ReGenAdminUsers = context => {
   }
 
   function packagesPanel(panel, u) {
-    panel.innerHTML = `<div class="k-legacy-panel"></div><section class="card custom-card" data-bonus><div class="card-body"><p class="k-muted">${safe(t('loading'))}</p></div></section>`;
+    panel.innerHTML = `<section class="card custom-card" data-access><div class="card-body"><p class="k-muted">${safe(t('loading'))}</p></div></section><div class="k-legacy-panel"></div><section class="card custom-card" data-bonus><div class="card-body"><p class="k-muted">${safe(t('loading'))}</p></div></section>`;
+    accessSection(panel.querySelector('[data-access]'), u);
     if (typeof context.userPackages === 'function') context.userPackages(panel.querySelector('.k-legacy-panel'), {id: u.id, email: u.email});
     bonusSection(panel.querySelector('[data-bonus]'), u);
+  }
+
+  // A5: give one feature directly, or turn a feature off for this account only.
+  async function accessSection(card, u) {
+    const data = await api(`/api/admin/users/${u.id}/blocks`);
+    if (!card.isConnected) return;
+    if (!data.success) { card.innerHTML = `<div class="card-body"><p>${safe(data.message)}</p></div>`; return; }
+    const manage = context.can('users.packages');
+    card.innerHTML = `<div class="card-header k-card-head"><div><h2 class="card-title">${safe(t('featureAccess'))}</h2><p class="k-muted">${safe(t('featureAccessHelp'))}</p></div>
+      <div class="k-actions">${context.can('pricing.view') ? `<a class="btn btn-secondary" href="/admin/accesscheck?user=${u.id}" data-check>${safe(t('checkAccess'))}</a>` : ''}
+      ${manage ? `<button type="button" class="btn btn-secondary" data-give>${safe(t('giveAccess'))}</button><button type="button" class="btn btn-secondary" data-block>${safe(t('turnOff'))}</button>` : ''}</div></div>
+      <div class="card-body">${data.items.length ? `<ul class="k-list" aria-label="${safe(t('turnedOffList'))}">${data.items.map(b => `<li><div><strong>${safe(b.name)}</strong> ${badge(t('turnedOff'), 'danger')}<p class="k-muted">${safe(b.reason)} · ${safe(b.expiresAt ? t('untilDate', {date: formatDate(b.expiresAt)}) : t('untilTurnedOn'))}${b.createdBy ? ' · ' + safe(b.createdBy) : ''}</p></div>
+        ${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-unblock="${safe(b.key)}">${safe(t('turnOn'))}</button>` : ''}</li>`).join('')}</ul>` : `<p class="k-muted">${safe(t('noTurnedOff'))}</p>`}</div>`;
+    card.querySelector('[data-check]')?.addEventListener('click', event => { if (event.button || event.metaKey || event.ctrlKey) return; event.preventDefault(); history.pushState(null, '', '/admin/accesscheck?user=' + u.id); show('accesscheck'); });
+    card.querySelectorAll('[data-unblock]').forEach(button => button.onclick = () => openConfirmation({
+      title: t('turnOnTitle', {name: data.items.find(b => b.key === button.dataset.unblock)?.name || ''}), message: t('turnOnMessage'), submitLabel: t('turnOn'), type: 'standard',
+      onConfirm: async () => {
+        const result = await api(`/api/admin/users/${u.id}/blocks/${button.dataset.unblock}`, {method: 'DELETE'});
+        if (!result.success) throw new Error(result.message || t('failed'));
+        toast(t('turnedOn')); accessSection(card, u);
+      }}));
+    const options = list => list.map(f => `<option value="${safe(f.key)}">${safe(f.name)}</option>`).join('');
+    card.querySelector('[data-block]')?.addEventListener('click', () => {
+      const form = document.createElement('form');
+      form.className = 'k-stack'; form.noValidate = true;
+      form.innerHTML = `<p class="k-muted">${safe(t('turnOffHelp'))}</p>
+        <div><label class="form-label" for="k-b-feature">${safe(t('feature'))}</label><select class="form-select" id="k-b-feature" name="feature" required>${options(data.blockable.filter(f => !data.items.some(b => b.key === f.key)))}</select></div>
+        <div><label class="form-label" for="k-b-days">${safe(t('forHowLong'))} <span class="k-muted">${safe(t('optional'))}</span></label><input class="form-control" id="k-b-days" name="days" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="${safe(t('untilTurnedOn'))}"><p class="k-muted">${safe(t('daysHelp'))}</p></div>
+        <div><label class="form-label" for="k-b-reason">${safe(t('reason'))}</label><input class="form-control" id="k-b-reason" name="reason" maxlength="300" required minlength="5" placeholder="${safe(t('blockReasonExample'))}"></div>
+        <p class="k-error" role="alert"></p><div class="k-actions"><button type="button" class="btn btn-secondary" data-cancel>${safe(t('cancel'))}</button><button class="btn btn-danger" type="submit">${safe(t('turnOff'))}</button></div>`;
+      const view = sheet(t('turnOffTitle', {name: u.firstName || u.email}), form, {compact: true});
+      form.querySelector('[data-cancel]').onclick = view.requestClose;
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const error = form.querySelector('.k-error');
+        if (form.reason.value.trim().length < 5) { error.textContent = t('reasonShort'); form.reason.focus(); return; }
+        const button = form.querySelector('[type=submit]'); button.disabled = true;
+        const result = await api(`/api/admin/users/${u.id}/blocks`, {method: 'POST', body: JSON.stringify({feature: form.feature.value, reason: form.reason.value, days: form.days.value === '' ? null : Number(form.days.value)})});
+        button.disabled = false;
+        if (!result.success) { error.textContent = result.message || t('failed'); return; }
+        view.close(); toast(t('turnedOffToast')); accessSection(card, u);
+      };
+    });
+    card.querySelector('[data-give]')?.addEventListener('click', () => {
+      const form = document.createElement('form');
+      form.className = 'k-stack'; form.noValidate = true;
+      form.innerHTML = `<p class="k-muted">${safe(t('giveHelp'))}</p>
+        <div><label class="form-label" for="k-g-feature">${safe(t('feature'))}</label><select class="form-select" id="k-g-feature" name="feature" required>${options([{key: 'templates', name: t('templateDesigns')}, ...data.blockable.filter(f => f.key !== 'templates')])}</select></div>
+        <div class="k-tiers" data-tiers hidden>${['basic', 'premium'].map(tier => `<label class="form-check k-check"><input class="form-check-input" type="checkbox" name="tier" value="${tier}" checked> <span>${safe(t('tier_' + tier))}</span></label>`).join('')}</div>
+        <div class="k-grid-2"><div><label class="form-label" for="k-g-uses">${safe(t('uses'))} <span class="k-muted">${safe(t('optional'))}</span></label><input class="form-control" id="k-g-uses" name="uses" type="number" inputmode="numeric" min="1" max="10000" step="1" placeholder="${safe(t('unlimited'))}"></div>
+        <div><label class="form-label" for="k-g-reset">${safe(t('resets'))}</label><select class="form-select" id="k-g-reset" name="reset" disabled>${['', 'day', 'week', 'month'].map(r => `<option value="${r}">${safe(t('reset_' + (r || 'never')))}</option>`).join('')}</select></div></div>
+        <div><label class="form-label" for="k-g-days">${safe(t('forHowLong'))} <span class="k-muted">${safe(t('optional'))}</span></label><input class="form-control" id="k-g-days" name="days" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="${safe(t('noExpiry'))}"><p class="k-muted">${safe(t('daysHelp'))}</p></div>
+        <div><label class="form-label" for="k-g-reason">${safe(t('reason'))}</label><input class="form-control" id="k-g-reason" name="reason" maxlength="300" required minlength="5" placeholder="${safe(t('giveReasonExample'))}"></div>
+        <p class="k-error" role="alert"></p><div class="k-actions"><button type="button" class="btn btn-secondary" data-cancel>${safe(t('cancel'))}</button><button class="btn btn-primary" type="submit">${safe(t('giveAccess'))}</button></div>`;
+      const view = sheet(t('giveTitle', {name: u.firstName || u.email}), form, {compact: true});
+      form.querySelector('[data-cancel]').onclick = view.requestClose;
+      const sync = () => {
+        const templates = form.feature.value === 'templates';
+        form.querySelector('[data-tiers]').hidden = !templates;
+        form.reset.disabled = templates || form.uses.value === '';
+        if (form.reset.disabled) form.reset.value = '';
+      };
+      form.addEventListener('change', sync); form.uses.addEventListener('input', sync); sync();
+      const reference = crypto.randomUUID();
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const error = form.querySelector('.k-error');
+        if (form.reason.value.trim().length < 5) { error.textContent = t('reasonShort'); form.reason.focus(); return; }
+        const tiers = [...form.querySelectorAll('input[name="tier"]:checked')].map(box => box.value);
+        if (form.feature.value === 'templates' && !tiers.length) { error.textContent = t('chooseTier'); return; }
+        const button = form.querySelector('[type=submit]'); button.disabled = true;
+        const result = await api(`/api/admin/users/${u.id}/feature-access`, {method: 'POST', body: JSON.stringify({feature: form.feature.value, uses: form.uses.value === '' ? null : Number(form.uses.value),
+          reset: form.reset.value || null, days: form.days.value === '' ? null : Number(form.days.value), templateTiers: tiers, reason: form.reason.value, reference})});
+        button.disabled = false;
+        if (!result.success) { error.textContent = result.message || t('failed'); return; }
+        view.close(); toast(t('accessGiven'), t('accessGivenHelp')); packagesPanel(card.parentElement, u);
+      };
+    });
   }
 
   async function bonusSection(card, u, page = 1) {

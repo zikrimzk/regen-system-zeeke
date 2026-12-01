@@ -64,7 +64,7 @@ const Api = (() => {
       }
       if(data.code==='MAINTENANCE_MODE')location.replace('/maintenance?returnTo='+encodeURIComponent(location.pathname+location.search));
       if(res.status===402&&data.code==='TOKEN_ACCESS_REQUIRED'&&tokenAttempt<3&&window.ReGenTokens){clearTimeout(timer);if(await window.ReGenTokens.authorize(data))return _request(url,{timeoutMs,signal,...options},tokenAttempt+1);}
-      if(res.status===403&&['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED'].includes(data.code)&&window.ReGenTokens?.showAccess){clearTimeout(timer);await window.ReGenTokens.showAccess(data);window.ReGenTokens.refresh();}
+      if(res.status===403&&['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED','FEATURE_BLOCKED'].includes(data.code)&&window.ReGenTokens?.showAccess){clearTimeout(timer);await window.ReGenTokens.showAccess(data);window.ReGenTokens.refresh();}
       if (typeof data.csrfToken === 'string' && data.csrfToken) csrfToken = data.csrfToken;
       if (Number.isInteger(data.documentGeneration)) documentGeneration = data.documentGeneration;
       if (res.ok && data.success && method!=='GET' && /\/(?:ai-assist|ai-suggest|ats-review|photo|title)$|^\/api\/cover-letters$|^\/api\/dashboard$/.test(url)) window.dispatchEvent(new CustomEvent('regen:priced-action-completed'));
@@ -248,7 +248,7 @@ const Api = (() => {
         if (res.status === 402 && details.code === 'TOKEN_ACCESS_REQUIRED' && window.ReGenTokens) {
           return {success:false,handled:true};
         }
-        if(['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED'].includes(details.code)&&window.ReGenTokens?.showAccess)return {success:false,handled:true,message:details.message};
+        if(['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED','FEATURE_BLOCKED'].includes(details.code)&&window.ReGenTokens?.showAccess)return {success:false,handled:true,message:details.message};
         throw new Error(details.message || 'PDF download failed. Please try again.');
       }
       if (!res.headers.get('content-type')?.includes('application/pdf')) throw new Error('The server did not return a PDF. Please try again.');

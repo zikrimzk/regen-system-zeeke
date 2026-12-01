@@ -48,7 +48,11 @@ window.ReGenCommerce=(()=>{
         return `<li><span aria-hidden="true">✓</span>${safe(label)} · ${safe(tiers)}</li>`;
       }
       const cap = uses === null ? (prices[key]?.packageMetered ? text('unlimited', 'Unlimited') + ' ' : '') : number(uses) + ' × ';
-      return `<li><span aria-hidden="true">✓</span>${safe(cap + (prices[key]?.name || key.replaceAll('_',' ')))}</li>`;
+      // Per-feature rules: a limit that resets, and a feature valid for fewer days than the package.
+      const rule = (item.feature_rules || {})[key] || {};
+      const extra = [rule.reset ? text('reset_' + rule.reset, {day:'per day',week:'per week',month:'per month'}[rule.reset]) : '',
+        rule.days ? text('forDays', 'for {count} days', {count:number(rule.days)}) : ''].filter(Boolean).join(', ');
+      return `<li><span aria-hidden="true">✓</span>${safe(cap + (prices[key]?.name || key.replaceAll('_',' ')))}${extra ? ' <small>' + safe(extra) + '</small>' : ''}</li>`;
     });
     if (tokens) {
       const saved = text('savedCount', '{count} saved Coin', {count:number(tokens)});

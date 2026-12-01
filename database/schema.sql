@@ -693,6 +693,7 @@ CREATE TABLE IF NOT EXISTS token_packages (
   card_layout VARCHAR(12) NOT NULL DEFAULT 'hero',
   coin_color VARCHAR(12) NOT NULL DEFAULT 'emerald',
   features_json JSON NULL,
+  feature_rules JSON NULL,
   validity_days INT UNSIGNED NULL,
   compare_price_minor INT UNSIGNED NULL,
   promotion_starts_at DATETIME NULL,
@@ -780,6 +781,8 @@ CREATE TABLE IF NOT EXISTS package_entitlements (
   template_tiers JSON NULL,
   included_uses INT UNSIGNED NULL,
   enabled TINYINT(1) NOT NULL DEFAULT 1,
+  reset_period VARCHAR(5) NULL,
+  expires_at DATETIME NULL,
   UNIQUE KEY idx_grant_feature (grant_id,feature_key),
   FOREIGN KEY (grant_id) REFERENCES package_grants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -833,6 +836,7 @@ CREATE TABLE IF NOT EXISTS user_template_library (
   user_id INT NOT NULL,
   template_id VARCHAR(40) NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  source VARCHAR(12) NOT NULL DEFAULT 'legacy',
   PRIMARY KEY (user_id,template_id),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1005,4 +1009,27 @@ CREATE TABLE IF NOT EXISTS user_segments (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL,
   FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin v3 phase A5: template prices and per-user feature blocks.
+CREATE TABLE IF NOT EXISTS template_prices (
+  template_id VARCHAR(40) NOT NULL PRIMARY KEY,
+  mode VARCHAR(12) NOT NULL DEFAULT 'standard',
+  coin_cost INT UNSIGNED NOT NULL DEFAULT 0,
+  version INT NOT NULL DEFAULT 0,
+  updated_by INT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_feature_blocks (
+  user_id INT NOT NULL,
+  feature_key VARCHAR(50) NOT NULL,
+  reason VARCHAR(300) NOT NULL,
+  expires_at DATETIME NULL,
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, feature_key),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

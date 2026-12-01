@@ -16,10 +16,10 @@ window.ReGenAdminCommerce=context=>{
         ? '/api/admin/store/payment-analytics?'+new URLSearchParams(analyticsFilters)
         : '/api/admin/store?page='+page+(tab==='packages'?'':'&view=settings');
     const data=await api(endpoint);
-    if(current!==sequence||!['pricing','store'].includes(context.active()))return;
+    if(current!==sequence||!['pricing','store','sales'].includes(context.active()))return;
     if(!data.success)return fail(data.message);
     if(tab!=='payments'&&tab!=='overview')catalogue=data;
-    root.innerHTML=`<nav class="commerce-tabs" aria-label="Pricing sections">${[['overview','Overview'],['packages','Packages'],['payments','Payment history'],['features','Access & Coin rules'],['presentation','Store presentation']].map(([key,label])=>`<button class="btn ${key===tab?'btn-primary':'btn-secondary'}" data-commerce-tab="${key}" aria-pressed="${key===tab}">${label}</button>`).join('')}</nav><div id="commerce-panel"></div>`;
+    root.innerHTML=`<nav class="commerce-tabs" aria-label="Pricing sections">${[['overview','Overview'],['payments','Payment history'],['presentation','Store presentation']].map(([key,label])=>`<button class="btn ${key===tab?'btn-primary':'btn-secondary'}" data-commerce-tab="${key}" aria-pressed="${key===tab}">${label}</button>`).join('')}</nav><div id="commerce-panel"></div>`;
     root.querySelectorAll('[data-commerce-tab]').forEach(button=>button.onclick=()=>{tab=button.dataset.commerceTab;page=1;pricing();});
     const target=root.querySelector('#commerce-panel');
     if(tab==='overview'){

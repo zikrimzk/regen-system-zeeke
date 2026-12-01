@@ -85,7 +85,7 @@ trait CommerceActions
             if ($path === '/api/store/activity' && $method === 'GET') Http::json(['success'=>true,...$store->activity(Session::userId(),(int)($_GET['page'] ?? 1)),'balance'=>$store->balance(Session::userId()),'prices'=>$pricing->all(Session::userId()),'grants'=>(new PackageAccess($this->db))->grants(Session::userId())]);
             if ($path === '/api/store/usage' && $method === 'GET') Http::json(['success'=>true,
                 'packages'=>(new PackageAccess($this->db))->usage(Session::userId()),'balance'=>$store->balance(Session::userId())]);
-            if ($path === '/api/store/prices' && $method === 'GET')Http::json(['success' => true, 'prices' => $pricing->all(Session::userId(),presentation:true), 'wallet' => (new BonusCreditService($this->db))->balance(Session::userId()),'balance'=>$store->balance(Session::userId())]);
+            if ($path === '/api/store/prices' && $method === 'GET')Http::json(['success' => true, 'prices' => $pricing->all(Session::userId(),presentation:true), 'templatePrices' => (new \ReGen\TemplatePricing($this->db))->offers(Session::userId()), 'wallet' => (new BonusCreditService($this->db))->balance(Session::userId()),'balance'=>$store->balance(Session::userId())]);
             if ($path === '/api/store/access' && $method === 'POST') {
                 RateLimiter::enforce('feature-access', (string)Session::userId(), 30, 60);
                 $body = Http::jsonBody();
@@ -111,6 +111,11 @@ trait CommerceActions
 
     private function packageAccessError(array $price,?string $path=null): never
     {
+        if(!empty($price['blocked'])){
+            $message='This feature is turned off for your account. Contact Support if you think this is a mistake.';
+            if($path!==null&&!str_starts_with($path,'/api/'))PageRenderer::render($this->projectRoot,'feature-access.html',['{{FEATURE_KEY}}'=>htmlspecialchars($price['key'],ENT_QUOTES,'UTF-8'),'{{FEATURE_NAME}}'=>htmlspecialchars($price['name'],ENT_QUOTES,'UTF-8'),'{{ACCESS_MESSAGE}}'=>htmlspecialchars($message,ENT_QUOTES,'UTF-8'),'{{STORE_FEATURE}}'=>rawurlencode($price['key'])],403);
+            Http::json(['success'=>false,'code'=>'FEATURE_BLOCKED','message'=>$message,'price'=>$price,'storeUrl'=>'/support'],403);
+        }
         $strict=$price['mode']==='package_only';$exhausted=!empty($price['packageIncluded']);
         $message=$strict?($exhausted?'Your package allowance for '.$price['name'].' is used up.':'Your active packages do not include '.$price['name'].'.'):'Review the Coin price to continue.';
         if($path!==null&&!str_starts_with($path,'/api/'))PageRenderer::render($this->projectRoot,'feature-access.html',['{{FEATURE_KEY}}'=>htmlspecialchars($price['key'],ENT_QUOTES,'UTF-8'),'{{FEATURE_NAME}}'=>htmlspecialchars($price['name'],ENT_QUOTES,'UTF-8'),'{{ACCESS_MESSAGE}}'=>htmlspecialchars($strict?'Explore a package with this feature to continue.':$message,ENT_QUOTES,'UTF-8'),'{{STORE_FEATURE}}'=>rawurlencode($price['key'])],$strict?403:402);

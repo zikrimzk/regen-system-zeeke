@@ -152,7 +152,7 @@ final class PaymentOrders
                 'link_expires_at' => gmdate('Y-m-d H:i:s', time() + HitPay::LINK_MINUTES * 60),
                 'created_at' => gmdate('Y-m-d H:i:s'),
             ];
-            $snapshot = array_intersect_key($package, array_flip(['name','tokens','bonus_tokens','validity_days','features_json','template_tiers']));
+            $snapshot = array_intersect_key($package, array_flip(['name','tokens','bonus_tokens','validity_days','features_json','feature_rules','template_tiers']));
             $this->db->prepare('INSERT INTO payment_orders (reference,user_id,package_id,package_version,package_name,benefits_json,amount_minor,currency,gateway_mode,request_key,link_expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([$order['reference'],$userId,$packageId,$package['version'],$order['package_name'],json_encode($snapshot,JSON_THROW_ON_ERROR),$price,$order['currency'],$mode,$requestKey,$order['link_expires_at']]);
             $order['id'] = (int)$this->db->lastInsertId();

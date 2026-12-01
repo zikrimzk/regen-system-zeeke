@@ -5,7 +5,9 @@ window.ReGenTokens=(()=>{
   const originalLabels=new WeakMap();
   const reviewedControls=new WeakSet(), pendingReviews=new WeakSet();
   const safe=value=>ReGenCommerce.safe(value);
-  const priceLocked=price=>price?.mode==='package_only'&&!price.packageUnlocked&&!price.packageUses;
+  // Blocked: an administrator turned this feature off for the account. Otherwise locked means no package covers it.
+  const priceLocked=price=>Boolean(price?.blocked)||(price?.mode==='package_only'&&!price.packageUnlocked&&!price.packageUses);
+  const resetDate=value=>new Intl.DateTimeFormat(window.ReGenText?.locale||'en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(String(value).replace(' ','T')+'Z'));
   const storeUrl=key=>key?'/store?feature='+encodeURIComponent(key)+'#package-offers':'/store';
   const upgradeCopy={
     cover_letters:['Add cover letters to your workspace','Write a tailored letter to send with your resume.'],
@@ -150,7 +152,8 @@ window.ReGenTokens=(()=>{
   async function review(input){
     const result=await Api.getFeaturePrices();if(!result.success)return false;
     prices=result.prices;sync();
-    const price=result.prices[input.price?.key||input.key];if(!price)return false;
+    // Designs sold individually are listed separately from features, with the same price shape.
+    const price=result.prices[input.price?.key||input.key]??result.templatePrices?.[input.price?.key||input.key];if(!price)return false;
     if(priceLocked(price)){await showAccess({price,message:price.packageIncluded?'Your package allowance is used up.':'Your active packages do not include this feature.'});return false;}
     if(price.mode==='free'||price.unlocked||(!input.ignorePackageBenefits&&(price.packageUnlocked||price.packageUses>0||price.credits>0)))return true;
     return new Promise(resolve=>{
@@ -180,15 +183,21 @@ window.ReGenTokens=(()=>{
       const modal = document.createElement('dialog');
       modal.className = 'token-dialog';
       modal.setAttribute('aria-labelledby','package-options-title');
-      const exhausted = data.code==='PACKAGE_LIMIT_REACHED'||data.price?.packageIncluded;
+      const blocked = data.code==='FEATURE_BLOCKED'||Boolean(data.price?.blocked);
+      const exhausted = !blocked&&(data.code==='PACKAGE_LIMIT_REACHED'||data.price?.packageIncluded);
       const name = data.price?.name;
       const feature = name?.replace(/^[A-Z](?=[a-z])/,letter=>letter.toLowerCase());
       const copy = upgradeCopy[data.price?.key];
-      const title = exhausted ? 'Need more '+(feature||'uses')+'?' : copy?.[0]||(feature?'Unlock '+feature:'Your access has changed');
-      const message = exhausted
-        ? 'You’ve used the allowance in your current packages. Find a package with more uses.'
+      const resets = data.price?.packageResetsAt;
+      const title = blocked ? (window.ReGenText?.get('commerce.blockedTitle','This feature is turned off')||'This feature is turned off')
+        : exhausted ? 'Need more '+(feature||'uses')+'?' : copy?.[0]||(feature?'Unlock '+feature:'Your access has changed');
+      const message = blocked
+        ? (window.ReGenText?.get('commerce.blockedMessage','This feature is turned off for your account. Contact Support if you think this is a mistake.')||data.message)
+        : exhausted
+        ? (resets ? (window.ReGenText?.get('commerce.allowanceResets','Your allowance comes back on {date}. You can also choose a package with more uses.')||'').replace('{date}',resetDate(resets))
+          : 'You’ve used the allowance in your current packages. Find a package with more uses.')
         : copy?.[1]||(feature?'Find a package that includes this feature.':data.message);
-      modal.innerHTML = `<div class="token-dialog-content"><span class="package-dialog-icon">${ReGenIcons.icon('lock')}</span><h2 id="package-options-title">${safe(title)}</h2><p>${safe(message)}</p><div class="token-dialog-actions"><a class="btn btn-primary" href="${storeUrl(data.price?.key)}">${feature?'See matching packages':'Explore packages'} ${ReGenIcons.icon('arrowRight')}</a><button class="btn btn-secondary" type="button">Back</button></div></div>`;
+      modal.innerHTML = `<div class="token-dialog-content"><span class="package-dialog-icon">${ReGenIcons.icon('lock')}</span><h2 id="package-options-title">${safe(title)}</h2><p>${safe(message)}</p><div class="token-dialog-actions"><a class="btn btn-primary" href="${blocked?'/support':storeUrl(data.price?.key)}">${feature?'See matching packages':'Explore packages'} ${ReGenIcons.icon('arrowRight')}</a><button class="btn btn-secondary" type="button">Back</button></div></div>`;
       const focus = document.activeElement;
       modal.addEventListener('close',()=>{modal.remove();focus?.isConnected&&focus.focus();accessDialog=null;resolve();},{once:true});
       modal.querySelector('button').onclick=()=>modal.close();
@@ -199,7 +208,7 @@ window.ReGenTokens=(()=>{
   }
   async function protectedFetch(url,options={}){
     for(let attempt=0;attempt<4;attempt++){
-      const response=await fetch(url,options);if(response.status===403){const denied=await response.clone().json().catch(()=>({}));if(['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED'].includes(denied.code)){setTimeout(refresh,100);await showAccess(denied);}return response;}if(response.status!==402||attempt===3){if(response.ok)setTimeout(refresh,100);return response;}
+      const response=await fetch(url,options);if(response.status===403){const denied=await response.clone().json().catch(()=>({}));if(['PACKAGE_ACCESS_REQUIRED','PACKAGE_LIMIT_REACHED','ACCESS_CHANGED','FEATURE_BLOCKED'].includes(denied.code)){setTimeout(refresh,100);await showAccess(denied);}return response;}if(response.status!==402||attempt===3){if(response.ok)setTimeout(refresh,100);return response;}
       const data=await response.clone().json().catch(()=>({}));if(data.code!=='TOKEN_ACCESS_REQUIRED'||!await authorize(data))return response;
     }
   }

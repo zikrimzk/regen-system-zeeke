@@ -20,6 +20,7 @@ final class Application
     use Actions\AdminSecurityActions;
     use Actions\AdminActivityActions;
     use Actions\AdminUserActions;
+    use Actions\AdminPricingActions;
     use Actions\CommerceActions;
     use Actions\PaymentActions;
 
@@ -211,6 +212,7 @@ final class Application
             $this->adminSecurityRoutes($path, $method);
             $this->activityRoutes($path, $method);
             $this->userDirectoryRoutes($path, $method);
+            $this->adminPricingRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);

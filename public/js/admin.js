@@ -158,6 +158,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     email: ['Test Email', 'Delivery configuration', 'Review SMTP readiness and recent delivery results.'],
     admins: ['Administrators', 'Privileged access', 'Add administrators, set their role and sign-in protection, and remove access.'],
     roles: ['Roles', 'Privileged access', 'Decide what each delegated administrator can see and change.'],
+    sales: ['Sales and store', 'Revenue', 'Review package sales, payments and how the store looks.'],
+    packages: ['Packages', 'Revenue', 'Set what each package includes, how often limits reset and how long each feature lasts.'],
+    featureprices: ['Feature prices', 'Revenue', 'Choose whether each feature needs a package, is free, or can be paid for with Coin.'],
+    templateprices: ['Template prices', 'Revenue', 'Make a design free or sell it on its own for Coin.'],
+    accesscheck: ['Check access', 'Revenue', 'See exactly what one person can use right now, and why.'],
     operations: ['Session controls', 'Security operations', 'Revoke active user sessions using audited operations.'],
     audit: ['Activity log', 'Security records', 'Review recorded administrator and user operations.'],
   };
@@ -844,6 +849,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     access = window.ReGenAdminAccess({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin});
     Object.assign(modules.views, access.views);
     Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);
+    if (modules.views.pricing) modules.views.sales = modules.views.pricing;
+    Object.assign(modules.views, window.ReGenAdminPricing({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
@@ -882,7 +889,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(changed(['support','feedback']))refreshWorkQueues();
     if(changed(['alerts']))refreshAlerts();
     if(changed(['profile','admins']))await updateAccess();
-    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],uploads:['system']};
+    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],uploads:['system']};
     if(!changed(related[activeView]||[]))return;
     if(activeView==='support')return modules.refreshSupport();
     if(root.querySelector('form[data-live-dirty="true"]')){

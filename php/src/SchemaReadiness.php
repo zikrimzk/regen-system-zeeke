@@ -5,7 +5,7 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–034. */
+/** Read-only schema postconditions for migrations 002–035. */
 final class SchemaReadiness
 {
     private const CORE = [
@@ -23,12 +23,12 @@ final class SchemaReadiness
         'user_notifications' => 'removed_at',
         'admin_notifications' => 'removed_at',
         'maintenance_controls' => 'id mode title message starts_at ends_at estimated_at version',
-        'token_packages' => 'claim_enabled template_tiers card_layout coin_color offer_headline offer_cta',
+        'token_packages' => 'claim_enabled template_tiers card_layout coin_color offer_headline offer_cta feature_rules',
         'feature_prices' => 'mode token_cost version',
         'package_grants' => 'expires_at revoked_at credited_tokens reversed_tokens version',
-        'package_entitlements' => 'included_uses template_tiers enabled',
+        'package_entitlements' => 'included_uses template_tiers enabled reset_period expires_at',
         'mochi_profiles' => 'user_id preferences',
-        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'user_notes' => 'body pinned deleted_at version', 'user_tags' => 'tag', 'user_segments' => 'filters version', 'email_delivery_logs' => '',
+        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'user_notes' => 'body pinned deleted_at version', 'user_tags' => 'tag', 'user_segments' => 'filters version', 'template_prices' => 'mode coin_cost version', 'user_feature_blocks' => 'reason expires_at', 'email_delivery_logs' => '',
         'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => 'effect',
         'feature_controls' => '', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
         'email_outbox' => '', 'notification_campaigns' => '', 'recovery_snapshots' => '', 'password_reset_tokens' => '',
@@ -39,7 +39,7 @@ final class SchemaReadiness
         'campaigns' => 'action_target', 'campaign_claims' => '', 'campaign_receipts' => '', 'realtime_events' => '',
         'realtime_outbox' => '', 'realtime_delivery_state' => '', 'token_access_purchases' => '',
         'user_feature_entitlements' => '', 'feature_use_credits' => '', 'package_use_reservations' => '',
-        'package_template_unlocks' => '', 'user_template_library' => '', 'package_grant_operations' => '',
+        'package_template_unlocks' => '', 'user_template_library' => 'source', 'package_grant_operations' => '',
         'ai_token_activity' => '', 'package_claims' => '',
     ];
 

@@ -38,7 +38,7 @@ final class PackageAccess
         $q=$this->db->prepare("SELECT v.payload FROM package_grants g
             JOIN operations_settings v ON v.setting_key=CONCAT('package_visibility_',g.package_id)
             WHERE g.user_id=? AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>UTC_TIMESTAMP())
-            AND EXISTS(SELECT 1 FROM package_entitlements e WHERE e.grant_id=g.id AND e.enabled=1)");
+            AND EXISTS(SELECT 1 FROM package_entitlements e WHERE e.grant_id=g.id AND e.enabled=1 AND (e.expires_at IS NULL OR e.expires_at>UTC_TIMESTAMP()))");
         $q->execute([$userId]);
         $hidden=[];
         foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $value) {
@@ -51,19 +51,25 @@ final class PackageAccess
     public function benefits(int $userId, array $features = []): array
     {
         $featureFilter = $features ? ' AND e.feature_key IN (' . implode(',', array_fill(0,count($features),'?')) . ')' : '';
-        $q = $this->db->prepare("SELECT e.id,e.feature_key,e.included_uses,g.package_name,g.expires_at,
+        $q = $this->db->prepare("SELECT e.id,e.feature_key,e.included_uses,e.reset_period,g.package_name,g.expires_at,
             IF(e.feature_key='templates',(SELECT COUNT(*) FROM package_template_unlocks t WHERE t.entitlement_id=e.id),
-            (SELECT COUNT(*) FROM package_use_reservations r WHERE r.entitlement_id=e.id AND (r.state='used' OR r.state='held' AND r.reserved_until>UTC_TIMESTAMP()))) AS consumed
+            (SELECT COUNT(*) FROM package_use_reservations r WHERE r.entitlement_id=e.id AND (r.state='used' OR r.state='held' AND r.reserved_until>UTC_TIMESTAMP())
+                AND ".EntitlementRules::windowSql($this->db).")) AS consumed
             FROM package_entitlements e JOIN package_grants g ON g.id=e.grant_id
-            WHERE g.user_id=? AND g.revoked_at IS NULL AND e.enabled=1 AND (g.expires_at IS NULL OR g.expires_at>UTC_TIMESTAMP())"
+            WHERE g.user_id=? AND ".EntitlementRules::activeSql()
             . $featureFilter . " ORDER BY g.expires_at IS NULL,g.expires_at,g.id");
         $q->execute([$userId, ...$features]);
         $result = [];
         foreach ($q->fetchAll() as $row) {
             $key = $row['feature_key'];
-            $result[$key] ??= ['uses'=>0,'unlocked'=>false,'name'=>$row['package_name']];
+            $result[$key] ??= ['uses'=>0,'unlocked'=>false,'name'=>$row['package_name'],'reset'=>null,'resetsAt'=>null];
             if ($row['included_uses'] === null) $result[$key]['unlocked'] = true;
             else $result[$key]['uses'] += max(0, (int)$row['included_uses'] - (int)$row['consumed']);
+            // When an allowance resets, the person can be told when it comes back.
+            if ($row['reset_period'] !== null && $result[$key]['reset'] === null) {
+                $result[$key]['reset'] = $row['reset_period'];
+                $result[$key]['resetsAt'] = EntitlementRules::periodEnd($row['reset_period']);
+            }
         }
         return $result;
     }
@@ -81,8 +87,8 @@ final class PackageAccess
     public function hasAccessBenefit(int $userId, string $feature): bool
     {
         $query = $this->db->prepare('SELECT 1 FROM package_grants g JOIN package_entitlements e ON e.grant_id=g.id
-            WHERE g.user_id=? AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>UTC_TIMESTAMP())
-            AND e.feature_key=? AND e.enabled=1 AND e.included_uses IS NULL LIMIT 1');
+            WHERE g.user_id=? AND '.EntitlementRules::activeSql().'
+            AND e.feature_key=? AND e.included_uses IS NULL LIMIT 1');
         $query->execute([$userId, $feature]);
         return (bool)$query->fetchColumn();
     }
@@ -99,9 +105,10 @@ final class PackageAccess
         $q = $this->db->prepare('SELECT id,package_id,package_name,expires_at,created_at,revoked_at,revocation_reason,credited_tokens,reversed_tokens,version,reason FROM package_grants WHERE user_id=?'.($activeOnly?' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP())':'').' ORDER BY id DESC LIMIT '.$pageSize.' OFFSET '.(($page-1)*$pageSize));
         $q->execute([$userId]);
         $grants = $q->fetchAll();
-        $features = $this->db->prepare("SELECT e.feature_key,e.included_uses,e.template_tiers,e.enabled,
+        $features = $this->db->prepare("SELECT e.feature_key,e.included_uses,e.template_tiers,e.enabled,e.reset_period,e.expires_at,
             IF(e.feature_key='templates',(SELECT COUNT(*) FROM package_template_unlocks t WHERE t.entitlement_id=e.id),
-            (SELECT COUNT(*) FROM package_use_reservations r WHERE r.entitlement_id=e.id AND (r.state='used' OR r.state='held' AND r.reserved_until>UTC_TIMESTAMP()))) AS consumed
+            (SELECT COUNT(*) FROM package_use_reservations r WHERE r.entitlement_id=e.id AND (r.state='used' OR r.state='held' AND r.reserved_until>UTC_TIMESTAMP())
+                AND ".EntitlementRules::windowSql($this->db).")) AS consumed
             FROM package_entitlements e WHERE e.grant_id=?".($includeDisabled?'':' AND e.enabled=1'));
         foreach ($grants as &$grant) {
             $grant['id']=(int)$grant['id'];$grant['version']=(int)$grant['version'];$grant['credited_tokens']=(int)$grant['credited_tokens'];$grant['reversed_tokens']=(int)$grant['reversed_tokens'];
@@ -109,7 +116,9 @@ final class PackageAccess
             $grant['expired'] = $grant['expires_at'] !== null && strtotime($grant['expires_at'].' UTC') <= time();
             $grant['active']=!$grant['revoked']&&!$grant['expired'];
             $features->execute([$grant['id']]);
-            $grant['features'] = array_map(static fn(array $row): array => ['key'=>$row['feature_key'],'enabled'=>(bool)$row['enabled'],'consumed'=>(int)$row['consumed'],'name'=>FeaturePricing::CATALOGUE[$row['feature_key']][0] ?? $row['feature_key'],'unlimited'=>$row['included_uses']===null&&(FeaturePricing::CATALOGUE[$row['feature_key']][1]||$row['feature_key']==='templates'),'tiers'=>$row['feature_key']==='templates'?(json_decode((string)($row['template_tiers']??'null'),true)??['basic','premium']):null,'included'=>$row['included_uses']===null?null:(int)$row['included_uses'],'remaining'=>$row['included_uses']===null?null:max(0,(int)$row['included_uses']-(int)$row['consumed'])],$features->fetchAll());
+            $grant['features'] = array_map(static fn(array $row): array => ['key'=>$row['feature_key'],'enabled'=>(bool)$row['enabled'],'consumed'=>(int)$row['consumed'],'name'=>FeaturePricing::CATALOGUE[$row['feature_key']][0] ?? $row['feature_key'],'unlimited'=>$row['included_uses']===null&&(FeaturePricing::CATALOGUE[$row['feature_key']][1]||$row['feature_key']==='templates'),'tiers'=>$row['feature_key']==='templates'?(json_decode((string)($row['template_tiers']??'null'),true)??['basic','premium']):null,'included'=>$row['included_uses']===null?null:(int)$row['included_uses'],'remaining'=>$row['included_uses']===null?null:max(0,(int)$row['included_uses']-(int)$row['consumed']),
+                'reset'=>$row['reset_period'],'resetsAt'=>$row['reset_period']===null?null:EntitlementRules::periodEnd($row['reset_period']),
+                'expiresAt'=>$row['expires_at'],'expired'=>$row['expires_at']!==null&&strtotime($row['expires_at'].' UTC')<=time()],$features->fetchAll());
         }
         return $grants;
     }
@@ -124,12 +133,13 @@ final class PackageAccess
         foreach ($this->grants($userId, 1, 50, false, true) as $grant) {
             $items = [];
             foreach ($grant['features'] as $feature) {
-                if ($feature['included'] === null || $feature['included'] < 1) continue;
+                if ($feature['included'] === null || $feature['included'] < 1 || $feature['expired']) continue;
                 $name = $feature['key'] === 'templates'
                     ? implode(' + ', array_map('ucfirst', $feature['tiers'] ?? ['basic','premium'])) . ' templates'
                     : $feature['name'];
                 $items[] = ['key'=>$feature['key'], 'name'=>$name, 'included'=>$feature['included'],
-                    'used'=>min($feature['included'], $feature['consumed']), 'remaining'=>$feature['remaining']];
+                    'used'=>min($feature['included'], $feature['consumed']), 'remaining'=>$feature['remaining'],
+                    'reset'=>$feature['reset'], 'resetsAt'=>$feature['resetsAt'], 'expiresAt'=>$feature['expiresAt']];
             }
             if ($items) $packages[] = ['name'=>$grant['package_name'], 'expiresAt'=>$grant['expires_at'], 'items'=>$items];
         }
@@ -185,9 +195,13 @@ final class PackageAccess
         $this->db->prepare('INSERT INTO package_grants (user_id,package_id,package_name,expires_at,request_key,reason,granted_by,credited_tokens) VALUES (?,?,?,?,?,?,?,?)')
             ->execute([$userId,$packageId,$package['name'],$expiry,$reference,$reason,$adminId,$tokens]);
         $id = (int)$this->db->lastInsertId();
-        $insert = $this->db->prepare('INSERT INTO package_entitlements (grant_id,feature_key,included_uses,template_tiers) VALUES (?,?,?,?)');
+        $insert = $this->db->prepare('INSERT INTO package_entitlements (grant_id,feature_key,included_uses,template_tiers,reset_period,expires_at) VALUES (?,?,?,?,?,?)');
+        $rules = json_decode((string)($package['feature_rules'] ?? '{}'),true) ?: [];
         foreach (json_decode((string)($package['features_json'] ?? '{}'),true) ?: [] as $key=>$uses) {
-            $insert->execute([$id,$key,$uses,$key==='templates'?($package['template_tiers']??null):null]);
+            $rule = $rules[$key] ?? [];
+            $reset = $uses !== null && in_array($rule['reset'] ?? null, EntitlementRules::RESETS, true) ? $rule['reset'] : null;
+            $days = is_int($rule['days'] ?? null) ? $rule['days'] : null;
+            $insert->execute([$id,$key,$uses,$key==='templates'?($package['template_tiers']??null):null,$reset,EntitlementRules::expiry($days,$expiry)]);
         }
         if ($tokens) (new BonusCreditService($this->db))->adjust($userId,$tokens,'Package: '.$package['name'],'package_grant','package-grant:'.$id,$adminId);
         (new AuditLogger($this->db))->log($adminId===null?'store.package_benefit_granted':'admin.package_granted','package_grant',$id,['userId'=>$userId,'packageId'=>$packageId,'reason'=>$reason,'expiresAt'=>$expiry],$adminId===null?'user':'admin',$adminId??$userId);
@@ -203,11 +217,11 @@ final class PackageAccess
         if ($owns) $this->db->beginTransaction();
         try {
             (new BonusCreditService($this->db))->lock($userId);
-            $q = $this->db->prepare("SELECT e.id,e.included_uses FROM package_entitlements e JOIN package_grants g ON g.id=e.grant_id WHERE g.user_id=? AND e.feature_key=? AND g.revoked_at IS NULL AND e.enabled=1 AND (g.expires_at IS NULL OR g.expires_at>UTC_TIMESTAMP()) ORDER BY e.included_uses IS NOT NULL,g.expires_at IS NULL,g.expires_at,g.id FOR UPDATE");
+            $q = $this->db->prepare("SELECT e.id,e.included_uses,e.reset_period FROM package_entitlements e JOIN package_grants g ON g.id=e.grant_id WHERE g.user_id=? AND e.feature_key=? AND ".EntitlementRules::activeSql()." ORDER BY e.included_uses IS NOT NULL,e.expires_at IS NULL,e.expires_at,g.expires_at IS NULL,g.expires_at,g.id FOR UPDATE");
             $q->execute([$userId,$key]);
             $rows = $q->fetchAll();
             foreach ($rows as $row) {
-                $count = $this->db->prepare("SELECT COUNT(*) FROM package_use_reservations WHERE entitlement_id=? AND (state='used' OR state='held' AND reserved_until>UTC_TIMESTAMP())");
+                $count = $this->db->prepare("SELECT COUNT(*) FROM package_use_reservations r JOIN package_entitlements e ON e.id=r.entitlement_id WHERE r.entitlement_id=? AND (r.state='used' OR r.state='held' AND r.reserved_until>UTC_TIMESTAMP()) AND ".EntitlementRules::windowSql($this->db));
                 $count->execute([$row['id']]);
                 if ($row['included_uses']!==null && (int)$count->fetchColumn() >= (int)$row['included_uses']) continue;
                 $reference = bin2hex(random_bytes(16));
@@ -227,7 +241,7 @@ final class PackageAccess
     public function settle(array $reservation,bool $success): void
     {
         if (!isset($reservation['id'])) return;
-        $q=$this->db->prepare("UPDATE package_use_reservations r JOIN package_entitlements e ON e.id=r.entitlement_id JOIN package_grants g ON g.id=e.grant_id SET r.state=? WHERE r.id=? AND r.reservation_key=? AND r.state='held' AND r.reserved_until>UTC_TIMESTAMP() AND (?=0 OR (g.revoked_at IS NULL AND e.enabled=1 AND (g.expires_at IS NULL OR g.expires_at>UTC_TIMESTAMP())))");$q->execute([$success?'used':'released',$reservation['id'],$reservation['reference'],(int)$success]);
+        $q=$this->db->prepare("UPDATE package_use_reservations r JOIN package_entitlements e ON e.id=r.entitlement_id JOIN package_grants g ON g.id=e.grant_id SET r.state=? WHERE r.id=? AND r.reservation_key=? AND r.state='held' AND r.reserved_until>UTC_TIMESTAMP() AND (?=0 OR (".EntitlementRules::activeSql()."))");$q->execute([$success?'used':'released',$reservation['id'],$reservation['reference'],(int)$success]);
         if($success&&$q->rowCount()!==1){$check=$this->db->prepare("SELECT id FROM package_use_reservations WHERE id=? AND reservation_key=? AND state='used'");$check->execute([$reservation['id'],$reservation['reference']]);if(!$check->fetchColumn())throw new \DomainException('The package reservation expired. Please try again.');}
     }
 }

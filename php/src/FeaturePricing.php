@@ -46,6 +46,7 @@ final class FeaturePricing
         $access = new PackageAccess($this->db);
         $packages = $userId ? $access->benefits($userId) : [];
         $hidden = $userId && $presentation ? $access->hiddenUnavailableTools($userId) : [];
+        $blocked = $userId ? (new FeatureBlocks($this->db))->keys($userId) : [];
         if ($userId && array_filter($rows, static fn(array $row): bool => $row['mode'] !== 'free')) {
             $q = $this->db->prepare('SELECT feature_key FROM user_feature_entitlements WHERE user_id=?');
             $q->execute([$userId]);
@@ -62,7 +63,11 @@ final class FeaturePricing
             $result[$key] = ['key' => $key, 'name' => $name, 'perUseAllowed' => $perUse, 'packageMetered'=>$perUse||$key==='templates', 'mode' => $mode, 'cost' => (int)($row['token_cost'] ?? 0), 'version' => (int)($row['version'] ?? 0), 'unlocked' => $mode!=='package_only'&&in_array($key, $unlocks, true), 'credits' => $mode==='package_only'?0:($credits[$key] ?? 0), 'packageIncluded'=>isset($packages[$key]), 'packageUses'=>$packages[$key]['uses'] ?? 0, 'packageUnlocked'=>$packages[$key]['unlocked'] ?? false, 'packageUnlimited'=>($perUse||$key==='templates')&&($packages[$key]['unlocked']??false), 'packageName'=>$packages[$key]['name'] ?? null];
             $price=&$result[$key];
             $price['accessState']=$price['packageUnlocked']||$price['packageUses']>0?'included':($mode==='free'?'public':($price['unlocked']?'unlocked':($price['credits']>0?'prepaid':($mode!=='package_only'?'token_fallback':($price['packageIncluded']?'exhausted':'locked')))));
-            $price['accessAllowed']=!in_array($price['accessState'],['locked','exhausted'],true);
+            // An administrator can turn a feature off for one account, whatever its packages or Coin.
+            $price['blocked']=in_array($key,$blocked,true);
+            if($price['blocked'])$price['accessState']='blocked';
+            $price['packageResetsAt']=$packages[$key]['resetsAt'] ?? null;
+            $price['accessAllowed']=!in_array($price['accessState'],['locked','exhausted','blocked'],true);
             $price['hiddenByPackage']=in_array($key,$hidden,true)&&!$price['accessAllowed'];
             $price['requires']=self::DEPENDENCIES[$key]??[];
             unset($price);
@@ -81,10 +86,16 @@ final class FeaturePricing
         $this->db->beginTransaction();
         try {
             $this->db->prepare('INSERT INTO feature_prices (feature_key) VALUES (?) ON DUPLICATE KEY UPDATE feature_key=VALUES(feature_key)')->execute([$key]);
+            $read = $this->db->prepare('SELECT mode,token_cost FROM feature_prices WHERE feature_key=? FOR UPDATE');
+            $read->execute([$key]);
+            $before = $read->fetch();
             $q = $this->db->prepare('UPDATE feature_prices SET mode=?,token_cost=?,version=version+1,updated_by=? WHERE feature_key=? AND version=?');
             $q->execute([$mode, $mode==='free'?0:$cost, $adminId, $key, (int)($body['version'] ?? -1)]);
             if ($q->rowCount() !== 1) throw new ConcurrentUpdate('This price changed. Reopen it before saving.');
-            (new AuditLogger($this->db))->log('admin.feature_price_updated', 'feature', $key, ['mode' => $mode, 'cost' => $mode === 'free'?0: $cost], 'admin', $adminId);
+            (new AuditLogger($this->db))->log('admin.feature_price_updated', 'feature', $key, [
+                'before' => ['access' => $before['mode'] ?? null, 'coin' => (int) ($before['token_cost'] ?? 0)],
+                'after' => ['access' => $mode, 'coin' => $mode === 'free' ? 0 : $cost],
+            ], 'admin', $adminId);
             (new RealtimeEvents($this->db))->publish('store', 'users');
             (new RealtimeEvents($this->db))->publish('pricing', 'admin');
             $this->db->commit();
@@ -96,8 +107,10 @@ final class FeaturePricing
 
     public function purchase(int $userId, string $key, int $version, string $reference): array
     {
+        if (str_starts_with($key, TemplatePricing::KEY_PREFIX)) return (new TemplatePricing($this->db))->purchase($userId, $key, $version, $reference);
         if (MochiPolicy::packageOnly($key)) throw new \DomainException('Choose a package that includes Mochi.');
         if(!$this->strictRulesReady())throw new \DomainException('Commercial access rules are being updated. Please try again later.');
+        if (in_array($key, (new FeatureBlocks($this->db))->keys($userId), true)) throw new \DomainException('This feature is turned off for your account. Contact Support for help.');
         if (!isset(self::CATALOGUE[$key]) || !preg_match('/^[a-zA-Z0-9-]{16,64}$/D', $reference)) throw new \DomainException('Choose a feature and a valid purchase reference.');
         $this->db->beginTransaction();
         try {
@@ -151,6 +164,10 @@ final class FeaturePricing
             foreach (array_unique($keys) as $key) {
                 if(!isset($prices[$key]))throw new \DomainException('Unknown commercial feature.');
                 $price=$prices[$key];
+                if($price['blocked']){
+                    $this->db->rollBack();
+                    return ['allowed'=>false,'price'=>$price];
+                }
                 if ($unmetered) {
                     if ($price['mode'] === 'free' || $price['unlocked'] || $price['packageUnlocked']) continue;
                     $this->db->rollBack();
@@ -203,6 +220,7 @@ final class FeaturePricing
 
     public function reserveAiBenefit(int $userId,string $key): ?array
     {
+        if (in_array($key, (new FeatureBlocks($this->db))->keys($userId), true)) throw new \DomainException('This feature is turned off for your account. Contact Support for help.');
         $package = (new PackageAccess($this->db))->reserve($userId,$key);
         if ($package !== null) return $package;
         if($this->all($userId)[$key]['mode']==='package_only')return null;

@@ -67,7 +67,7 @@ final class TokenStore
         $claimed=$userId===null?'0':'EXISTS(SELECT 1 FROM package_claims pc WHERE pc.package_id=p.id AND pc.user_id='.(int)$userId.')';
         $ownership = $userId === null ? '' : ',EXISTS(SELECT 1 FROM package_grants g WHERE g.package_id=p.id AND g.user_id='.(int)$userId
             .' AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>UTC_TIMESTAMP())'
-            .' AND EXISTS(SELECT 1 FROM package_entitlements e WHERE e.grant_id=g.id)) AS active_grant'
+            .' AND EXISTS(SELECT 1 FROM package_entitlements e WHERE e.grant_id=g.id AND e.enabled=1 AND (e.expires_at IS NULL OR e.expires_at>UTC_TIMESTAMP()))) AS active_grant'
             .",EXISTS(SELECT 1 FROM payment_orders o WHERE o.package_id=p.id AND o.user_id=".(int)$userId
             ." AND o.state='paid' AND o.refunded_minor<o.amount_minor) AS has_purchase";
         $rows = $this->db->query('SELECT p.*,(SELECT COUNT(*) FROM package_claims pc WHERE pc.package_id=p.id) AS claim_count,'.$claimed.' AS claimed_by_user'
@@ -93,6 +93,7 @@ final class TokenStore
             $row['claim_count']=(int)$row['claim_count'];
             $row['claim']=PackageClaims::state($row,$row['claim_count'],(bool)$row['claimed_by_user']);unset($row['claimed_by_user']);
             $row['features'] = json_decode((string)($row['features_json'] ?? '{}'),true) ?: [];
+            $row['feature_rules'] = json_decode((string)($row['feature_rules'] ?? '{}'),true) ?: new \stdClass();
             $row['template_tiers'] = json_decode((string)($row['template_tiers']??'null'),true)??['basic','premium'];
             unset($row['features_json']);
             $row['validity_days'] = $row['validity_days'] === null ? null : (int)$row['validity_days'];
@@ -123,6 +124,7 @@ final class TokenStore
         }
         if ($name === '' || !in_array($body['currency'] ?? '', ['MYR', 'USD', 'SGD'], true) || !is_bool($body['active'] ?? null) || !is_bool($body['highlighted'] ?? null)) throw new \DomainException('Complete the package name, currency and publication options.');
         $features = PackageAccess::cleanFeatures($body['features'] ?? []);
+        $rules = array_key_exists('featureRules', $body) ? EntitlementRules::clean($body['featureRules'], $features) : null;
         $hiddenTools=array_key_exists('hideUnavailableTools',$body)?PackageAccess::cleanVisibility($body['hideUnavailableTools']):null;
         $templateTiers=PackageAccess::cleanTemplateTiers($body['templateTiers']??['basic','premium']);
         $layout=$body['cardLayout']??'hero';$coinColor=$body['coinColor']??'emerald';
@@ -152,6 +154,12 @@ final class TokenStore
         if($claimEnabled&&(!$claimDates['claimStartsAt']||!$claimDates['claimEndsAt']||$claimDates['claimEndsAt']<=$claimDates['claimStartsAt']||$claimLimit===null))throw new \DomainException('Free claims need a start, a later end, and a total claim limit.');
         $this->db->beginTransaction();
         try {
+            $before = null;
+            if ($id !== null) {
+                $read = $this->db->prepare('SELECT name,price_minor,compare_price_minor,tokens,bonus_tokens,active,validity_days,features_json,feature_rules,template_tiers,landing_visible,claim_enabled FROM token_packages WHERE id=? FOR UPDATE');
+                $read->execute([$id]);
+                $before = $read->fetch() ?: null;
+            }
             $values = [$name, $description, $numbers['tokens'], $numbers['bonusTokens'], $numbers['priceMinor'], $body['currency'], $badge, (int) $body['highlighted'], (int) $body['active'], $numbers['sortOrder'], $adminId];
             if ($id === null) {
                 $this->db->prepare('INSERT INTO token_packages (name,description,tokens,bonus_tokens,price_minor,currency,badge,highlighted,active,sort_order,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute($values);
@@ -162,6 +170,13 @@ final class TokenStore
                 if ($q->rowCount() !== 1) throw new ConcurrentUpdate('This package changed. Reopen it before saving.');
             }
             $this->db->prepare('UPDATE token_packages SET features_json=?,validity_days=?,compare_price_minor=?,promotion_starts_at=?,promotion_ends_at=?,promotion_motion=?,template_tiers=? WHERE id=?')->execute([json_encode($features,JSON_THROW_ON_ERROR),$days,$compare,$dates['promotionStartsAt'],$dates['promotionEndsAt'],$motion,json_encode($templateTiers,JSON_THROW_ON_ERROR),$id]);
+            // Older editors do not send rules; keep the stored rules for features that are still included.
+            if ($rules === null) {
+                $stored = $this->db->prepare('SELECT feature_rules FROM token_packages WHERE id=?');
+                $stored->execute([$id]);
+                $rules = array_intersect_key(json_decode((string) $stored->fetchColumn(), true) ?: [], $features);
+            }
+            $this->db->prepare('UPDATE token_packages SET feature_rules=? WHERE id=?')->execute([$rules ? json_encode($rules, JSON_THROW_ON_ERROR) : null, $id]);
             if ($headline !== null || $cta !== null) {
                 $this->db->prepare('UPDATE token_packages SET offer_headline=COALESCE(?,offer_headline),offer_cta=COALESCE(?,offer_cta) WHERE id=?')->execute([$headline,$cta,$id]);
                 (new AuditLogger($this->db))->log('admin.package_offer_copy_updated','token_package',$id,array_filter(['headline'=>$headline,'cta'=>$cta],static fn($value)=>$value!==null),'admin',$adminId);
@@ -175,7 +190,15 @@ final class TokenStore
                     ->execute(['package_visibility_'.$id,json_encode($hiddenTools,JSON_THROW_ON_ERROR),$adminId]);
             }
             (new AuditLogger($this->db))->log('admin.package_distribution_updated','token_package',$id,['cardLayout'=>$layout,'coinColor'=>$coinColor,'landingVisible'=>$landingVisible,'claimEnabled'=>$claimEnabled,'claimLimit'=>$claimLimit,...$claimDates],'admin',$adminId);
-            (new AuditLogger($this->db))->log('admin.token_package_saved', 'token_package', $id, ['name' => $name, 'active' => $body['active'], 'tokens' => $numbers['tokens'], 'bonusTokens' => $numbers['bonusTokens'], 'priceMinor' => $numbers['priceMinor'], 'currency' => $body['currency'],'features'=>$features,'templateTiers'=>$templateTiers,'validityDays'=>$days,'originalPriceMinor'=>$compare,'promotion'=>$dates,'motion'=>$motion,'badge'=>$badge,'highlighted'=>$body['highlighted']], 'admin', $adminId);
+            $after = ['name' => $name, 'price (sen)' => $numbers['priceMinor'], 'original price (sen)' => $compare, 'saved Coin' => $numbers['tokens'], 'bonus Coin' => $numbers['bonusTokens'],
+                'published' => $body['active'], 'validity days' => $days, 'features' => self::describeFeatures($features, $rules ?? []), 'template collections' => implode(', ', $templateTiers),
+                'landing page' => $landingVisible, 'free claims' => $claimEnabled];
+            $previous = $before === null ? null : ['name' => $before['name'], 'price (sen)' => (int) $before['price_minor'], 'original price (sen)' => $before['compare_price_minor'] === null ? null : (int) $before['compare_price_minor'],
+                'saved Coin' => (int) $before['tokens'], 'bonus Coin' => (int) $before['bonus_tokens'], 'published' => (bool) $before['active'], 'validity days' => $before['validity_days'] === null ? null : (int) $before['validity_days'],
+                'features' => self::describeFeatures(json_decode((string) $before['features_json'], true) ?: [], json_decode((string) $before['feature_rules'], true) ?: []),
+                'template collections' => implode(', ', json_decode((string) ($before['template_tiers'] ?? 'null'), true) ?? ['basic', 'premium']),
+                'landing page' => (bool) $before['landing_visible'], 'free claims' => (bool) $before['claim_enabled']];
+            (new AuditLogger($this->db))->log('admin.token_package_saved', 'token_package', $id, $previous === null ? ['after' => $after, 'created' => true] : ['before' => $previous, 'after' => $after], 'admin', $adminId);
             (new RealtimeEvents($this->db))->publish('store', 'users');
             (new RealtimeEvents($this->db))->publish('store', 'admin');
             $this->db->commit();
@@ -218,6 +241,19 @@ final class TokenStore
     {
         $quota=(new AiQuotaService($this->db))->status($userId);
         return ['base'=>$quota['baseRemaining'],'bonus'=>$quota['bonusRemaining'],'total'=>$quota['remaining'],'reserved'=>$quota['reserved']+$quota['bonusReserved'],'resetAt'=>$quota['resetAt'],'renewable'=>$quota['renewable'],'renewalHours'=>$quota['renewalHours'],'coinColor'=>$this->policy()['coinColor']];
+    }
+
+    /** One readable line per feature, e.g. "AI resume review: 5 per day, 30 days", for activity history. */
+    public static function describeFeatures(array $features, array $rules): string
+    {
+        $parts = [];
+        foreach ($features as $key => $uses) {
+            $rule = $rules[$key] ?? [];
+            $text = (FeaturePricing::CATALOGUE[$key][0] ?? $key) . ': ' . ($uses === null ? 'included' : $uses . ($rule['reset'] ?? null ? ' per ' . $rule['reset'] : ''));
+            if (!empty($rule['days'])) $text .= ', ' . $rule['days'] . ' days';
+            $parts[] = $text;
+        }
+        return implode('; ', $parts);
     }
 
     public static function promotion(array $row): array
