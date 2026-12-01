@@ -68,11 +68,14 @@ trait AdminActions
     {
         try {
             $policy = new MochiPolicy($this->db);
+            $before = $policy->settings();
             $settings = $policy->save(Http::jsonBody(), Session::adminId());
         } catch (\DomainException $error) {
             Http::json(['success'=>false, 'message'=>$error->getMessage()],422);
         }
-        $this->audit->log('admin.mochi_settings_updated', 'settings', 'mochi', $settings);
+        // A8: only the settings that changed, before and after.
+        $changed = array_keys(array_filter($settings, static fn($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH));
+        $this->audit->log('admin.mochi_settings_updated', 'settings', 'mochi', ['before' => array_intersect_key($before, array_flip($changed)), 'after' => array_intersect_key($settings, array_flip($changed))]);
         $events = new \ReGen\RealtimeEvents($this->db);
         $events->publish('features', 'users');
         $events->publish('system', 'admin');

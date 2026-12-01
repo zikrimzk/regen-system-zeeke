@@ -2,8 +2,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   const preview=document.body.dataset.preview==='true';let timer;
   const date=value=>new Date(value.replace(' ','T')+'Z').toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'})+' MYT';
   const render=state=>{
-    document.getElementById('maintenance-title').textContent=state.title;
-    document.getElementById('maintenance-message').textContent=state.message;
+    // A8: Malay wording when the page is in Malay and it has been written.
+    const malay=document.documentElement.lang.startsWith('ms')&&state.titleMs&&state.messageMs;
+    document.getElementById('maintenance-title').textContent=malay?state.titleMs:state.title;
+    document.getElementById('maintenance-message').textContent=malay?state.messageMs:state.message;
     const estimate=document.getElementById('maintenance-estimate');estimate.hidden=!state.estimatedAt&&!state.endsAt;
     estimate.textContent=(state.estimatedAt?'Estimated return: ':state.endsAt?'Scheduled return: ':'')+((state.estimatedAt||state.endsAt)?date(state.estimatedAt||state.endsAt):'');
     if (!state.active && !preview) {

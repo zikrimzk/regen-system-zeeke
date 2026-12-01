@@ -266,6 +266,7 @@ CREATE TABLE IF NOT EXISTS feature_controls (
   enabled TINYINT(1) NOT NULL DEFAULT 1,
   visible TINYINT(1) NOT NULL DEFAULT 1,
   message VARCHAR(300) NOT NULL DEFAULT '',
+  message_ms VARCHAR(300) NOT NULL DEFAULT '',
   downtime_start DATETIME NULL,
   downtime_end DATETIME NULL,
   version INT NOT NULL DEFAULT 1,
@@ -648,6 +649,8 @@ CREATE TABLE IF NOT EXISTS maintenance_controls (
   starts_at DATETIME NULL,
   ends_at DATETIME NULL,
   estimated_at DATETIME NULL,
+  title_ms VARCHAR(120) NOT NULL DEFAULT '',
+  message_ms VARCHAR(2000) NOT NULL DEFAULT '',
   version INT UNSIGNED NOT NULL DEFAULT 0,
   updated_by INT NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -1119,4 +1122,21 @@ CREATE TABLE IF NOT EXISTS email_templates (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (template_key, locale),
   FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin v3 phase A8: feature downtime windows.
+CREATE TABLE IF NOT EXISTS feature_downtimes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  feature_key VARCHAR(50) NOT NULL,
+  starts_at DATETIME NOT NULL,
+  ends_at DATETIME NULL,
+  message VARCHAR(300) NOT NULL DEFAULT '',
+  message_ms VARCHAR(300) NOT NULL DEFAULT '',
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  cancelled_at DATETIME NULL,
+  cancelled_by INT NULL,
+  INDEX idx_feature_downtime (feature_key, starts_at),
+  FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL,
+  FOREIGN KEY (cancelled_by) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

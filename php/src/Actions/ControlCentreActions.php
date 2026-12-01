@@ -19,9 +19,16 @@ trait ControlCentreActions
                 Http::json(['success'=>true,'message'=>'Password updated. Sign in with your new password.']);
             }
             if($path==='/api/admin/features' && $method==='GET')Http::json(['success'=>true,'features'=>(new FeaturePolicy($this->db))->all()]);
+            // A8: downtime windows per feature, with history.
+            if(preg_match('#^/api/admin/features/([a-z_]+)/downtimes$#D',$path,$m)) {
+                $policy=new FeaturePolicy($this->db);
+                if($method==='GET')Http::json(['success'=>true,...$policy->downtimes($m[1])]);
+                if($method==='POST'){ \ReGen\RateLimiter::enforce('admin-feature-downtime',(string)Session::adminId(),30,600); Http::json(['success'=>true,'id'=>$policy->scheduleDowntime($m[1],Http::jsonBody(),Session::adminId())],201); }
+            }
+            if(preg_match('#^/api/admin/features/downtimes/(\d+)/end$#D',$path,$m) && $method==='POST')Http::json(['success'=>true,'result'=>(new FeaturePolicy($this->db))->endDowntime((int)$m[1],Session::adminId())]);
             if(preg_match('#^/api/admin/features/([a-z_]+)$#D',$path,$m) && $method==='PUT') {
                 (new FeaturePolicy($this->db))->save($m[1],Http::jsonBody(),Session::adminId());
-                $this->audit->log('admin.feature_updated','feature',$m[1],Http::jsonBody()); Http::json(['success'=>true,'feature'=>(new FeaturePolicy($this->db))->all()[$m[1]]]);
+                Http::json(['success'=>true,'feature'=>(new FeaturePolicy($this->db))->all()[$m[1]]]);
             }
             if($path==='/api/admin/analytics' && $method==='GET')Http::json(['success'=>true,...(new OperationsMonitor($this->db))->analytics()]);
             if($path==='/api/admin/security' && $method==='GET')Http::json(['success'=>true,...(new OperationsMonitor($this->db))->security()]);
@@ -151,8 +158,8 @@ trait ControlCentreActions
         foreach(FeaturePolicy::forRoute($path,$method) as $key) {
             $features??=(new FeaturePolicy($this->db))->all();$feature=$features[$key];
             if(!$feature['available']) {
-                $message=$feature['message']?:$feature['name'].' is temporarily unavailable.';
-                if(str_starts_with($path,'/api/'))Http::json(['success'=>false,'code'=>'FEATURE_UNAVAILABLE','feature'=>$key,'message'=>$message,'availableAfter'=>$feature['downtimeEnd']],503);
+                $message=FeaturePolicy::messageFor($feature,\ReGen\InterfaceText::language());
+                if(str_starts_with($path,'/api/'))Http::json(['success'=>false,'code'=>'FEATURE_UNAVAILABLE','feature'=>$key,'message'=>$message,'availableAfter'=>$feature['downtime']['endsAt']??null],503);
                 \ReGen\PageRenderer::render($this->projectRoot,'unavailable.html',['{{MESSAGE}}'=>htmlspecialchars($message,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')],503);
             }
         }

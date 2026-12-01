@@ -44,6 +44,8 @@ final class AdminRoutes
         ['/settings/ai', 'PUT', ['ai.manage']],
         ['/features', 'GET', ['features.view']],
         ['/features/[a-z_]+', 'PUT', ['features.manage']],
+        ['/features/[a-z_]+/downtimes', 'GET', ['features.view']],
+        ['/features/[a-z_]+/downtimes|/features/downtimes/\d+/end', 'POST', ['features.view', 'features.manage']],
         ['/settings/(?:system|mochi(?:/user/[1-9][0-9]{0,9})?|support-attachments)|/maintenance(?:/preview)?', 'GET', ['system.view']],
         ['/settings/(?:system|mochi(?:/user/[1-9][0-9]{0,9})?|support-attachments|bootstrap-access)|/maintenance', 'PUT', ['system.manage']],
         ['/email(?:/config)?', 'GET', ['email.view']],

@@ -5,7 +5,7 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–037. */
+/** Read-only schema postconditions for migrations 002–038. */
 final class SchemaReadiness
 {
     private const CORE = [
@@ -22,15 +22,15 @@ final class SchemaReadiness
         'notification_preferences' => 'consent_updated_at',
         'user_notifications' => 'removed_at',
         'admin_notifications' => 'removed_at',
-        'maintenance_controls' => 'id mode title message starts_at ends_at estimated_at version',
+        'maintenance_controls' => 'id mode title message starts_at ends_at estimated_at version title_ms message_ms',
         'token_packages' => 'claim_enabled template_tiers card_layout coin_color offer_headline offer_cta feature_rules',
         'feature_prices' => 'mode token_cost version',
         'package_grants' => 'expires_at revoked_at credited_tokens reversed_tokens version',
         'package_entitlements' => 'included_uses template_tiers enabled reset_period expires_at',
         'mochi_profiles' => 'user_id preferences',
-        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'user_notes' => 'body pinned deleted_at version', 'user_tags' => 'tag', 'user_segments' => 'filters version', 'template_prices' => 'mode coin_cost version', 'user_feature_blocks' => 'reason expires_at', 'promotions' => 'code discount_type bonus_tokens extra_days package_ids segment_id version', 'promotion_redemptions' => 'order_id discount_minor', 'price_schedules' => 'target_type changes run_at state', 'email_templates' => 'subject intro heading detail action version', 'email_delivery_logs' => '',
+        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'user_notes' => 'body pinned deleted_at version', 'user_tags' => 'tag', 'user_segments' => 'filters version', 'template_prices' => 'mode coin_cost version', 'user_feature_blocks' => 'reason expires_at', 'promotions' => 'code discount_type bonus_tokens extra_days package_ids segment_id version', 'promotion_redemptions' => 'order_id discount_minor', 'price_schedules' => 'target_type changes run_at state', 'email_templates' => 'subject intro heading detail action version', 'feature_downtimes' => 'starts_at ends_at message message_ms cancelled_at', 'email_delivery_logs' => '',
         'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => 'effect',
-        'feature_controls' => '', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
+        'feature_controls' => 'message_ms', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
         'email_outbox' => '', 'notification_campaigns' => 'title_ms body_ms segment_id scheduled_at cancelled_at', 'recovery_snapshots' => '', 'password_reset_tokens' => '',
         'document_generations' => '', 'landing_daily' => '', 'landing_visitors' => '', 'security_blocks' => '',
         'ai_bonus_wallets' => '', 'ai_bonus_ledger' => '', 'user_feedback' => '', 'feedback_rewards' => '',

@@ -20,7 +20,15 @@ final class MaintenanceController
     public static function unavailable(array $state): never
     {
         header('Retry-After: 30');
-        Http::json(['success'=>false,'code'=>'MAINTENANCE_MODE','message'=>$state['message'],'maintenance'=>$state],503);
+        Http::json(['success'=>false,'code'=>'MAINTENANCE_MODE','message'=>self::localised($state)['message'],'maintenance'=>$state],503);
+    }
+
+    /** A8: the Malay wording for people using Kerjayaku in Malay, when it has been written. */
+    public static function localised(array $state, ?string $language = null): array
+    {
+        $language ??= InterfaceText::language();
+        $malay = $language === 'ms' && ($state['titleMs'] ?? '') !== '' && ($state['messageMs'] ?? '') !== '';
+        return ['title' => $malay ? $state['titleMs'] : $state['title'], 'message' => $malay ? $state['messageMs'] : $state['message'], 'language' => $malay ? 'ms' : 'en'];
     }
 
     public function render(string $root, string $returnTo='/dashboard', int $code=200, bool $preview=false, ?array $state=null): never
@@ -34,11 +42,14 @@ final class MaintenanceController
         if ($date) {
             $time = new \DateTimeImmutable($date, new \DateTimeZone('UTC'));
             $local = $time->setTimezone(new \DateTimeZone('Asia/Kuala_Lumpur'));
-            $estimate = ($state['estimatedAt'] ? 'Estimated return ' : 'Scheduled return ') . $local->format('j M Y, g:i a') . ' MYT';
+            $estimate = InterfaceText::language() === 'ms'
+                ? ($state['estimatedAt'] ? 'Anggaran kembali ' : 'Dijadual kembali ') . $local->format('j/n/Y, g:i a') . ' waktu Malaysia'
+                : ($state['estimatedAt'] ? 'Estimated return ' : 'Scheduled return ') . $local->format('j M Y, g:i a') . ' MYT';
         }
         PageRenderer::render($root, 'maintenance.html', [
-            '{{MAINTENANCE_TITLE}}' => $safe($state['title']),
-            '{{MAINTENANCE_MESSAGE}}' => $safe($state['message']),
+            '<html lang="en">' => '<html lang="' . self::localised($state)['language'] . '">',
+            '{{MAINTENANCE_TITLE}}' => $safe(self::localised($state)['title']),
+            '{{MAINTENANCE_MESSAGE}}' => $safe(self::localised($state)['message']),
             '{{MAINTENANCE_RETURN}}' => $safe($returnTo),
             '{{MAINTENANCE_PREVIEW}}' => $preview ? 'true' : 'false',
             '{{MAINTENANCE_ESTIMATE}}' => $safe($estimate),

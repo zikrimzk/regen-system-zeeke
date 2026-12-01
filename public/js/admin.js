@@ -281,52 +281,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     stamp();
   }
 
-  async function aiControls() {
-    const response = await api('/api/admin/settings/ai');
-    if (response.viewGeneration !== viewGeneration || activeView !== "ai") return;
-    if (!response.success) return fail(response.message);
-    const settings = response.settings || {};
-    root.innerHTML = `<section class="admin-panel"><form method="post" id="ai-settings-form"><div class="panel-title"><div><h2>System allowance</h2><p>Base Coin is used for AI after package benefits, before saved Coin. Individual action prices are configured in Pricing.</p></div>${settings.aiEnabled ? status('active') : status('disabled')}</div>
-      <div class="settings-block"><label class="switch-row"><span><strong>AI features</strong><small>Controls AI suggestions and generated ATS comments for all users.</small></span><input id="ai-enabled" type="checkbox" ${settings.aiEnabled ? 'checked' : ''}></label></div>
-      <div class="settings-block"><label class="switch-row"><span><strong>Renew AI allowances automatically</strong><small>When off, the base allowance stays used until an administrator resets it. Saved Coin does not expire.</small></span><input id="ai-renewable" type="checkbox" ${settings.aiRenewable!==false?'checked':''}></label></div><div class="settings-block"><p class="admin-section-label">AI allowance policy</p><div class="admin-form-grid"><label class="admin-field">Default base Coin per user<input id="ai-limit" type="number" min="1" max="1000" value="${Number(settings.aiDefaultLimit || 10)}" required><small>Each successful operation uses its configured price. Failed requests are free.</small></label><label class="admin-field">Renewal interval (hours)<input id="ai-hours" type="number" min="1" max="720" value="${Number(settings.aiRenewalHours || 24)}" required><small>Starts from the first AI operation in a new window.</small></label></div></div>
-      <div class="ai-policy-preview"><strong>${safe(ReGenText.get('admin.policyPreview'))}</strong><output id="ai-policy-preview" aria-live="polite"></output></div>
-      <div class="settings-save"><button class="btn btn-secondary" type="reset" id="ai-revert" hidden>${safe(ReGenText.get('admin.discardEdits'))}</button><button class="btn btn-primary" id="ai-save" type="submit">Save AI policy</button></div></form></section>`;
-    const policy = document.getElementById('ai-settings-form');
-    const field = id => policy.querySelector('#' + id);
-    const updatePolicyPreview = () => {
-      const renewable = field('ai-renewable').checked;
-      const hours = field('ai-hours');
-      hours.disabled = !renewable || !capabilities.includes('ai.manage');
-      const limit = field('ai-limit');
-      const enabled = field('ai-enabled').checked;
-      const valid = limit.validity.valid && (!renewable || hours.validity.valid);
-      const key = !enabled ? 'policyOff' : !valid ? 'policyInvalid' : renewable ? 'policyRenewal' : 'policyFixed';
-      field('ai-policy-preview').textContent = ReGenText.get('admin.' + key).replace('{coin}',limit.value).replace('{hours}',hours.value);
-      field('ai-revert').hidden = !Array.from(policy.querySelectorAll('input')).some(input =>
-        input.type === 'checkbox' ? input.checked !== input.defaultChecked : input.value !== input.defaultValue);
-    };
-    policy.addEventListener('input', updatePolicyPreview);
-    policy.addEventListener('reset', () => queueMicrotask(updatePolicyPreview));
-    updatePolicyPreview();
-    root.insertAdjacentHTML('beforeend',`<section class="admin-panel admin-workspace-controls"><h2>${safe(ReGenText.get('admin.studioTools'))}</h2>
-      <p class="muted">${safe(ReGenText.get('admin.letterDraftModes'))}</p>
-      <div class="admin-workspace-actions">${['features','pricing'].filter(hasView).map(view=>`<button type="button" class="btn btn-secondary" data-studio-admin-view="${view}">${safe(ReGenText.get(view==='pricing'?'admin.pricing':'admin.visibility'))}</button>`).join('')}</div>
-    </section>`);
-    root.querySelectorAll('[data-studio-admin-view]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.studioAdminView)));
-    root.insertAdjacentHTML('beforeend','<section class="admin-panel"><div class="panel-title"><div><h2>OpenAI provider usage</h2><p>Coin balances are separate from the provider’s billed API usage.</p></div></div><p class="muted">The documented OpenAI organization API reports usage and costs. It does not provide a documented prepaid credit balance endpoint. Check your provider balance in Billing; a separate organization admin credential would be needed for an automated cost report.</p><div class="settings-save"><a class="btn btn-secondary" href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer">Open provider billing ↗</a><a class="btn btn-secondary" href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">View provider usage ↗</a></div></section>');
-    document.getElementById('ai-settings-form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const button = document.getElementById('ai-save');
-      setBusy(button, true, 'Saving');
-      const result = await api('/api/admin/settings/ai', { method: 'PUT', body: JSON.stringify({ aiEnabled: document.getElementById('ai-enabled').checked, aiRenewable:document.getElementById('ai-renewable').checked, aiDefaultLimit: Number(document.getElementById('ai-limit').value), aiRenewalHours: Number(document.getElementById('ai-hours').value), aiCosts: settings.aiCosts || {assist:1,refine:1,cover_letter:1,review:1} }) });
-      setBusy(button, false);
-      if (!result.success) return toast('AI policy not saved', result.message || 'Check the values and try again.', 'error');
-      toast('AI policy saved', 'The updated allowance applies immediately.');
-      aiControls();
-    });
-    stamp();
-  }
-
   async function systemControls() {
     const response = await api('/api/admin/settings/system');
     if (response.viewGeneration !== viewGeneration || activeView !== "system") return;
@@ -368,159 +322,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!canManage){
       root.querySelectorAll('#system-settings-form input, #system-settings-form button, #bootstrap-access').forEach(field=>field.disabled=true);
       root.querySelector('#system-save').hidden=true;
-    }
-    stamp();
-  }
-
-  async function mochiControls() {
-    const endpoint = '/api/admin/settings/mochi';
-    const response = await api(endpoint);
-    if (response.viewGeneration !== viewGeneration || activeView !== 'mochi') return;
-    if (!response.success) return fail(response.message);
-    const {mochi} = response;
-    const readOnly=!capabilities.includes('system.manage');
-    const mochiText=key=>ReGenText.get('admin.'+key);
-    const switches = [
-      ['enabled',mochiText('mochiEnable'),mochiText('mochiEnableHelp')],
-      ['preview',mochiText('mochiMarketing'),mochiText('mochiMarketingHelp')],
-      ['autoplay','Spontaneous play','Let Mochi play with yarn, climb and explore on his own.'],
-      ['naps','Spontaneous naps','Let Mochi take breaks after playing.'],
-      ['editorReactions','Editor reactions','React to skipped sections, saved writing and completed drafts.'],
-      ['sound','Allow sound',mochiText('mochiSoundHelp')],
-      ['liveFeedback','Allow live field feedback','Users must still turn it on before any text is sent.'],
-    ];
-    const switchRows=keys=>switches.filter(([key])=>keys.includes(key)).map(([key,label,hint])=>`<label class="switch-row"><span><strong>${safe(label)}</strong><small>${safe(hint)}</small></span><input type="checkbox" name="${key}" ${mochi[key]!==false?'checked':''}></label>`).join('');
-    root.innerHTML = `<form id="mochi-settings-form" class="admin-mochi">
-      <section class="admin-panel mochi-admin-overview">
-        <img src="/img/mochi-coach.webp" width="72" height="72" alt="">
-        <div><h2>${safe(ReGenText.get('admin.mochiIdentity'))}</h2><p>${safe(ReGenText.get('admin.mochiControls'))}</p></div>
-        <span id="mochi-global-state"></span>
-      </section>
-      <div class="mochi-admin-grid">
-        <section class="admin-panel mochi-admin-card"><h3>Availability</h3><p>Schedule when Mochi is around. Times are in Malaysia time.</p>
-          <div class="control-switches">${switchRows(['enabled','preview'])}</div>
-          <div class="mochi-landing-status"><span id="mochi-landing-state" class="muted" role="status"></span><a class="text-link" href="${safe(response.landingPreviewUrl)}" target="_blank" rel="noopener">${safe(mochiText('mochiOpenLanding'))}</a></div>
-          <div class="admin-form-grid">
-            <label class="admin-field">Available from<input name="start" type="time" value="${safe(mochi.start)}"></label>
-            <label class="admin-field">Available until<input name="end" type="time" value="${safe(mochi.end)}"></label>
-          </div><p class="mochi-admin-note">Leave both times blank to keep Mochi available all day.</p>
-        </section>
-        <section class="admin-panel mochi-admin-card"><h3>Play &amp; reactions</h3><p>Choose how active Mochi feels on the site.</p>
-          <div class="control-switches">${switchRows(['autoplay','naps','editorReactions','sound'])}</div>
-          <div class="admin-form-grid">
-            <label class="admin-field">Play pace<select name="pace"><option value="calm">Calm</option><option value="balanced">Balanced</option><option value="playful">Playful</option></select></label>
-            <label class="admin-field">Health (%)<input name="health" type="number" min="0" max="100" value="${Number(mochi.health)}" required><small>Below 35, Mochi takes longer breaks.</small></label>
-          </div>
-        </section>
-        <section class="admin-panel mochi-admin-card mochi-admin-budget"><div><h3>AI spending</h3><p>${safe(ReGenText.get('admin.mochiBudgetHelp'))}</p></div>
-          <div class="mochi-admin-usage"><p id="mochi-app-usage"></p><meter id="mochi-app-meter" aria-label="Daily app AI budget used" min="0" max="1" value="0"></meter><small>Resets at midnight Malaysia time. These are request counts.</small></div>
-          <div class="admin-form-grid">
-            <label class="admin-field">Daily requests across all accounts<input name="dailyBudget" type="number" min="0" max="100000" value="${Number(mochi.dailyBudget??500)}" required><small>Zero pauses all Mochi AI.</small></label>
-            <label class="admin-field">Daily requests per account<input name="dailyTokens" type="number" min="0" max="1000" value="${Number(mochi.dailyTokens)}" required><small>Set exceptions in Account limits below.</small></label>
-            <label class="admin-field">Field feedback interval (seconds)<input name="feedbackSeconds" type="number" min="45" max="600" value="${Number(mochi.feedbackSeconds??90)}" required></label>
-          </div><div class="control-switches">${switchRows(['liveFeedback'])}</div>
-        </section>
-      </div><div class="settings-save mochi-admin-save"><p id="mochi-save-result" role="status"></p><button class="btn btn-primary" type="submit">Save global settings</button></div></form>
-      <section class="admin-panel mochi-admin-card"><div class="panel-title"><div><h2>Account limits</h2><p>Find a customer to see how much Mochi AI they’ve used today and change their access.</p></div></div>
-      <form id="mochi-account-lookup" class="mochi-account-search"><label class="admin-field">Find an account<input name="query" type="search" placeholder="Name, email or account ID" maxlength="120" required></label><button class="btn btn-secondary" type="submit">Find account</button></form>
-      <div id="mochi-account-results" aria-live="polite"></div><div id="mochi-account-controls"></div></section>`;
-    const global = document.getElementById('mochi-settings-form');
-    const saveResult = global.querySelector('#mochi-save-result');
-    global.addEventListener('input',()=>{saveResult.textContent='';delete saveResult.dataset.error;});
-    if(readOnly){
-      global.querySelectorAll('input,select').forEach(field=>field.disabled=true);
-      global.querySelector('[type=submit]').hidden=true;
-    }
-    global.elements.pace.value=mochi.pace??'balanced';
-    const showGlobal=data=>{
-      const state=global.querySelector('#mochi-global-state');
-      state.innerHTML=status(data.available?'active':'disabled');
-      const onLanding=data.mochi?.enabled && data.mochi?.preview;
-      global.querySelector('#mochi-landing-state').textContent=mochiText(onLanding?'mochiMarketingVisible':'mochiMarketingHidden');
-      const used=Number(data.usedToday??0), limit=Number(data.mochi?.dailyBudget??global.elements.dailyBudget.value);
-      global.querySelector('#mochi-app-usage').textContent=limit===0?'AI paused':`${used.toLocaleString()} / ${limit.toLocaleString()} requests today`;
-      const meter=global.querySelector('#mochi-app-meter');
-      meter.max=Math.max(1,limit);meter.value=Math.min(used,meter.max);
-    };
-    showGlobal(response);
-    global.onsubmit = async event => {
-      event.preventDefault();
-      const fields=global.elements, button=global.querySelector('[type=submit]');
-      const values=Object.fromEntries(switches.map(([key])=>[key,fields[key].checked]));
-      saveResult.textContent='';
-      delete saveResult.dataset.error;
-      setBusy(button,true,'Saving');
-      const result=await api(endpoint,{method:'PUT',body:JSON.stringify({...values,health:Number(fields.health.value),
-        dailyTokens:Number(fields.dailyTokens.value),dailyBudget:Number(fields.dailyBudget.value),feedbackSeconds:Number(fields.feedbackSeconds.value),
-        pace:fields.pace.value,start:fields.start.value,end:fields.end.value})});
-      setBusy(button,false);
-      if (!result.success) {
-        saveResult.dataset.error='';
-        saveResult.textContent=result.message||mochiText('mochiSaveFailed');
-        return;
-      }
-      if (global.isConnected) {
-        delete global.dataset.liveDirty;
-        showGlobal(result);
-      }
-      saveResult.textContent=mochiText('mochiSettingsSaved');
-    };
-    const lookup=document.getElementById('mochi-account-lookup'), accountHost=document.getElementById('mochi-account-controls');
-    const results=document.getElementById('mochi-account-results');
-    let lookupVersion=0;
-    lookup.onsubmit=async event=>{
-      event.preventDefault();
-      const query=lookup.elements.query.value.trim(), version=++lookupVersion;
-      accountHost.replaceChildren();results.replaceChildren();
-      if (/^[1-9][0-9]{0,9}$/.test(query)) {loadAccount(Number(query));return;}
-      if (query.length<2) {results.textContent='Enter at least two characters.';return;}
-      results.textContent='Searching accounts…';
-      const found=await api('/api/admin/users?search='+encodeURIComponent(query)+'&page=1');
-      if (version!==lookupVersion||activeView!=='mochi') return;
-      if (!found.success) {results.textContent=found.status===403?'Enter an account ID, or ask an administrator with User accounts access to look it up.':found.message||'Could not search accounts.';return;}
-      const matches=(found.items||[]).slice(0,8);
-      if (!matches.length) {results.textContent='No matching accounts. Try another name or email.';return;}
-      const list=document.createElement('div');list.className='mochi-account-matches';
-      matches.forEach(user=>{
-        const button=document.createElement('button');button.type='button';button.className='mochi-account-result';
-        const name=(user.first_name+' '+user.last_name).trim();
-        const title=document.createElement('strong'), detail=document.createElement('small');
-        title.textContent=name;detail.textContent=user.email;button.append(title,detail);
-        button.addEventListener('click',()=>loadAccount(Number(user.id),name+' · '+user.email));list.append(button);
-      });
-      results.replaceChildren(list);
-    };
-    async function loadAccount(id,identity='') {
-      if (!Number.isSafeInteger(id)||id<1) return;
-      const version=++lookupVersion, path=endpoint+'/user/'+id;
-      results.replaceChildren();
-      accountHost.textContent='Loading account…';
-      const result=await api(path);
-      if (version!==lookupVersion||activeView!=='mochi') return;
-      if (!result.success) {accountHost.textContent=result.message||'Account could not be loaded.';return;}
-      const {account}=result;
-      accountHost.innerHTML=`<form id="mochi-account-form"><h3>${safe(identity||'Account #'+id)}</h3><p data-mochi-account-usage role="status"></p><div class="admin-form-grid">
-        <label class="admin-field">Access for account #${id}<select name="mode">
-          <option value="inherit">Follow the customer’s package</option><option value="play-only">${safe(ReGenText.get('admin.mochiPlayOnly'))}</option><option value="off">Hide Mochi entirely</option>
-        </select><small>Changing this does not change the customer’s package.</small></label><label class="admin-field">Daily AI requests for this account<input name="dailyTokens" type="number" min="0" max="1000" placeholder="Use the default account limit" value="${account.dailyTokens??''}"><small>Leave blank to use the default, or enter 0 to pause AI for this customer.</small></label>
-        </div><div class="settings-save"><button type="submit" class="btn btn-primary">Save account limits</button></div></form>`;
-      const form=accountHost.querySelector('form'), usage=form.querySelector('[data-mochi-account-usage]');
-      const showUsage=data=>{usage.textContent=`${Number(data.usedToday)} of ${Number(data.limit)} AI requests used today (Malaysia time)`;};
-      form.elements.mode.value=account.mode;
-      if(readOnly){
-        form.querySelectorAll('input,select').forEach(field=>field.disabled=true);
-        form.querySelector('[type=submit]').hidden=true;
-      }
-      showUsage(result);
-      form.onsubmit=async event=>{
-        event.preventDefault();
-        const button=form.querySelector('[type=submit]'), daily=form.elements.dailyTokens.value;
-        setBusy(button,true,'Saving');
-        const saved=await api(path,{method:'PUT',body:JSON.stringify({mode:form.elements.mode.value,dailyTokens:daily===''?null:Number(daily)})});
-        setBusy(button,false);
-        if (!saved.success) return toast('Account limits not saved',saved.message,'error');
-        showUsage(saved);toast('Mochi account limits saved');
-      };
     }
     stamp();
   }
@@ -668,7 +469,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
     if (view === 'pending') { setHeading('pending'); root.innerHTML = '<section class="admin-panel control-empty"><h2>Your account is ready</h2><p>A super administrator needs to assign your module access. You can change your password or sign out using the navigation.</p></section>'; return; }
     if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
-    const builtIn={overview,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,operations};
+    const builtIn={overview,system:systemControls,email:emailControls,operations};
     const render=modules.views[view]||builtIn[view];
     if(typeof render!=='function')return fail('This administration module could not load. Reload to retrieve the current application files.',true);
     await render();
@@ -859,6 +660,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     Object.assign(modules.views, window.ReGenAdminPricing({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminPromotions({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminEmail({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
+    Object.assign(modules.views, window.ReGenAdminProduct({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
@@ -905,7 +707,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const notice=document.createElement('div');notice.className='live-update-note';notice.innerHTML='<p>New data is available. Your unsaved changes are still here.</p><button class="btn btn-secondary" type="button">Review latest data</button>';
       notice.querySelector('button').onclick=()=>openConfirmation({title:'Review the latest data?',message:'Unsaved changes on this page will be replaced by the current server values.',submitLabel:'Review latest',type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
     }
-    const builtIn={overview,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,operations};
+    const builtIn={overview,system:systemControls,email:emailControls,operations};
     await(modules.views[activeView]||builtIn[activeView])?.();
     window.ReGenAdminCharts.paginateTables(root);
   }

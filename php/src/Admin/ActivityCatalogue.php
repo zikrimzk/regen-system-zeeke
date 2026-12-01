@@ -166,6 +166,9 @@ final class ActivityCatalogue
         'admin.system_settings_updated' => ['system', 'success', '{actor} changed system settings', '{actor} mengubah tetapan sistem'],
         'admin.maintenance_updated' => ['system', 'success', '{actor} changed maintenance mode', '{actor} mengubah mod penyelenggaraan'],
         'admin.feature_updated' => ['system', 'success', '{actor} changed feature {target}', '{actor} mengubah ciri {target}'],
+        'admin.feature_downtime_scheduled' => ['system', 'success', '{actor} scheduled downtime for {target}', '{actor} menjadualkan masa henti untuk {target}'],
+        'admin.feature_downtime_ended' => ['system', 'success', '{actor} ended downtime for {target} early', '{actor} menamatkan masa henti untuk {target} lebih awal'],
+        'admin.feature_downtime_cancelled' => ['system', 'success', '{actor} cancelled downtime for {target}', '{actor} membatalkan masa henti untuk {target}'],
         'admin.recovery_policy_updated' => ['system', 'success', '{actor} changed the recovery policy', '{actor} mengubah dasar pemulihan'],
         'admin.activity_retention_updated' => ['system', 'success', '{actor} changed how long activity is kept', '{actor} mengubah tempoh aktiviti disimpan'],
 

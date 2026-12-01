@@ -62,10 +62,12 @@ try{
     $features=new FeaturePolicy($db);$feature=$features->all()['cover_letters'];$feature['visible']=false;$features->save('cover_letters',$feature,(int)$super['id']);
     $check(!$features->all()['cover_letters']['available'],'Hidden feature must be unavailable.');
     $reject(fn()=>$features->save('cover_letters',$feature,(int)$super['id']),'Stale changes must not overwrite current feature state.');
-    $feature=$features->all()['cover_letters'];$feature['visible']=true;$feature['downtimeStart']=gmdate('Y-m-d\TH:i:s\Z',time()-60);$feature['downtimeEnd']=gmdate('Y-m-d\TH:i:s\Z',time()+600);$features->save('cover_letters',$feature,(int)$super['id']);
+    // A8: downtime uses its own windows; availability, automatic reopening and date checks are unchanged.
+    $feature=$features->all()['cover_letters'];$feature['visible']=true;$features->save('cover_letters',$feature,(int)$super['id']);
+    $window=$features->scheduleDowntime('cover_letters',['startsAt'=>null,'endsAt'=>gmdate('Y-m-d\TH:i:s\Z',time()+600)],(int)$super['id']);
     $check(!$features->all()['cover_letters']['available'],'Active scheduled downtime must deny access.');
-    $feature=$features->all()['cover_letters'];$feature['downtimeStart']=gmdate('Y-m-d\TH:i:s\Z',time()-600);$feature['downtimeEnd']=gmdate('Y-m-d\TH:i:s\Z',time()-60);$features->save('cover_letters',$feature,(int)$super['id']);$check($features->all()['cover_letters']['available'],'Expired downtime must reopen automatically.');
-    $feature=$features->all()['cover_letters'];$feature['downtimeStart']=gmdate('Y-m-d\TH:i:s\Z',time()+600);$feature['downtimeEnd']=gmdate('Y-m-d\TH:i:s\Z',time()+60);$reject(fn()=>$features->save('cover_letters',$feature,(int)$super['id']),'Inverted downtime dates must be rejected.');
+    $db->exec('UPDATE feature_downtimes SET starts_at=UTC_TIMESTAMP()-INTERVAL 10 MINUTE, ends_at=UTC_TIMESTAMP()-INTERVAL 1 MINUTE WHERE id='.(int)$window);$check((new FeaturePolicy($db))->all()['cover_letters']['available'],'Expired downtime must reopen automatically.');
+    $reject(fn()=>$features->scheduleDowntime('cover_letters',['startsAt'=>gmdate('Y-m-d\TH:i:s\Z',time()+600),'endsAt'=>gmdate('Y-m-d\TH:i:s\Z',time()+60)],(int)$super['id']),'Inverted downtime dates must be rejected.');
     $check(FeaturePolicy::forRoute('/api/cover-letters/2/ai-suggest','POST')===['cover_letters','ai_cover_letter'],'Child AI routes must require their parent feature.');
     $db->prepare('UPDATE users SET ai_token_limit=0 WHERE id=?')->execute([$uid]);$quota=new AiQuotaService($db);$check(!$quota->consume($uid,'assist')['allowed']&&$quota->status($uid)['limit']===0,'A zero user quota must block AI and display zero.');$db->prepare('UPDATE users SET ai_token_limit=NULL WHERE id=?')->execute([$uid]);
     $support=new SupportRepository($db);$ticket=$support->create($uid,['subject'=>'PDF download issue','category'=>'resume','body'=>'My PDF download does not complete. Please help me check it.']);

@@ -18,7 +18,7 @@ $render=static function(string $file,string $base,string $path='/')use($check):s
     $check(proc_close($process)===0&&$error==='','Page render failed.');return $html;
 };
 $html=$render('admin.html',$root);
-foreach(['admin.js','admin-control-centre.js','admin-templates.js','admin-insights.js'] as $script){$version=substr(hash_file('sha256',$root.'/public/js/'.$script),0,12);$check(str_contains($html,'/js/'.$script.'?v='.$version),'Admin script must use its current content hash: '.$script);}
+foreach(['admin.js','admin-control-centre.js','admin-product.js','admin-insights.js'] as $script){$version=substr(hash_file('sha256',$root.'/public/js/'.$script),0,12);$check(str_contains($html,'/js/'.$script.'?v='.$version),'Admin script must use its current content hash: '.$script);}
 $fixture=$root.'/tmp/asset-version-check-'.bin2hex(random_bytes(6));
 try{
     mkdir($fixture.'/php/views',0700,true);mkdir($fixture.'/public/js',0700,true);
