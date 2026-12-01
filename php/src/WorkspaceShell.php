@@ -5,7 +5,7 @@ namespace ReGen;
 final class WorkspaceShell
 {
     private const ICONS = [
-        'mochi'=>'<path d="M4 13V6l5 3a11 11 0 0 1 6 0l5-3v7a8 6 0 0 1-16 0Z"/><path d="M9 13h.01M15 13h.01M11 16l1 1 1-1"/>',
+        'mochi'=>'<path d="M5 9.5C5 6 8 4 12 4s7 2 7 5.5V13a6 6 0 0 1-6 6h-1.5L7 21v-2.6A6 6 0 0 1 5 13Z"/><path d="M9.5 11.5h.01M14.5 11.5h.01M10 14.5c1.2.9 2.8.9 4 0"/>',
         'resume'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
         'letters'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
         'support'=>'<path d="M21 11a8 8 0 0 1-8 8H7l-4 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M7 8h10M7 12h6"/>',

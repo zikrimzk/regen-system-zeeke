@@ -158,7 +158,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const walletOpen = host.querySelector('.store-wallet-breakdown')?.open;
       const openBenefits = new Set([...host.querySelectorAll('.store-benefits-more[open]')]
         .map(detail => detail.closest('.store-catalog-item').id));
-      host.innerHTML = activity ? activityView(response) : packageView(response);
+      // On the checkout page a background refresh keeps the code the candidate applied; it only re-renders when needed.
+      if (!activity && checkoutRoute()) { if (!checkout || !findPackage(checkout.id)) renderCheckout(); }
+      else host.innerHTML = activity ? activityView(response) : packageView(response);
       const breakdown = host.querySelector('.store-wallet-breakdown');
       if (walletOpen && breakdown) breakdown.open = true;
       recovery.hidden = true;
@@ -304,7 +306,205 @@ document.addEventListener('DOMContentLoaded', () => {
     dialog.showModal();
   }
 
+  /* Checkout page (/store/checkout?package=ID): three steps (package, promotion code, payment) beside a live order
+     summary. The promotion field is always visible. The server still checks the code and the amount at payment.
+     Free claims and unavailable checkouts keep the review dialog (openCheckout). */
+  let checkout = null;
+  const icon = name => ReGenIcons.icon(name);
+  const checkoutRoute = () => location.pathname === '/store/checkout';
+  const checkoutId = () => Number(new URLSearchParams(location.search).get('package'));
+  const findPackage = id => current ? [...current.sections.hero.items, ...current.sections.row.items].find(pkg => Number(pkg.id) === Number(id)) : null;
+  const checkoutEligible = item => Boolean(item && current?.checkoutAvailable && !item.claim?.enabled && Number(item.display_price_minor) >= 30);
+
+  function leaveCheckout() {
+    document.body.classList.remove('is-checkout');
+    const id = checkout?.id;
+    checkout = null;
+    if (!current) return load();
+    host.innerHTML = packageView(current);
+    const card = id && document.getElementById('package-offer-' + id);
+    card?.scrollIntoView({block: 'center'});
+    card?.querySelector('[data-view-package]')?.focus({preventScroll: true});
+  }
+
+  function renderCheckout() {
+    document.body.classList.add('is-checkout');
+    const item = findPackage(checkoutId());
+    const back = `<a class="k-checkout-back" href="/store" data-store-back>${icon('arrowLeft')}<span>${copy('backToStore')}</span></a>`;
+    if (!checkoutEligible(item)) {
+      checkout = null;
+      host.innerHTML = `<section class="k-checkout-page">${back}<div class="k-checkout-empty"><p>${copy('notAvailable')}</p></div></section>`;
+      return;
+    }
+    checkout = {id: Number(item.id), applied: null, opening: false};
+    const offer = item.offer || null;
+    const preset = offer?.code || '';
+    host.innerHTML = `<section class="k-checkout-page" aria-labelledby="k-checkout-title">
+      ${back}
+      <header class="k-checkout-hero">
+        <div class="k-checkout-hero-copy">
+          <h1 class="k-checkout-title" id="k-checkout-title" tabindex="-1">${copy('checkoutPage')}</h1>
+          <p>${copy('checkoutLead')}</p>
+        </div>
+        <ol class="k-checkout-steps" aria-label="${copy('checkoutSteps')}">
+          <li class="is-done"><span class="k-step-dot">${icon('check')}</span><span>${copy('stepPackage')}</span></li>
+          <li class="is-current" data-step="review"><span class="k-step-dot">2</span><span>${copy('stepReview')}</span></li>
+          <li data-step="pay"><span class="k-step-dot">3</span><span>${copy('stepPay')}</span></li>
+        </ol>
+      </header>
+      <div class="k-checkout-layout">
+        <div class="k-checkout-main">
+          <section class="k-checkout-step" aria-labelledby="k-step-package">
+            <header><h2 id="k-step-package">${copy('yourPackage')}</h2></header>
+            <div class="k-checkout-package">${card({...item, card_layout: 'hero'}, current.prices, false, {detail: true, checkoutAvailable: true})}</div>
+          </section>
+          <section class="k-checkout-step k-checkout-code" aria-labelledby="k-code-switch-label">
+            ${offer && !offer.code ? `<p class="k-checkout-auto">${icon('sparkles')}<span>${copy('autoOffer', {name: safe(offer.name)})}</span></p>` : ''}
+            <label class="k-code-switch" for="k-code-toggle">
+              <span id="k-code-switch-label">${copy('havePromoCode')}</span>
+              <input type="checkbox" role="switch" id="k-code-toggle" aria-controls="k-code-panel"${preset ? ' checked' : ''}>
+              <span class="k-switch-track" aria-hidden="true"></span>
+            </label>
+            <form class="k-promo-form" id="k-code-panel" novalidate${preset ? '' : ' hidden'}>
+              <label for="checkout-code">${copy('codeLabel')}</label>
+              <div class="k-promo-row"><input id="checkout-code" name="code" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${safe(preset)}" placeholder="${copy('codePlaceholder')}" aria-describedby="checkout-code-status">
+                <button class="btn btn-secondary" type="submit">${copy('applyCode')}</button></div>
+              <p class="k-promo-status" id="checkout-code-status" role="status"></p>
+            </form>
+          </section>
+          <section class="k-checkout-step" aria-labelledby="k-step-pay">
+            <header><h2 id="k-step-pay">${copy('payTitle')}</h2></header>
+            <ul class="k-checkout-trust">
+              <li>${icon('lock')}<span>${copy('trustSecure')}</span></li>
+              <li>${icon('check')}<span>${copy('trustInstant')}</span></li>
+              <li>${icon('download')}<span>${copy('trustReceipt')}</span></li>
+            </ul>
+          </section>
+        </div>
+        <aside class="k-checkout-summary" aria-labelledby="k-summary-title">
+          <h2 id="k-summary-title">${copy('summary')}</h2>
+          <div class="k-summary-item">${coin('small', item.coin_color)}<div><strong>${safe(item.name)}</strong><span>${safe(t('commerce.oneTime') || 'One-time package')}</span></div></div>
+          <dl class="k-summary-lines">
+            <div><dt>${copy('listPrice')}</dt><dd data-sum-list></dd></div>
+            <div data-sum-discount-row hidden><dt>${copy('discount')} <span data-sum-discount-name></span></dt><dd data-sum-discount></dd></div>
+            <div class="is-total"><dt>${copy('totalDue')}</dt><dd data-sum-total></dd></div>
+          </dl>
+          <button class="btn btn-primary k-checkout-pay" type="button" data-checkout-pay>${icon('lock')}<span>${copy('checkout')}</span></button>
+          <p class="payment-message" role="status"></p>
+          <p class="k-checkout-secure">${copy('checkoutHelp')}</p>
+        </aside>
+      </div>
+      <div class="k-checkout-paybar" aria-hidden="true">
+        <div><span>${copy('totalDue')}</span><strong data-bar-total></strong></div>
+        <button class="btn btn-primary" type="button" tabindex="-1" data-paybar>${icon('lock')}<span>${copy('checkout')}</span></button>
+      </div>
+    </section>`;
+    host.querySelector('.k-checkout-package [data-start-checkout]')?.remove();
+    host.querySelector('.k-checkout-package .token-checkout-state')?.remove();
+    bindCheckout(item);
+  }
+
+  function bindCheckout(item) {
+    const page = host.querySelector('.k-checkout-page');
+    const form = page.querySelector('.k-promo-form');
+    const input = form.elements.code;
+    const apply = form.querySelector('button');
+    const status = form.querySelector('.k-promo-status');
+    const pay = page.querySelector('[data-checkout-pay]');
+    const message = page.querySelector('.payment-message');
+    const offerNow = () => checkout.applied || item.offer || null;
+    const amountDue = () => Number(checkout.applied ? checkout.applied.priceMinor : item.offer ? item.offer.priceMinor : item.display_price_minor);
+    // The summary always shows the list price, any discount (automatic offer or code) and what will be charged.
+    const summarise = () => {
+      const offer = offerNow();
+      const list = offer ? Number(offer.listPriceMinor ?? item.display_price_minor) : Number(item.display_price_minor);
+      const discount = offer ? Number(offer.discountMinor || 0) : 0;
+      page.querySelector('[data-sum-list]').textContent = money(list, item.currency);
+      page.querySelector('[data-sum-discount-row]').hidden = discount <= 0;
+      page.querySelector('[data-sum-discount]').textContent = '−' + money(discount, item.currency);
+      page.querySelector('[data-sum-discount-name]').textContent = offer?.code ? '(' + offer.code + ')' : offer?.name ? '(' + offer.name + ')' : '';
+      page.querySelector('[data-sum-total]').textContent = money(amountDue(), item.currency);
+      page.querySelector('[data-bar-total]').textContent = money(amountDue(), item.currency);
+    };
+    summarise();
+    // The code field is optional: the switch reveals it, and switching it off drops any applied code so the
+    // summary never shows a discount the person can no longer see.
+    const toggle = page.querySelector('#k-code-toggle');
+    toggle.onchange = () => {
+      form.hidden = !toggle.checked;
+      if (toggle.checked) { input.focus(); return; }
+      if (checkout.applied) { checkout.applied = null; input.readOnly = false; apply.textContent = t('store.applyCode'); summarise(); }
+      input.value = ''; status.textContent = ''; status.className = 'k-promo-status';
+    };
+    // The phone and tablet pay bar mirrors the summary button (one action, two places to reach it).
+    const bar = page.querySelector('[data-paybar]');
+    bar.onclick = () => pay.click();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (checkout.applied) {
+        checkout.applied = null; input.value = ''; input.readOnly = false; apply.textContent = t('store.applyCode');
+        status.textContent = t('store.codeRemoved'); status.className = 'k-promo-status'; summarise(); input.focus();
+        return;
+      }
+      const code = input.value.trim();
+      if (code.length < 3) { status.textContent = t('store.codeEmpty'); status.className = 'k-promo-status is-error'; input.focus(); return; }
+      apply.disabled = true; status.textContent = t('store.codeChecking'); status.className = 'k-promo-status';
+      try {
+        const result = await Api.quotePromotion({packageId: Number(item.id), code});
+        if (!result.success) { status.textContent = result.message || t('store.codeInvalid'); status.className = 'k-promo-status is-error'; return; }
+        if (Number(result.version) !== Number(item.version)) { status.textContent = t('store.checkoutError'); status.className = 'k-promo-status is-error'; load(); return; }
+        checkout.applied = result.offer;
+        input.value = result.offer.code; input.readOnly = true; apply.textContent = t('store.removeCode');
+        const extras = [result.offer.bonusTokens ? t('store.codeCoin').replace('{count}', number(result.offer.bonusTokens)) : '',
+          result.offer.extraDays && item.validity_days ? t('store.codeDays').replace('{count}', number(result.offer.extraDays)) : ''].filter(Boolean).join(' · ');
+        status.textContent = t('store.codeApplied').replace('{code}', result.offer.code).replace('{amount}', money(result.offer.discountMinor, item.currency)) + (extras ? ' ' + extras : '');
+        status.className = 'k-promo-status is-success';
+        summarise();
+      } catch {
+        status.textContent = t('store.codeInvalid'); status.className = 'k-promo-status is-error';
+      } finally {
+        apply.disabled = false;
+      }
+    };
+    pay.onclick = async () => {
+      if (checkout.opening) return;
+      checkout.opening = true;
+      pay.disabled = true;
+      bar.disabled = true;
+      pay.querySelector('span').textContent = t('store.checkoutOpening');
+      bar.querySelector('span').textContent = t('store.checkoutOpening');
+      const review = page.querySelector('[data-step="review"]');
+      const payStep = page.querySelector('[data-step="pay"]');
+      review.classList.replace('is-current', 'is-done'); review.querySelector('.k-step-dot').innerHTML = icon('check'); payStep.classList.add('is-current');
+      message.textContent = '';
+      const reset = text => { review.classList.replace('is-done', 'is-current'); review.querySelector('.k-step-dot').textContent = '2'; payStep.classList.remove('is-current'); message.textContent = text; pay.querySelector('span').textContent = t('store.checkout'); bar.querySelector('span').textContent = t('store.checkout'); pay.disabled = false; bar.disabled = false; checkout.opening = false; if (text && matchMedia('(max-width: 980px)').matches) message.scrollIntoView({block: 'center'}); };
+      try {
+        const session = await sessionReady;
+        if (!session.success) throw new Error(t('store.checkoutExpired'));
+        const result = await Api.startCheckout({
+          packageId: Number(item.id), version: Number(item.version), amountMinor: amountDue(),
+          ...(checkout.applied ? {promotionCode: checkout.applied.code} : {}), requestKey: crypto.randomUUID(),
+        });
+        if (result.success) { location.assign(result.order.checkoutUrl || '/store/payments?order=' + encodeURIComponent(result.order.reference)); return; }
+        if (result.status === 422 && checkout.applied) return reset(result.message || t('store.codeInvalid'));
+        if (result.status === 409) { reset(result.message || t('store.checkoutError')); load(); return; }
+        throw new Error(t('store.checkoutError'));
+      } catch (error) {
+        reset(error.message);
+      }
+    };
+    page.querySelector('#k-checkout-title').focus({preventScroll: true});
+    window.scrollTo({top: 0});
+  }
+
+  window.addEventListener('popstate', () => {
+    if (activity) return;
+    if (checkoutRoute()) renderCheckout(); else if (document.body.classList.contains('is-checkout')) leaveCheckout();
+  });
+
   host.addEventListener('click', async event => {
+    const back = event.target.closest('[data-store-back]');
+    if (back && !event.metaKey && !event.ctrlKey && !event.shiftKey) { event.preventDefault(); history.pushState(null, '', '/store'); leaveCheckout(); return; }
     const pager = event.target.closest('[data-pager]');
     if (pager) {
       if (pending) return;
@@ -312,7 +512,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return load();
     }
     const offer = event.target.closest('[data-view-package]');
-    if (offer) return openCheckout(offer);
+    if (offer) {
+      const chosen = findPackage(offer.dataset.viewPackage);
+      if (!checkoutEligible(chosen)) return openCheckout(offer);
+      history.pushState(null, '', '/store/checkout?package=' + Number(chosen.id));
+      return renderCheckout();
+    }
     const claim = event.target.closest('[data-claim-package]');
     const refund = event.target.closest('[data-refund]');
     const button = claim || refund;

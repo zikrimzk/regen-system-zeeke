@@ -33,7 +33,7 @@ try{
 }
 $check(str_contains($html, 'id="regen-admin-navigation"') && str_contains($html, 'href="/admin/support" data-view="support" hidden'), 'Administrator navigation is initially hidden pending scoped permissions.');
 $overview=$render('dashboard.html',$root,'/dashboard?lang=ms');
-$check(str_contains($overview, '<html lang="ms">') && str_contains($overview, 'data-workspace-view="overview"'), 'Overview uses the selected language.');
+$check(str_contains($overview, '<html lang="ms"') && str_contains($overview, 'data-workspace-view="overview"'), 'Overview uses the selected language.');
 $check(str_contains($overview, '<title>K-Progress | Kerjayaku.</title>') && !str_contains($overview, '{{WORKSPACE_H1}}'), 'K-Progress keeps its product name in Bahasa Melayu.');
 $check(!str_contains($overview, '/js/mochi-avatar.js') && !str_contains($overview, '/js/support-attachments.js'), 'Overview skips the room renderer and support attachment scripts.');
 $check(ReGen\Routes::returnTarget('/resumes?lang=ms') === '/dashboard?lang=ms', 'Legacy resume library opens Overview with the query intact.');

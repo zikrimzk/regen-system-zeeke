@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <section class="account-summary-card">
         <span class="account-summary-avatar" data-account-avatar>${safe(initials)}</span>
         <div class="account-summary-copy"><h2>${safe(profile.first_name)} ${safe(profile.last_name)}</h2><span>${safe(profile.email)}</span></div>
-        <div class="account-summary-meta"><span class="settings-badge ${profile.email_verified_at ? '' : 'is-warning'}">${safe(label(profile.email_verified_at ? 'verified' : 'unverified'))}</span><small>${safe(label('memberSince').replace('{date}',()=>formatDate(profile.created_at)))}</small></div>
+        <div class="account-summary-meta"><span class="settings-badge ${profile.email_verified_at ? 'is-success' : 'is-warning'}">${safe(label(profile.email_verified_at ? 'verified' : 'unverified'))}</span><small>${safe(label('memberSince').replace('{date}',()=>formatDate(profile.created_at)))}</small></div>
       </section>
 
       <section class="settings-card" id="details">

@@ -134,6 +134,12 @@ final class PageRenderer
                     $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-ui.css"><link rel="stylesheet" href="/css/experience.css"></head>', $html);
                     if ($file === 'dashboard.html') $html = str_replace('</head>', '<link rel="stylesheet" href="/css/k-progress.css"></head>', $html);
                 }
+                // Candidate workspace pages share the Kerjayaku system tokens; k-workspace.css maps the candidate layer
+                // onto them and loads last. Sign-in pages already opt in and use k-auth.css instead.
+                if (isset($destination) && !str_contains($html, 'data-k-system')) {
+                    $html = preg_replace('/<html\b([^>]*)>/', '<html$1 data-k-system>', $html, 1) ?? $html;
+                    $html = str_replace('</head>', '<link rel="stylesheet" href="/css/k-tokens.css"><link rel="stylesheet" href="/css/k-workspace.css"></head>', $html);
+                }
                 Http::html(self::versionAssets($root, strtr($html, $replacements)), $status);
             }
         }

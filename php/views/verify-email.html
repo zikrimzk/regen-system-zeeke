@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{LANGUAGE}}">
+<html lang="{{LANGUAGE}}" data-k-system>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -69,8 +69,11 @@
   <link rel="apple-touch-startup-image" href="/img/launch/launch-820-1180-2-portrait.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
   <link rel="apple-touch-startup-image" href="/img/launch/launch-820-1180-2-landscape.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/css/auth-journey.css">
+  <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/k-tokens.css?v=r10">
+  <link rel="stylesheet" href="/css/k-auth.css?v=r7">
 </head>
-<body class="user-workspace auth-page auth-journey-page auth-recovery-page auth-verification-page">
+<body class="k-auth user-workspace auth-page auth-journey-page auth-recovery-page auth-verification-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
   <header class="auth-header">
     <a class="auth-home" href="/" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a>

@@ -24,6 +24,7 @@ final class Routes
         '/notifications' => ['notifications.html', 'candidate'],
         '/feedback' => ['feedback.html', 'candidate'],
         '/store' => ['store.html', 'candidate'],
+        '/store/checkout' => ['store.html', 'candidate'],
         '/store/activity' => ['token-activity.html', 'candidate'],
         '/store/payments' => ['payments.html', 'candidate'],
         '/payments/result' => ['payments.html', 'candidate'],
@@ -41,7 +42,7 @@ final class Routes
         '/applications.html' => '/applications', '/interview.html' => '/interview',
         '/builder.html' => '/builder', '/templates.html' => '/templates', '/cover-letters.html' => '/cover-letters',
         '/profile.html' => '/profile', '/support.html' => '/support', '/notifications.html' => '/notifications',
-        '/feedback.html' => '/feedback', '/store.html' => '/store', '/token-activity.html' => '/store/activity', '/token-activity' => '/store/activity',
+        '/feedback.html' => '/feedback', '/store.html' => '/store', '/store/checkout.html' => '/store/checkout', '/token-activity.html' => '/store/activity', '/token-activity' => '/store/activity',
         '/payments.html' => '/store/payments', '/payments' => '/store/payments', '/payments/result.html' => '/payments/result', '/mochi.html' => '/mochi',
     ];
 

@@ -297,7 +297,7 @@ window.ReGenAdminPromotions = context => {
         <div><label class="form-label" for="k-c-title">${safe(t('campaignTitle'))}</label><input class="form-control" id="k-c-title" name="title" minlength="3" maxlength="180" required value="${safe(c.title)}"></div>
         <div><label class="form-label" for="k-c-body">${safe(t('campaignBody'))}</label><textarea class="form-control" id="k-c-body" name="body" rows="4" minlength="5" maxlength="5000" required>${safe(c.body)}</textarea></div>
         <div class="k-grid-2"><div><label class="form-label" for="k-c-action">${safe(t('button'))}</label><select class="form-select" id="k-c-action" name="actionTarget"${data.destinationsAvailable === false ? ' disabled' : ''}><option value="">${safe(t('noButton'))}</option>${(data.destinations || []).map(d => `<option value="${safe(d.key)}"${c.action_target === d.key ? ' selected' : ''}>${safe(d.label)}</option>`).join('')}</select></div>
-        <div><label class="form-label" for="k-c-promo">${safe(t('linkedPromotion'))}</label><select class="form-select" id="k-c-promo" name="promotion"><option value="">${safe(t('none'))}</option>${(data.promotions || []).map(p => `<option value="${p.id}"${Number(c.promotion_id) === p.id ? ' selected' : ''}>${safe(p.name + (p.code ? ' (' + p.code + ')' : ''))}</option>`).join('')}</select><p class="k-muted">${safe(t('linkedPromotionHelp'))}</p></div></div>
+        <div><label class="form-label" for="k-c-promo">${safe(t('linkedPromotion'))}</label><select class="form-select" id="k-c-promo" name="promotion"><option value="">${safe(t('none'))}</option>${(data.promotions || []).map(p => `<option value="${p.id}"${Number(c.promotion_id) === p.id ? ' selected' : ''}>${safe(p.name + (p.code ? ' (' + p.code + ')' : '') + (p.state && p.state !== 'live' ? ' · ' + t('state_' + p.state) : ''))}</option>`).join('')}</select><p class="k-muted">${safe(t('linkedPromotionHelp'))}</p><div class="k-callout is-warning is-page" data-promo-state role="status" hidden><p></p></div></div></div>
       </section>
       <section class="k-section k-stack"><h3 class="k-subtitle">${safe(t('audience'))}</h3>
         <div class="k-grid-2"><div><label class="form-label" for="k-c-audience">${safe(t('accounts'))}</label><select class="form-select" id="k-c-audience" name="audience">${['all', 'verified'].map(a => `<option value="${a}"${c.audience === a ? ' selected' : ''}>${safe(t('audience_' + a))}</option>`).join('')}</select></div>
@@ -331,7 +331,11 @@ window.ReGenAdminPromotions = context => {
       const destination = (data.destinations || []).find(d => d.key === form.actionTarget.value);
       const promotion = (data.promotions || []).find(p => p.id === Number(form.promotion.value));
       const actions = (reward ? `<span class="btn btn-primary">${safe(t('claimCoin', {count: number(form.rewardAmount.value)}))}</span>` : '') + (destination ? `<span class="btn btn-${reward ? 'secondary' : 'primary'}">${safe(destination.label)}</span>` : '');
-      const promo = promotion?.code ? `<p class="campaign-reward">${safe(t('useCode', {code: promotion.code}))}</p>` : '';
+      // People only see a code while its promotion is live, so the preview shows exactly that and the form says why.
+      const promoLive = promotion && (!promotion.state || promotion.state === 'live');
+      const promo = promoLive && promotion.code ? `<p class="campaign-reward">${safe(t('useCode', {code: promotion.code}))}</p>` : '';
+      const promoNote = form.querySelector('[data-promo-state]');
+      if (promoNote) { promoNote.hidden = !promotion || promoLive; promoNote.querySelector('p').textContent = promotion && !promoLive ? t('promoNotLive', {state: t('state_' + promotion.state).toLowerCase()}) : ''; }
       const banner = window.ReGenCampaigns?.banner ? window.ReGenCampaigns.banner({title: form.title.value || t('titlePlaceholder'), body: form.body.value || t('bodyPlaceholder')},
         {preview: true, mark: previewIcon('announcement', 'M3 10v4h4l12 5V5L7 10ZM7 14l2 7h4l-3-6'), close: previewIcon('close', 'm6 6 12 12M18 6 6 18'), arrow: previewIcon('arrowRight', 'M5 12h14m-6-6 6 6-6 6'), actions: promo + actions}) : '';
       form.querySelector('[data-preview]').innerHTML = banner ? `<p class="form-label">${safe(t('preview'))}</p><div class="campaign-banner campaign-neutral">${banner}</div>` : '';

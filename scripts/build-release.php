@@ -196,7 +196,7 @@ if ($surface !== 'admin') array_push($required,
     '_app/jobs/process-notifications.php', '_app/views/landing.html', '_app/views/support.html', '_app/views/feedback.html',
     '_app/views/maintenance.html', '_app/views/store.html', 'css/token-store.css', '_app/views/payments.html', '_app/views/mochi.html',
     'js/mochi.js', 'js/mochi-avatar.js', 'js/mochi-play.js', 'js/payments.js', 'js/service-centre.js', 'css/workspace-shell.css',
-    'js/live-document-preview.js', 'css/k-store.css', 'css/editor-workbench.css', 'manifest.webmanifest', 'sw.js');
+    'js/live-document-preview.js', 'css/k-store.css', 'css/k-workspace.css', 'css/k-auth.css', 'css/editor-workbench.css', 'manifest.webmanifest', 'sw.js');
 foreach (glob($root . '/database/migrations/*.sql') ?: [] as $migration) {
     $required[] = '_app/database/migrations/' . basename($migration);
 }

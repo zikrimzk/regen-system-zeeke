@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{LANGUAGE}}" data-commercial-appearance>
+<html lang="{{LANGUAGE}}" data-k-system data-commercial-appearance>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -72,8 +72,11 @@
   <link rel="apple-touch-startup-image" href="/img/launch/launch-820-1180-2-landscape.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/css/commercial.css">
   <link rel="stylesheet" href="/css/auth-journey.css">
+  <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/k-tokens.css?v=r10">
+  <link rel="stylesheet" href="/css/k-auth.css?v=r7">
 </head>
-<body class="commercial-ui auth-journey-page auth-showcase-page user-workspace auth-page auth-login-page">
+<body class="k-auth commercial-ui auth-journey-page auth-showcase-page user-workspace auth-page auth-login-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
   <div id="toast-container"></div>
   <div id="page-loader"><div class="spinner"></div><p></p></div>

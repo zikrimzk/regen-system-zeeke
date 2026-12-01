@@ -179,7 +179,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     openTicketId=null;
     const serial=++requestNumber;const response=await request('/api/support/tickets?page='+currentPage);if(serial!==requestNumber)return;
     if(!response.success){errorPanel(response.message,tickets);return;}
-    content.innerHTML=response.items.length?`<div class="service-list">${response.items.map(t=>`<button class="service-ticket" data-ticket="${t.id}"><span><strong>#${t.id} ${safe(t.subject)}</strong><small>${safe(t.category.replaceAll('_',' '))} · Updated ${safe(date(t.updated_at))}</small></span><span class="service-pill">${safe(t.status.replaceAll('_',' '))}</span></button>`).join('')}</div>`:empty('No requests yet','Your support requests and replies will appear here. Use New support request if you need a hand.');
+    content.innerHTML=response.items.length?`<div class="service-list">${response.items.map(t=>`<button class="service-ticket" data-ticket="${t.id}"><span><strong>#${t.id} ${safe(t.subject)}</strong><small>${safe(t.category.replaceAll('_',' '))} · Updated ${safe(date(t.updated_at))}</small></span><span class="service-pill" data-status="${safe(t.status)}">${safe(t.status.replaceAll('_',' '))}</span></button>`).join('')}</div>`:empty('No requests yet','Your support requests and replies will appear here. Use New support request if you need a hand.');
     content.querySelectorAll('[data-ticket]').forEach(button=>button.onclick=()=>ticket(Number(button.dataset.ticket)));
     if(Number(response.total)>25)paginate(response.total,tickets);
     history.replaceState(null,'','/support');

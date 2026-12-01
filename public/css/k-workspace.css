@@ -1,0 +1,570 @@
+/* Candidate workspace on the Kerjayaku system (tokens: /css/k-tokens.css).
+   Bridges the candidate token layer (--ui-*, set in candidate-ui.css) onto the shared --k-* palette, so every
+   workspace page takes the admin's cleaner neutrals, crimson action, Inter type, quieter lines and focus glow.
+   Candidates read and write more than administrators, so text stays at 16px and touch targets at 44px.
+   Injected last by PageRenderer on candidate pages; the sign-in pages use k-auth.css instead. */
+
+:root[data-k-system] body.candidate-ui:not(.k-auth) {
+  /* Type and size: reading-first, unlike the denser admin scale. */
+  --type-meta: .8125rem;
+  --type-small: .875rem;
+  --type-body: 1rem;
+  --type-dialog: 1.1875rem;
+  --type-section: 1.25rem;
+  --type-page: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --target: 44px;
+  --font: var(--k-font);
+
+  /* Shape: one notch tighter than before, consistent with the admin. */
+  --radius-control: 10px;
+  --radius-panel: 14px;
+  --radius-dialog: 18px;
+  --ui-toolbar-radius: 14px;
+
+  /* Colour: the candidate layer mapped onto the system palette (light and dark follow the --k-* tokens). */
+  --ui-base: var(--k-canvas);
+  --ui-panel: var(--k-surface);
+  --ui-fill: var(--k-subtle);
+  --ui-emphasis: var(--k-subtle);
+  --ui-ink: var(--k-ink);
+  --ui-muted: var(--k-muted);
+  --ui-line: var(--k-line);
+  --ui-control-line: var(--k-control-line);
+  --ui-field: var(--k-surface);
+  --ui-field-disabled: var(--k-subtle);
+  --ui-chrome-solid: var(--k-surface);
+  --ui-chrome-tint: color-mix(in srgb, var(--k-surface) 80%, transparent);
+  --ui-menu-tint: color-mix(in srgb, var(--k-surface) 94%, transparent);
+  --ui-sidebar-hover: var(--k-hover);
+  --ui-sidebar-current: var(--k-accent-soft);
+  --ui-chrome-edge: var(--k-line);
+  --ui-glass-shine: none;
+  --ui-glass-filter: saturate(1.6) blur(18px);
+  --ui-chrome-shadow: var(--k-shadow-menu);
+  --ui-panel-shadow: var(--k-shadow-1);
+  --ui-focus: var(--k-focus);
+  --ui-accent: var(--k-accent-ink);
+  --ui-selection: var(--k-subtle);
+  --ui-action: var(--k-accent);
+  --ui-gold: var(--k-gold);
+  --ui-gold-fill: var(--k-gold-soft);
+  --ui-gold-ink: var(--k-gold-ink);
+  --ui-motion-ease: var(--k-ease);
+
+  font-family: var(--k-font);
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) {
+  --ui-base: var(--k-canvas);
+  --ui-panel: var(--k-surface);
+  --ui-fill: var(--k-subtle);
+  --ui-emphasis: var(--k-subtle);
+  --ui-ink: var(--k-ink);
+  --ui-muted: var(--k-muted);
+  --ui-line: var(--k-line);
+  --ui-control-line: var(--k-control-line);
+  --ui-field: var(--k-surface-2);
+  --ui-field-disabled: var(--k-subtle);
+  --ui-chrome-solid: var(--k-surface);
+  --ui-chrome-tint: color-mix(in srgb, var(--k-canvas) 78%, transparent);
+  --ui-menu-tint: color-mix(in srgb, var(--k-surface) 94%, transparent);
+  --ui-sidebar-hover: var(--k-hover);
+  --ui-sidebar-current: var(--k-accent-soft);
+  --ui-chrome-edge: var(--k-line);
+  --ui-glass-shine: none;
+  --ui-chrome-shadow: var(--k-shadow-menu);
+  --ui-panel-shadow: var(--k-shadow-1);
+  --ui-focus: var(--k-focus);
+  --ui-accent: var(--k-accent-ink);
+  --ui-selection: var(--k-subtle);
+  --ui-gold-fill: var(--k-gold-soft);
+  --ui-gold-ink: var(--k-gold-ink);
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) ::selection { background: var(--k-selection); }
+
+/* Atmosphere, as in the admin: a quiet ambient light on the canvas. In dark mode it becomes the wine glow that gives
+   the admin its depth, and the sidebar carries the same lit wine rail. The older workspace-material reds (#942722 and
+   friends) are re-pointed to the brand crimson so every surface speaks one palette. */
+:root[data-k-system] body.candidate-ui.user-workspace:not(.k-auth) {
+  --k-user-ambient:
+    radial-gradient(1100px 420px at 100% -8%, rgba(245, 222, 156, .16), transparent 70%),
+    radial-gradient(900px 380px at 0% -10%, rgba(180, 35, 50, .05), transparent 70%);
+  --workspace-material: var(--k-surface);
+  --workspace-material-tint: var(--k-subtle);
+  --workspace-canvas: var(--k-canvas);
+  --workspace-canvas-light: var(--k-canvas);
+  --workspace-canvas-warm: var(--k-canvas);
+  --workspace-edge-light: var(--k-line);
+  --workspace-glass: color-mix(in srgb, var(--k-canvas) 80%, transparent);
+  --workspace-glass-line: var(--k-line);
+  --workspace-red: var(--k-accent);
+  --workspace-red-deep: var(--k-accent-pressed);
+  --workspace-accent-ink: var(--k-accent-ink);
+  --workspace-selected: var(--k-accent-soft);
+  --workspace-surface-shadow: var(--k-shadow-2);
+  --workspace-action-fill: var(--k-accent);
+  --workspace-lighting: var(--k-user-ambient);
+  background: var(--k-user-ambient), var(--k-canvas);
+  background-attachment: fixed;
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui.user-workspace:not(.k-auth) {
+  --k-user-ambient:
+    radial-gradient(1000px 560px at 100% -12%, rgba(126, 34, 54, .36), transparent 66%),
+    radial-gradient(820px 480px at 0% 0%, rgba(78, 42, 49, .42), transparent 62%),
+    radial-gradient(900px 600px at 50% 120%, rgba(126, 34, 54, .14), transparent 70%);
+  --workspace-glass: color-mix(in srgb, var(--k-canvas) 74%, transparent);
+}
+/* Cards: the admin's layered finish. A hairline edge, a soft top sheen and, in dark mode, a deeper shadow with an
+   inner highlight, so panels float over the wine glow instead of sitting flat on it. Cards that already carry their own
+   wine gradient (profile hero, current offer, campaign banner) keep it. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.kb-card:not(.kb-profile), .kp-stage, .token-package, .token-offer-row, .token-owned, .token-wallet, .settings-card, .account-summary-card, .service-panel, .service-ticket, .service-header) {
+  border-color: var(--k-line);
+  background-color: var(--k-surface);
+  background-image: var(--k-sheen);
+  box-shadow: var(--k-shadow-1);
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) :is(.kb-card:not(.kb-profile), .kp-stage, .token-package, .token-offer-row, .token-owned, .token-wallet, .settings-card, .account-summary-card, .service-panel, .service-ticket, .service-header) {
+  border-color: rgba(255, 240, 245, .08);
+  background-image: linear-gradient(180deg, rgba(255, 240, 245, .035), rgba(255, 240, 245, 0) 140px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 14px 34px -18px rgba(0, 0, 0, .8);
+}
+/* Interactive cards answer the pointer with a lifted edge, not a jump. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.token-package, .token-offer-row, .service-ticket):hover { border-color: var(--k-line-strong); }
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) :is(.token-package, .token-offer-row, .service-ticket):hover { border-color: rgba(255, 240, 245, .16); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .settings-card.danger-card { border-color: color-mix(in srgb, var(--k-danger) 30%, var(--k-line)); }
+
+/* Chrome: translucent header over the light, and in dark mode the sidebar is lit like the admin rail. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-header {
+  background: color-mix(in srgb, var(--k-canvas) 78%, transparent);
+  border-color: color-mix(in srgb, var(--k-line) 75%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  box-shadow: none;
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .workspace-sidebar {
+  background: radial-gradient(280px 240px at 10% 0%, rgba(120, 34, 52, .42), transparent 75%), #0e0c0e;
+  border-color: rgba(255, 255, 255, .06);
+}
+/* Sidebar items behave like the admin rail: a soft neutral fill on hover, a firmer fill when pressed or current,
+   and a short accent bar just outside the current item (crimson on light, gold on dark). */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a {
+  position: relative;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:hover { background: color-mix(in srgb, var(--k-ink) 5%, transparent); color: var(--k-ink); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:active { background: color-mix(in srgb, var(--k-ink) 10%, transparent); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:is([aria-current="page"], [data-current="true"], .active) {
+  background: color-mix(in srgb, var(--k-ink) 8%, transparent);
+  color: var(--k-ink);
+  box-shadow: none;
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:is([aria-current="page"], [data-current="true"], .active)::before {
+  content: "";
+  position: absolute;
+  inset-block: 9px;
+  inset-inline-start: -8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--k-accent);
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:hover { background: rgba(255, 240, 245, .055); color: #fff8f3; }
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:active { background: rgba(255, 240, 245, .1); }
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:is([aria-current="page"], [data-current="true"], .active) { background: rgba(255, 240, 245, .09); color: #fff; }
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a:is([aria-current="page"], [data-current="true"], .active)::before { background: var(--k-gold); }
+@media (forced-colors: active) {
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .workspace-sidebar nav a[aria-current="page"] { outline: 2px solid CanvasText; }
+}
+
+/* Fields: quiet borders and the same soft focus glow as the admin. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.form-input, .form-select, .form-textarea, .form-control, .form-select):focus,
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):focus-visible {
+  border-color: var(--k-focus);
+  box-shadow: var(--k-focus-ring);
+  outline: none;
+}
+
+/* Dialogs: one neutral scrim everywhere (older dialogs used green or navy tints that are off the brand palette). */
+:root[data-k-system] body.candidate-ui:not(.k-auth) dialog::backdrop { background: var(--k-scrim); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) #preview-modal { background: var(--k-scrim); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) dialog[open] { border-color: var(--k-line); box-shadow: var(--k-shadow-overlay); }
+
+/* Support request status: done reads neutral, active reads as the accent, waiting on you reads as a warning. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-pill { padding: 3px 9px; border-radius: 999px; background: var(--k-subtle); color: var(--k-muted); font-size: 12px; font-weight: var(--k-weight-medium); text-transform: capitalize; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-pill:is([data-status="open"], [data-status="in_progress"]) { background: var(--k-accent-soft); color: var(--k-accent-ink); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-pill:is([data-status="waiting_user"], [data-status="waiting"]) { background: var(--k-warning-soft); color: var(--k-warning); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-pill:is([data-status="resolved"], [data-status="closed"]) { background: var(--k-subtle); color: var(--k-muted); }
+
+/* Notifications: one list with hairline rows, like the admin inbox. Unread shows as a dot, a stronger title and a
+   tinted icon; mark-read and remove appear on hover or keyboard focus (always on touch screens). */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-list:has(> .service-notification) {
+  display: block; gap: 0; overflow: clip;
+  border: 1px solid var(--k-line); border-radius: var(--k-radius-panel); background: var(--k-surface); box-shadow: var(--k-shadow-1);
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--k-3);
+  margin: 0; padding: 14px var(--k-5) 14px 26px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  transition: background-color var(--k-quick) ease;
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification + .service-notification { border-block-start: 1px solid var(--k-line); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification:hover { background: var(--k-hover); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification::before { content: none; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification.is-unread::after {
+  content: ""; position: absolute; inset-block-start: 22px; inset-inline-start: 11px; width: 7px; height: 7px; border-radius: 50%; background: var(--k-accent);
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification .notification-symbol {
+  display: grid; place-items: center; width: 34px; height: 34px; margin: 0; border: 0; border-radius: 10px; background: var(--k-subtle); color: var(--k-icon);
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification.is-unread .notification-symbol { background: var(--k-accent-soft); color: var(--k-accent-ink); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification .notification-symbol .ui-icon { width: 17px; height: 17px; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--k-3); margin: 0 0 2px; color: var(--k-muted); font-size: 12.5px; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy header span { text-transform: capitalize; font-weight: var(--k-weight-medium); letter-spacing: 0; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy header time { font-variant-numeric: tabular-nums; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy h2 { margin: 0; color: var(--k-ink-2); font-size: 15px; font-weight: var(--k-weight-medium); line-height: 1.4; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification.is-unread .notification-copy h2 { color: var(--k-ink); font-weight: var(--k-weight-strong); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy p { margin: 3px 0 0; color: var(--k-muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-top: 2px; color: var(--k-accent-ink); font-size: 13.5px; font-weight: var(--k-weight-medium); text-decoration: none; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-copy a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions { display: flex; gap: 2px; opacity: 0; transition: opacity var(--k-quick) ease; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification:is(:hover, :focus-within) .notification-actions { opacity: 1; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions .notification-read {
+  display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--k-icon); box-shadow: none; cursor: pointer;
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions .notification-read:hover { background: var(--k-subtle); color: var(--k-ink); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions .notification-remove:hover { background: var(--k-danger-soft); color: var(--k-danger); }
+@media (hover: none) { :root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions { opacity: 1; } }
+@media (max-width: 560px) {
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .service-notification { grid-template-columns: auto minmax(0, 1fr); padding-inline-end: var(--k-4); }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions { grid-column: 2; }
+}
+
+/* Bottom navigation for phones AND tablets (up to 980px, where the sidebar hands over).
+   Before, the bar was only pinned below 760px, so portrait tablets (768–980px: iPad, Galaxy Tab, iPad Air) got an
+   unpinned, unstyled row at the end of the page. One definition now covers every width that uses the bar. */
+@media (max-width: 980px) {
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav {
+    position: fixed;
+    z-index: 120;
+    inset: auto max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+    gap: 2px;
+    width: min(560px, calc(100% - 24px));
+    min-height: 60px;
+    margin-inline: auto;
+    padding: 4px;
+    border: 1px solid var(--k-line);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--k-surface) 86%, transparent);
+    -webkit-backdrop-filter: saturate(1.6) blur(18px);
+    backdrop-filter: saturate(1.6) blur(18px);
+    box-shadow: var(--k-shadow-menu);
+  }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav :is(a, button) {
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 50px;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--k-muted);
+    font: var(--k-weight-medium) 11px/1.2 var(--k-font);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav :is(a, button) > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav :is(a, button) .ui-icon { width: 21px; height: 21px; }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav :is([aria-current="page"], [data-current="true"], [aria-expanded="true"]) { background: var(--k-accent-soft); color: var(--k-accent-ink); }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav :is(a, button):active { transform: scale(.95); }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav .mobile-nav-avatar { width: 22px; height: 22px; border-radius: 50%; }
+  :root[data-k-system] body.candidate-ui:not(.k-auth).has-mobile-nav { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  :root[data-k-system] body.candidate-ui:not(.k-auth)[data-keyboard-open="true"] .mobile-product-nav { display: none; }
+  :root[data-k-system] body.candidate-ui:not(.k-auth)[data-keyboard-open="true"].has-mobile-nav { padding-bottom: 0; }
+}
+@media (max-width: 980px) and (prefers-reduced-motion: reduce) {
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .mobile-product-nav :is(a, button):active { transform: none; }
+}
+
+/* Checkout page (/store/checkout). Composition borrowed from the admin Overview: a lit hero band with the step bar,
+   layered cards with a soft sheen, and a sticky summary. Tablets and phones get one column and a pinned pay bar. */
+:root[data-k-system] body.candidate-ui.is-checkout .store-catalog-heading { display: none; }
+/* Mochi and the app's bottom bar step aside during checkout: the pay bar owns the bottom edge. */
+:root[data-k-system] body.candidate-ui.is-checkout .mochi-float { display: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-page { width: 100%; max-width: 1120px; margin: 0 auto; }
+:root[data-k-system] body.candidate-ui .k-checkout-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0 0 var(--k-3); padding: 0 10px 0 6px; border-radius: 9px; color: var(--k-muted); font-size: 14px; font-weight: var(--k-weight-medium); text-decoration: none; transition: background-color var(--k-quick) ease, color var(--k-quick) ease; }
+:root[data-k-system] body.candidate-ui .k-checkout-back:hover { background: var(--k-subtle); color: var(--k-ink); }
+:root[data-k-system] body.candidate-ui .k-checkout-back .ui-icon { width: 17px; height: 17px; }
+:root[data-k-system] body.candidate-ui .k-checkout-empty { padding: var(--k-8) var(--k-6); border: 1px solid var(--k-line); border-radius: var(--k-radius-panel); background: var(--k-surface); color: var(--k-muted); text-align: center; }
+
+/* Hero band */
+:root[data-k-system] body.candidate-ui .k-checkout-hero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--k-5) var(--k-8);
+  margin: 0 0 var(--k-5);
+  padding: var(--k-6) var(--k-6) var(--k-5);
+  overflow: hidden;
+  border: 1px solid var(--k-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(520px 240px at 100% 0%, rgba(245, 222, 156, .26), transparent 70%),
+    radial-gradient(520px 260px at 0% 100%, rgba(180, 35, 50, .06), transparent 70%),
+    var(--k-surface);
+  box-shadow: var(--k-shadow-1);
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui .k-checkout-hero {
+  border-color: rgba(255, 240, 245, .08);
+  background:
+    radial-gradient(560px 300px at 100% 0%, rgba(239, 84, 104, .24), transparent 70%),
+    radial-gradient(520px 280px at 0% 100%, rgba(246, 222, 161, .08), transparent 70%),
+    linear-gradient(180deg, #241b21, #1b171c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 18px 40px -24px rgba(0, 0, 0, .8);
+}
+:root[data-k-system] body.candidate-ui .k-checkout-hero-copy { min-width: 0; }
+:root[data-k-system] body.candidate-ui .k-checkout-title { margin: 0; color: var(--k-ink); font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.125rem); font-weight: var(--k-weight-strong); line-height: 1.12; letter-spacing: -.026em; }
+:root[data-k-system] body.candidate-ui .k-checkout-title:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; background: none !important; border-color: transparent !important; }
+:root[data-k-system] body.candidate-ui .k-checkout-hero-copy p { max-width: 46ch; margin: var(--k-2) 0 0; color: var(--k-muted); font-size: 15px; line-height: 1.5; }
+
+/* Step bar */
+:root[data-k-system] body.candidate-ui .k-checkout-steps { display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-steps li { display: flex; align-items: center; gap: var(--k-2); color: var(--k-muted); font-size: 13.5px; font-weight: var(--k-weight-medium); white-space: nowrap; }
+:root[data-k-system] body.candidate-ui .k-checkout-steps li + li::before { content: ""; width: clamp(16px, 3vw, 40px); height: 2px; margin: 0 var(--k-3); border-radius: 2px; background: var(--k-line-strong); }
+:root[data-k-system] body.candidate-ui .k-checkout-steps li.is-done + li::before { background: var(--k-accent); }
+:root[data-k-system] body.candidate-ui .k-step-dot { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border: 1.5px solid var(--k-line-strong); border-radius: 50%; background: var(--k-surface); color: var(--k-muted); font-size: 12.5px; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; transition: background-color var(--k-standard) ease, border-color var(--k-standard) ease; }
+:root[data-k-system] body.candidate-ui .k-step-dot .ui-icon { width: 14px; height: 14px; stroke-width: 2.4; }
+:root[data-k-system] body.candidate-ui .k-checkout-steps li:is(.is-current, .is-done) { color: var(--k-ink); }
+:root[data-k-system] body.candidate-ui .k-checkout-steps li.is-current .k-step-dot { border-color: var(--k-accent); color: var(--k-accent-ink); box-shadow: 0 0 0 4px var(--k-accent-soft); }
+:root[data-k-system] body.candidate-ui .k-checkout-steps li.is-done .k-step-dot { border-color: var(--k-accent); background: var(--k-accent); color: #fff; box-shadow: none; }
+
+/* Steps and summary */
+:root[data-k-system] body.candidate-ui .k-checkout-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: var(--k-5); align-items: start; }
+:root[data-k-system] body.candidate-ui .k-checkout-main { display: grid; gap: var(--k-4); min-width: 0; }
+:root[data-k-system] body.candidate-ui :is(.k-checkout-step, .k-checkout-summary) {
+  border: 1px solid var(--k-line);
+  border-radius: 16px;
+  background: var(--k-surface);
+  background-image: var(--k-sheen);
+  box-shadow: var(--k-shadow-1);
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui :is(.k-checkout-step, .k-checkout-summary) { box-shadow: var(--k-shadow-2); }
+:root[data-k-system] body.candidate-ui .k-checkout-step { padding: var(--k-5) var(--k-6) var(--k-6); }
+:root[data-k-system] body.candidate-ui .k-checkout-step > header { display: flex; align-items: center; gap: var(--k-3); margin: 0 0 var(--k-3); }
+:root[data-k-system] body.candidate-ui .k-checkout-step h2 { margin: 0; color: var(--k-ink); font-size: 16.5px; font-weight: var(--k-weight-strong); letter-spacing: -.01em; }
+
+/* Promotion code: an optional switch. Off, the card is one compact row; on, the field opens beneath it. */
+:root[data-k-system] body.candidate-ui .k-checkout-code { padding-block: var(--k-3); }
+:root[data-k-system] body.candidate-ui .k-checkout-code:has(#k-code-toggle:checked) { padding-block-end: var(--k-5); }
+:root[data-k-system] body.candidate-ui .k-code-switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--k-4); min-height: 44px; margin: 0; color: var(--k-ink); font-size: 15.5px; font-weight: var(--k-weight-strong); cursor: pointer; user-select: none; }
+:root[data-k-system] body.candidate-ui .k-code-switch input { position: absolute; inset-inline-end: 0; width: 44px; height: 26px; margin: 0; opacity: 0; cursor: pointer; }
+:root[data-k-system] body.candidate-ui .k-switch-track { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--k-icon); transition: background-color var(--k-quick) ease; }
+:root[data-k-system] body.candidate-ui .k-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform 180ms var(--k-ease, ease); }
+:root[data-k-system] body.candidate-ui .k-code-switch input:checked + .k-switch-track { background: var(--k-accent); }
+:root[data-k-system] body.candidate-ui .k-code-switch input:checked + .k-switch-track::after { transform: translateX(18px); }
+:root[data-k-system] body.candidate-ui .k-code-switch input:focus-visible + .k-switch-track { box-shadow: var(--k-focus-ring); }
+:root[data-k-system] body.candidate-ui .k-code-switch:hover .k-switch-track { filter: brightness(1.06); }
+:root[data-k-system] body.candidate-ui .k-checkout-code .k-promo-form[hidden] { display: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-code .k-promo-form { margin-block-start: var(--k-2); }
+:root[data-k-system] body.candidate-ui .k-checkout-auto { display: flex; align-items: center; gap: var(--k-2); margin: var(--k-2) 0; padding: 9px 12px; border-radius: 10px; background: var(--k-success-soft); color: var(--k-success); font-size: 14px; font-weight: var(--k-weight-medium); }
+:root[data-k-system] body.candidate-ui .k-checkout-auto .ui-icon { width: 17px; height: 17px; }
+
+/* Package (the store card, made compact: the summary carries the price) */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .k-checkout-page .k-checkout-package .token-package,
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .k-checkout-page .k-checkout-package .token-package { margin: 0; padding: 0; border: 0; background: transparent; background-image: none; box-shadow: none; transform: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-package .token-package-price { display: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-package :is(h3, .store-product-title h3) { margin: var(--k-1) 0 0; color: var(--k-ink); font-size: 18px; font-weight: var(--k-weight-strong); letter-spacing: -.012em; }
+:root[data-k-system] body.candidate-ui .k-checkout-package ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px var(--k-5); margin: var(--k-4) 0 0; padding: var(--k-4) 0 0; border-block-start: 1px solid var(--k-line); }
+:root[data-k-system] body.candidate-ui .k-checkout-package li { color: var(--k-ink-2); font-size: 14px; }
+:root[data-k-system] body.candidate-ui .k-checkout-package .token-package-validity { margin: var(--k-3) 0 0; color: var(--k-muted); font-size: 13px; }
+
+/* Promotion code */
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: var(--k-4) 0 0; }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-form label { color: var(--k-ink-2); font-size: 14px; font-weight: var(--k-weight-medium); }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row { display: flex; gap: var(--k-2); }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row input {
+  flex: 1; min-width: 0; min-height: 46px; padding: 0 14px;
+  border: 1px solid var(--k-control-line); border-radius: 11px; background: var(--k-surface); color: var(--k-ink);
+  font: var(--k-weight-medium) 16px/1 var(--k-font); letter-spacing: .08em; text-transform: uppercase;
+  transition: border-color var(--k-quick) ease, box-shadow var(--k-standard) var(--k-ease);
+}
+:root[data-k-system][data-theme="dark"] body.candidate-ui .k-checkout-page .k-promo-row input { background: var(--k-surface-2); }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row input::placeholder { color: color-mix(in srgb, var(--k-muted) 70%, transparent); letter-spacing: .02em; text-transform: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row input:focus { border-color: var(--k-focus); box-shadow: var(--k-focus-ring); outline: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row input[readonly] { border-color: color-mix(in srgb, var(--k-success) 60%, transparent); background: var(--k-success-soft); color: var(--k-success); }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row .btn { flex: none; min-width: 96px; min-height: 46px; padding-inline: 18px; border-radius: 11px; }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-status { min-height: 20px; margin: 2px 0 0; color: var(--k-muted); font-size: 13.5px; }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-status:empty { min-height: 0; }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-status.is-success { color: var(--k-success); font-weight: var(--k-weight-medium); }
+:root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-status.is-error { color: var(--k-danger); font-weight: var(--k-weight-medium); }
+
+/* Trust points */
+/* Each point stays on one line; when space runs out the points move to the next row instead of wrapping. */
+:root[data-k-system] body.candidate-ui .k-checkout-trust { display: flex; flex-wrap: wrap; gap: var(--k-2); margin: 0; padding: 0; list-style: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-trust li { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: var(--k-2); min-height: 40px; padding: 0 14px; border-radius: 11px; background: var(--k-surface-2); box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-ink-2); font-size: 13.5px; white-space: nowrap; }
+:root[data-k-system] body.candidate-ui .k-checkout-trust .ui-icon { flex: none; width: 16px; height: 16px; color: var(--k-accent-ink); }
+
+/* Order summary */
+:root[data-k-system] body.candidate-ui .k-checkout-summary { position: sticky; top: calc(var(--workspace-header-height, 64px) + 16px); display: grid; gap: var(--k-4); padding: var(--k-5); overflow: hidden; }
+:root[data-k-system][data-theme="dark"] body.candidate-ui .k-checkout-summary { background: radial-gradient(360px 180px at 100% 0%, rgba(239, 84, 104, .16), transparent 70%), var(--k-surface); }
+:root[data-k-system] body.candidate-ui .k-checkout-summary h2 { margin: 0; color: var(--k-ink); font-size: 16.5px; font-weight: var(--k-weight-strong); }
+:root[data-k-system] body.candidate-ui .k-summary-item { display: flex; align-items: center; gap: var(--k-3); padding-block-end: var(--k-4); border-block-end: 1px solid var(--k-line); }
+:root[data-k-system] body.candidate-ui .k-summary-item strong { display: block; color: var(--k-ink); font-size: 15px; font-weight: var(--k-weight-strong); }
+:root[data-k-system] body.candidate-ui .k-summary-item span { color: var(--k-muted); font-size: 13px; }
+:root[data-k-system] body.candidate-ui .k-summary-lines { display: grid; gap: 10px; margin: 0; }
+:root[data-k-system] body.candidate-ui .k-summary-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--k-3); font-size: 14.5px; }
+:root[data-k-system] body.candidate-ui .k-summary-lines > div[hidden] { display: none; }
+:root[data-k-system] body.candidate-ui .k-summary-lines dt { color: var(--k-muted); font-weight: var(--k-weight-regular); }
+:root[data-k-system] body.candidate-ui .k-summary-lines dd { margin: 0; color: var(--k-ink); font-variant-numeric: tabular-nums; }
+:root[data-k-system] body.candidate-ui .k-summary-lines [data-sum-discount] { color: var(--k-success); font-weight: var(--k-weight-medium); }
+:root[data-k-system] body.candidate-ui .k-summary-lines .is-total { margin-block-start: 4px; padding-block-start: var(--k-3); border-block-start: 1px solid var(--k-line); }
+:root[data-k-system] body.candidate-ui .k-summary-lines .is-total dt { color: var(--k-ink); font-weight: var(--k-weight-strong); }
+:root[data-k-system] body.candidate-ui .k-summary-lines .is-total dd { font-size: 24px; font-weight: var(--k-weight-strong); letter-spacing: -.022em; }
+:root[data-k-system] body.candidate-ui :is(.k-checkout-pay, .k-checkout-paybar .btn) { display: inline-flex; align-items: center; justify-content: center; gap: var(--k-2); min-height: 48px; border-radius: 12px; font-size: 15.5px; font-weight: var(--k-weight-strong); white-space: nowrap; }
+:root[data-k-system] body.candidate-ui .k-checkout-pay { width: 100%; }
+:root[data-k-system] body.candidate-ui :is(.k-checkout-pay, .k-checkout-paybar .btn) .ui-icon { width: 17px; height: 17px; }
+:root[data-k-system] body.candidate-ui .k-checkout-summary .payment-message:empty { display: none; }
+:root[data-k-system] body.candidate-ui .k-checkout-summary .payment-message { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--k-danger-soft); color: var(--k-danger); font-size: 13.5px; }
+:root[data-k-system] body.candidate-ui .k-checkout-secure { margin: 0; color: var(--k-muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
+:root[data-k-system] body.candidate-ui .k-checkout-paybar { display: none; }
+
+/* Tablets (up to 980px): one column, the summary follows the steps, and a pay bar is pinned to the bottom edge. */
+@media (max-width: 980px) {
+  :root[data-k-system] body.candidate-ui.is-checkout .mobile-product-nav { display: none !important; }
+  /* The pinned pay bar replaces the bottom nav, so the page itself keeps room for it below the last card. */
+  :root[data-k-system] body.candidate-ui.is-checkout.has-mobile-nav { padding-bottom: 0; }
+  :root[data-k-system] body.candidate-ui .k-checkout-page { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  /* One column, and the summary sits right after the code so a discount is visible as soon as it applies. */
+  :root[data-k-system] body.candidate-ui .k-checkout-layout { grid-template-columns: minmax(0, 1fr); gap: var(--k-4); }
+  :root[data-k-system] body.candidate-ui .k-checkout-main { display: contents; }
+  :root[data-k-system] body.candidate-ui .k-checkout-main > .k-checkout-step:last-child { order: 2; }
+  :root[data-k-system] body.candidate-ui .k-checkout-summary { position: static; order: 1; }
+  :root[data-k-system] body.candidate-ui .k-checkout-summary :is(.k-checkout-pay, .k-checkout-secure) { display: none; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar {
+    position: fixed;
+    z-index: 121;
+    inset: auto max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--k-4);
+    width: min(640px, calc(100% - 24px));
+    margin-inline: auto;
+    padding: 10px 10px 10px var(--k-5);
+    border: 1px solid var(--k-line);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--k-surface) 88%, transparent);
+    -webkit-backdrop-filter: saturate(1.6) blur(18px);
+    backdrop-filter: saturate(1.6) blur(18px);
+    box-shadow: var(--k-shadow-menu);
+  }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar > div { display: grid; min-width: 0; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar > div span { color: var(--k-muted); font-size: 12.5px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar > div strong { color: var(--k-ink); font-size: 20px; font-weight: var(--k-weight-strong); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar .btn { flex: none; padding-inline: 20px; }
+}
+/* Phones */
+@media (max-width: 640px) {
+  :root[data-k-system] body.candidate-ui .k-checkout-back { margin-block-end: var(--k-2); }
+  :root[data-k-system] body.candidate-ui .k-checkout-hero { flex-direction: column; align-items: stretch; gap: var(--k-4); margin-block-end: var(--k-4); padding: var(--k-4); border-radius: 16px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-title { font-size: 26px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-hero-copy p { margin-block-start: var(--k-1); font-size: 14.5px; }
+  /* The step bar spans the card: connectors stretch to fill the width. */
+  :root[data-k-system] body.candidate-ui .k-checkout-steps li + li { flex: 1 1 0; }
+  :root[data-k-system] body.candidate-ui .k-checkout-steps li + li::before { flex: 1 1 auto; width: auto; min-width: 12px; margin: 0 var(--k-2); }
+  :root[data-k-system] body.candidate-ui .k-checkout-steps li { gap: 6px; font-size: 13px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-step { padding: var(--k-4); border-radius: 14px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-code { padding-block: var(--k-2); }
+  :root[data-k-system] body.candidate-ui .k-checkout-code:has(#k-code-toggle:checked) { padding-block-end: var(--k-4); }
+  :root[data-k-system] body.candidate-ui .k-checkout-summary { gap: var(--k-3); padding: var(--k-4); border-radius: 14px; }
+  :root[data-k-system] body.candidate-ui .k-summary-item { padding-block-end: var(--k-3); }
+  :root[data-k-system] body.candidate-ui .k-summary-lines .is-total dd { font-size: 21px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-package ul { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block-start: var(--k-3); padding-block-start: var(--k-3); }
+  :root[data-k-system] body.candidate-ui .k-checkout-package :is(h3, .store-product-title h3) { font-size: 17px; }
+  /* The summary already shows the coin; here it shrinks so the benefits come into view sooner. */
+  :root[data-k-system] body.candidate-ui .k-checkout-package .regen-coin.coin-medium { width: 36px; height: 36px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row .btn { min-width: 84px; padding-inline: 14px; }
+  /* Trust points become a light inline list: no boxes, still one line each. */
+  :root[data-k-system] body.candidate-ui .k-checkout-trust { gap: 8px 16px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-trust li { flex: 0 0 auto; min-height: 24px; padding: 0; background: none; box-shadow: none; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar { inset-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); width: auto; padding-inline-start: var(--k-4); }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar > div strong { font-size: 19px; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar .btn { padding-inline: 16px; font-size: 14.5px; }
+}
+/* Small phones: only the current step keeps its label. */
+@media (max-width: 420px) {
+  :root[data-k-system] body.candidate-ui .k-checkout-steps li > span:last-child { display: none; }
+  :root[data-k-system] body.candidate-ui .k-checkout-steps li.is-current > span:last-child { display: inline; }
+}
+@media (max-width: 330px) {
+  :root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row { flex-direction: column; }
+  :root[data-k-system] body.candidate-ui .k-checkout-page .k-promo-row .btn { width: 100%; }
+  :root[data-k-system] body.candidate-ui .k-checkout-paybar { padding-inline-start: var(--k-4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-k-system] body.candidate-ui :is(.k-step-dot, .k-switch-track, .k-switch-track::after) { transition: none; }
+}
+
+/* Account sheet (phones and tablets): grouped lists with breathing room between groups, like the admin's menus. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .account-sheet .account-commands { display: grid; gap: var(--k-3); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .account-sheet :is(.account-sheet-identity, .account-sheet-group) { border: 1px solid var(--k-line); background: var(--k-surface); box-shadow: var(--k-shadow-1); }
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .account-sheet :is(.account-sheet-identity, .account-sheet-group) { border-color: rgba(255, 240, 245, .07); background: rgba(255, 240, 245, .045); box-shadow: none; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .account-sheet .account-sheet-identity { transition: background-color 150ms ease; }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .account-sheet :is(.account-sheet-identity, .account-sheet-item):hover { background: color-mix(in srgb, var(--k-ink) 5%, var(--k-surface)); }
+:root[data-k-system][data-theme="dark"] body.candidate-ui:not(.k-auth) .account-sheet :is(.account-sheet-identity, .account-sheet-item):hover { background: rgba(255, 240, 245, .07); }
+
+/* With the bottom nav (phones and tablets up to 980px), "Give feedback" lives in the account sheet;
+   the floating copy would sit under the nav, so it steps aside. */
+@media (max-width: 980px) {
+  :root[data-k-system] body.candidate-ui.user-workspace.has-mobile-nav .feedback-launcher { display: none; }
+}
+
+/* Status badges: neutral by default; colour only when it means something (verified, needs attention). */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .settings-badge { border-color: var(--k-line); background: var(--k-subtle); color: var(--k-ink-2); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .settings-badge.is-success { border-color: transparent; background: var(--k-success-soft); color: var(--k-success); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .settings-badge.is-warning { border-color: transparent; background: var(--k-warning-soft); color: var(--k-warning); }
+
+/* Switches share one look: a visible track when off (3:1 or better) and the brand crimson when on. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .account-switch { background: var(--k-icon); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) .account-effects[aria-checked="true"] .account-switch { background: var(--k-accent); }
+
+/* AI: still the premium action, but in brand colours (gold to crimson to wine) instead of the earlier violet. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) { --ai-edge: linear-gradient(120deg, #d4a24c, #b42332 52%, #7e2236); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(#generate-letter, .assist-generate):not(:disabled, .is-package-locked) {
+  border-radius: 10px !important;
+  background: linear-gradient(120deg, #c02a3a, #9a1f30 60%, #6e1d2e) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 6px 16px rgb(150 30 45 / .25) !important;
+  font-weight: 600 !important;
+}
+
+/* Keyboard focus on controls: a soft ring, never a hard outline box. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.btn, button, [role="button"], a):focus-visible { outline: none; box-shadow: var(--k-focus-ring); }
+
+/* Primary action: the system crimson, flat and crisp (the old gradient is retired). */
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.btn-primary, .btn.btn-primary) {
+  background: var(--k-accent);
+  border-color: var(--k-accent);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(120, 18, 30, .2), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.btn-primary, .btn.btn-primary):hover:not(:disabled) { background: var(--k-accent-hover); border-color: var(--k-accent-hover); }
+:root[data-k-system] body.candidate-ui:not(.k-auth) :is(.btn, button):active:not(:disabled) { transform: scale(.98); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-k-system] body.candidate-ui:not(.k-auth) :is(.btn, button):active:not(:disabled) { transform: none; }
+}
