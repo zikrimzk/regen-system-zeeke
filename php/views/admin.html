@@ -1,63 +1,87 @@
 <!DOCTYPE html>
-<html lang="{{LANGUAGE}}">
+<html lang="{{LANGUAGE}}" dir="ltr" data-nav-layout="vertical" data-theme-mode="light" data-header-styles="light" data-menu-styles="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="{{BRAND_NAME}} administration portal">
+  <meta name="robots" content="noindex,nofollow">
   <title>{{i18n.admin.brand}} | {{BRAND_NAME}}</title>
   <link rel="icon" href="/img/app-icon-192.png" type="image/png">
   <script src="/js/theme.js?v=20261105r15"></script>
+  <script src="/admin-ui/admin-shell.js?v=a1"></script>
+  <link rel="stylesheet" href="/admin-ui/bootstrap.min.css?v=5.3.2">
+  <link rel="stylesheet" href="/admin-ui/ynex.min.css?v=a1">
   <link rel="stylesheet" href="/css/main.css?v=20261105r15">
   <link rel="stylesheet" href="/css/admin.css?v=20261105r15">
-  <meta name="robots" content="noindex,nofollow">
   <link rel="stylesheet" href="/css/product.css?v=20261105r15">
   <link rel="stylesheet" href="/css/appearance.css?v=20261105r15">
   <link rel="stylesheet" href="/css/privacy.css?v=20261105r15">
   <link rel="stylesheet" href="/css/admin-control-centre.css?v=20261105admin1">
+  <link rel="stylesheet" href="/css/campaigns.css">
+  <link rel="stylesheet" href="/css/payments.css">
+  <link rel="stylesheet" href="/css/admin-commerce.css">
+  <link rel="stylesheet" href="/css/support-attachments.css">
+  <link rel="stylesheet" href="/css/token-store.css">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-admin.css?v=a1">
   <script src="/js/privacy.js?v=20261105r15" defer></script>
-<link rel="stylesheet" href="/css/campaigns.css"></head>
-<body class="admin-page">
+</head>
+<body class="admin-page k-admin">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
-  <div class="admin-mobile-scrim" id="admin-mobile-scrim" hidden></div>
+  <div class="k-scrim" id="admin-mobile-scrim" hidden></div>
 
-  <aside class="admin-sidebar" id="admin-sidebar" aria-label="Administration navigation">
-    <div class="admin-sidebar-head">
-      <a class="admin-brand" href="/admin" aria-label="{{BRAND_NAME}} {{i18n.admin.brand}}">
-        {{PRODUCT_WORDMARK}}{{PRODUCT_COMPACT_MARK}}
-        <small class="admin-brand-caption">{{i18n.admin.brand}}</small>
-      </a>
-      <button type="button" class="admin-nav-collapse" id="admin-nav-collapse" aria-label="{{i18n.nav.collapse}}" aria-expanded="true" aria-controls="admin-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>
-      <button type="button" class="admin-mobile-close" id="admin-mobile-close" aria-label="{{i18n.nav.close}}">{{icon.close}}</button>
-    </div>
-
-    <nav id="admin-nav" aria-label="{{i18n.admin.brand}}">{{ADMIN_NAVIGATION}}</nav>
-
-    <div class="admin-identity">
-      <span id="admin-avatar">A</span>
-      <div><strong id="admin-name">Administrator</strong><small id="admin-role">Loading</small></div>
-      <button type="button" id="admin-logout" aria-label="{{i18n.common.signOut}}" title="{{i18n.common.signOut}}"><span data-icon="logout"></span></button>
-    </div>
-  </aside>
-
-  <div class="admin-workspace">
-    <header class="admin-topbar">
-      <button type="button" class="admin-menu-toggle" id="admin-menu-toggle" aria-label="{{i18n.nav.open}}" aria-expanded="false" aria-controls="admin-sidebar"><span></span><span></span><span></span></button>
-      <div class="admin-breadcrumb"><span>{{i18n.admin.brand}}</span><i>/</i><strong id="admin-breadcrumb-current">{{i18n.nav.overview}}</strong></div>
-      <div class="admin-topbar-meta">{{LANGUAGE_LINK}}
-        <span class="admin-connection" id="admin-connection" role="status"><i></i>Connecting</span>
-        <span class="admin-live-state" id="admin-live-state">Connecting live updates</span><span id="last-refresh">-</span><button type="button" class="admin-alert-toggle" id="admin-alerts-button" aria-label="{{i18n.nav.notifications}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="admin-alert-count" hidden></span></button>
+  <div class="page">
+    <aside class="app-sidebar k-sidebar" id="admin-sidebar" aria-label="Administration navigation">
+      <div class="main-sidebar-header k-sidebar-head">
+        <a class="header-logo k-brand" href="/admin" aria-label="{{BRAND_NAME}} {{i18n.admin.brand}}">
+          <span class="k-brand-full">{{PRODUCT_WORDMARK}}</span>
+          <span class="k-brand-compact">{{PRODUCT_COMPACT_MARK}}</span>
+          <small class="k-brand-caption">{{i18n.admin.brand}}</small>
+        </a>
+        <button type="button" class="k-icon-button k-mobile-only" id="admin-mobile-close" aria-label="{{i18n.nav.close}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
-    </header>
 
-    <main id="main-content" tabindex="-1" class="admin-main">
-      <header class="admin-page-head">
-        <div><p class="admin-eyebrow" id="view-eyebrow" hidden></p><h1 id="view-title">{{i18n.nav.overview}}</h1><p class="admin-page-description" id="view-description"></p></div>
+      <div class="main-sidebar k-sidebar-scroll">
+        <nav class="main-menu-container nav nav-pills flex-column" id="k-nav" aria-label="{{i18n.admin.brand}}">{{ADMIN_NAVIGATION}}</nav>
+      </div>
+
+      <div class="k-identity">
+        <span class="k-avatar" id="k-avatar" aria-hidden="true">A</span>
+        <div class="k-identity-text"><strong id="admin-name">Administrator</strong><small id="admin-role">Loading</small></div>
+        <button type="button" class="k-icon-button" id="k-logout" aria-label="{{i18n.common.signOut}}" title="{{i18n.common.signOut}}"><span data-icon="logout"></span></button>
+      </div>
+    </aside>
+
+    <div class="k-workspace">
+      <header class="app-header k-header">
+        <div class="main-header-container container-fluid">
+          <div class="header-content-left">
+            <button type="button" class="k-icon-button k-mobile-only" id="admin-menu-toggle" aria-label="{{i18n.nav.open}}" aria-expanded="false" aria-controls="admin-sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+            <button type="button" class="k-icon-button k-desktop-only" id="admin-nav-collapse" aria-label="{{i18n.nav.collapse}}" aria-expanded="true" aria-controls="admin-sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/></svg></button>
+            <nav class="k-breadcrumb" aria-label="Breadcrumb"><span>{{i18n.admin.brand}}</span><span aria-hidden="true">/</span><strong id="admin-breadcrumb-current" aria-current="page">{{i18n.nav.overview}}</strong></nav>
+          </div>
+          <div class="header-content-right">
+            <span class="k-live" id="admin-live-state" role="status">Connecting live updates</span>
+            <span class="visually-hidden" id="admin-connection" role="status">Connecting</span>
+            <span class="k-language">{{LANGUAGE_LINK}}</span>
+            <button type="button" class="k-icon-button k-alerts" id="admin-alerts-button" aria-label="{{i18n.nav.notifications}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="k-count" id="admin-alert-count" hidden></span></button>
+          </div>
+        </div>
       </header>
-      <div id="admin-banner"></div><div class="read-only-notice" id="admin-read-only" hidden>{{i18n.admin.readOnly}}</div>
-      <nav class="admin-subnav" id="admin-subnav" aria-label="Module sections" hidden></nav>
-      <div id="admin-view" class="admin-view" aria-live="polite"><div class="admin-loading"><span></span><p>{{i18n.common.loading}}</p></div></div>
-    </main>
+
+      <main id="main-content" tabindex="-1" class="main-content app-content k-main">
+        <div class="container-fluid k-container">
+          <header class="k-page-head">
+            <div><h1 id="view-title">{{i18n.nav.overview}}</h1><p class="k-page-description" id="view-description"></p></div>
+            <small class="k-refresh" id="last-refresh"></small>
+          </header>
+          <div id="admin-banner"></div>
+          <div class="read-only-notice" id="admin-read-only" hidden>{{i18n.admin.readOnly}}</div>
+          <nav class="k-subnav" id="k-subnav" aria-label="Module sections" hidden></nav>
+          <div id="admin-view" class="admin-view" aria-live="polite"><div class="admin-loading"><span></span><p>{{i18n.common.loading}}</p></div></div>
+        </div>
+      </main>
+    </div>
   </div>
 
   <div class="toast-region" id="admin-toast-region" aria-live="polite" aria-atomic="true"></div>
@@ -100,14 +124,11 @@
   <script src="/js/admin-templates.js"></script>
   <script src="/js/admin-insights.js"></script>
   <script src="/js/admin-maintenance.js"></script>
-  <link rel="stylesheet" href="/css/payments.css">
-  <link rel="stylesheet" href="/css/admin-commerce.css">
-  <link rel="stylesheet" href="/css/support-attachments.css">
-  <link rel="stylesheet" href="/css/token-store.css"><script src="/js/commerce-ui.js" defer></script><script src="/js/admin-store.js"></script>
+  <script src="/js/commerce-ui.js" defer></script><script src="/js/admin-store.js"></script>
   <script src="/js/support-attachments.js"></script>
   <script src="/js/admin-control-centre.js?v=20261105admin1"></script>
   <script src="/js/admin-user-packages.js"></script>
-  <script src="/js/admin.js?v=20261105admin1"></script>
+  <script src="/js/admin.js?v=a1"></script>
   <script src="/js/ui.js?v=20261105r15" defer></script>
   <script src="/js/mobile-viewport.js?v=20261105r15" defer></script>
 </body>

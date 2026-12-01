@@ -1,0 +1,398 @@
+/* Kerjayaku admin shell on YNEX (Bootstrap 5). Loaded last so brand tokens win over template defaults. */
+
+/* 1. Brand tokens mapped onto YNEX and Bootstrap variables */
+/* Selector specificity beats YNEX's attribute-based theme presets (for example its navy menu). */
+:root, html[data-nav-layout][data-theme-mode] {
+  --k-rail: 16rem;
+  --k-rail-compact: 4.5rem;
+  --k-header-height: 3.75rem;
+  --k-ease: cubic-bezier(.2, .7, .2, 1);
+
+  --primary-rgb: 180, 35, 50;
+  --primary-color: rgb(var(--primary-rgb));
+  /* YNEX semantic colours remapped to Kerjayaku tokens (no template cyan, teal, purple or orange). */
+  --secondary-rgb: 85, 85, 89;
+  --success-rgb: 8, 118, 83;
+  --warning-rgb: 128, 92, 19;
+  --danger-rgb: 180, 35, 50;
+  --info-rgb: 85, 85, 89;
+  --orange-rgb: 128, 92, 19;
+  --pink-rgb: 163, 30, 54;
+  --teal-rgb: 8, 118, 83;
+  --purple-rgb: 78, 42, 49;
+  --body-bg-rgb: 243, 243, 244;
+  --body-bg-rgb2: 255, 255, 255;
+  --default-body-bg-color: rgb(var(--body-bg-rgb));
+  --default-font-family: var(--kerjayaku-font);
+  --default-text-color: var(--kerjayaku-ink);
+  --default-border: var(--kerjayaku-border);
+  --text-muted: var(--kerjayaku-muted);
+  --custom-white: var(--kerjayaku-surface);
+  --header-bg: var(--kerjayaku-surface);
+  --header-border-color: var(--kerjayaku-border);
+  --header-prime-color: var(--kerjayaku-muted);
+  --k-menu-bg: var(--kerjayaku-stage-base);
+  --menu-prime-color: var(--kerjayaku-stage-muted);
+  --menu-border-color: rgba(255, 255, 255, .08);
+
+  --bs-primary: #b42332;
+  --bs-primary-rgb: 180, 35, 50;
+  --bs-body-font-family: var(--kerjayaku-font);
+  --bs-body-color: var(--kerjayaku-ink);
+  --bs-body-bg: var(--kerjayaku-canvas);
+  --bs-border-color: var(--kerjayaku-border);
+  --bs-link-color: var(--color-action);
+  --bs-link-color-rgb: 180, 35, 50;
+  --bs-link-hover-color: var(--color-action-hover);
+  --bs-focus-ring-color: rgba(180, 35, 50, .3);
+}
+html[data-nav-layout][data-theme-mode="dark"] {
+  --primary-rgb: 217, 56, 72;
+  --secondary-rgb: 183, 187, 195;
+  --success-rgb: 72, 187, 120;
+  --warning-rgb: 245, 200, 96;
+  --danger-rgb: 217, 56, 72;
+  --info-rgb: 183, 187, 195;
+  --body-bg-rgb: 20, 21, 25;
+  --body-bg-rgb2: 29, 31, 36;
+  --k-menu-bg: #111214;
+  --menu-border-color: rgba(255, 255, 255, .06);
+  --bs-primary: #d93848;
+  --bs-primary-rgb: 217, 56, 72;
+  --bs-body-bg: #141519;
+  --bs-body-color: #f5f5f5;
+  --bs-link-color-rgb: 217, 56, 72;
+}
+
+/* 2. Page frame */
+html, body.k-admin { background: var(--kerjayaku-canvas); }
+body.k-admin {
+  font-family: var(--kerjayaku-font);
+  font-size: var(--type-body, 1rem);
+  line-height: var(--line-body, 1.5);
+  color: var(--kerjayaku-ink);
+  min-height: 100dvh;
+}
+.k-admin .page { min-height: 100dvh; }
+.k-admin svg { flex: none; }
+
+.k-admin .k-workspace {
+  min-width: 0;
+  margin-inline-start: var(--k-rail);
+  transition: margin-inline-start var(--duration-standard, 200ms) var(--k-ease);
+}
+
+/* 3. Sidebar */
+.k-admin .app-sidebar.k-sidebar {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: var(--layer-mobile-nav, 120);
+  display: flex;
+  flex-direction: column;
+  width: var(--k-rail);
+  height: 100dvh;
+  background: var(--k-menu-bg);
+  border-inline-end: 1px solid var(--menu-border-color);
+  color: var(--kerjayaku-stage-text);
+  transform: none;
+  transition: width var(--duration-standard, 200ms) var(--k-ease), transform var(--duration-standard, 200ms) var(--k-ease);
+}
+/* YNEX hides its sidebar header below 992px; the Kerjayaku menu needs its logo and close button there. */
+.k-admin .app-sidebar .main-sidebar-header.k-sidebar-head {
+  position: static;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: auto;
+  height: var(--k-header-height);
+  padding: 0 var(--space-4);
+  background: transparent;
+  border-block-end: 1px solid var(--menu-border-color);
+}
+.k-brand { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; color: inherit; text-decoration: none; }
+.k-brand .product-wordmark { color: var(--kerjayaku-stage-text); font-size: 1.45rem; min-height: auto; }
+.k-brand .product-wordmark span { color: var(--kerjayaku-gold); }
+.k-brand-compact { display: none; }
+.k-brand-caption {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+  color: var(--kerjayaku-stage-muted);
+  font-size: var(--type-meta);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.k-sidebar .k-sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--space-3);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .2) transparent;
+}
+.k-sidebar .main-menu-container { display: block; padding: 0; }
+.k-sidebar .main-menu { list-style: none; margin: 0; padding: 0; }
+.k-sidebar .slide { margin: 0; padding: 0; }
+.k-nav-group + .k-nav-group { margin-block-start: var(--space-3); }
+.k-sidebar .slide__category {
+  margin: 0;
+  padding: var(--space-2) var(--space-6) var(--space-1);
+}
+.k-sidebar .category-name {
+  color: var(--kerjayaku-stage-muted);
+  font-size: var(--type-meta);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: .8;
+}
+.k-sidebar .side-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+  margin: 2px var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--kerjayaku-stage-muted);
+  font-size: var(--type-small);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--duration-quick) ease, color var(--duration-quick) ease;
+}
+.k-sidebar .side-menu__item:hover { background: rgba(255, 255, 255, .06); color: var(--kerjayaku-stage-text); }
+.k-sidebar .side-menu__item.active,
+.k-sidebar .side-menu__item[aria-current="page"] {
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--kerjayaku-gold);
+}
+.k-sidebar .side-menu__item[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.k-sidebar .side-menu__item:focus-visible { outline: 2px solid var(--kerjayaku-gold); outline-offset: -2px; }
+.k-sidebar .side-menu__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.k-nav-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; }
+.k-nav-icon svg, .k-icon-button svg, .k-identity svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.k-sidebar .admin-work-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--kerjayaku-gold);
+  color: #21171c;
+  font-size: var(--type-meta);
+  font-weight: var(--weight-strong);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.k-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--menu-border-color);
+}
+.k-avatar {
+  display: grid; place-items: center; flex: none;
+  width: 36px; height: 36px; border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+  color: #fff; font-size: var(--type-small); font-weight: var(--weight-strong);
+}
+.k-identity-text { display: grid; flex: 1; min-width: 0; }
+.k-identity-text strong { color: #fff; font-size: var(--type-small); font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-identity-text small { color: var(--kerjayaku-stage-muted); font-size: var(--type-meta); }
+.k-identity .k-icon-button { color: var(--kerjayaku-stage-muted); }
+.k-identity .k-icon-button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+
+/* 4. Header */
+.k-admin .app-header.k-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--layer-header, 100);
+  width: auto;
+  height: var(--k-header-height);
+  padding-inline-start: 0;
+  background: var(--header-bg);
+  border-block-end: 1px solid var(--header-border-color);
+  box-shadow: none;
+}
+.k-header .main-header-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: 100%;
+  padding-inline: var(--space-4);
+}
+.k-header .header-content-left,
+.k-header .header-content-right { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.k-breadcrumb { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--kerjayaku-muted); font-size: var(--type-small); white-space: nowrap; }
+.k-breadcrumb strong { color: var(--kerjayaku-ink); font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; }
+
+.k-icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--kerjayaku-muted);
+  cursor: pointer;
+  transition: background-color var(--duration-quick) ease, color var(--duration-quick) ease;
+}
+.k-icon-button:hover { background: var(--kerjayaku-subtle); color: var(--kerjayaku-ink); }
+.k-icon-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.k-sidebar .k-icon-button { color: var(--kerjayaku-stage-muted); }
+.k-sidebar .k-icon-button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+
+.k-count {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 4px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: var(--color-action); color: #fff;
+  font-size: 11px; font-weight: var(--weight-strong); line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.k-live {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: 4px var(--space-3); border-radius: 999px;
+  background: var(--kerjayaku-subtle); color: var(--kerjayaku-muted);
+  font-size: var(--type-meta); white-space: nowrap;
+}
+.k-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--kerjayaku-muted); }
+.k-live[data-state="live"]::before, .k-live[data-state="polling"]::before { background: rgb(var(--success-rgb)); }
+.k-live[data-state="offline"]::before, .k-live[data-state="delayed"]::before { background: var(--color-brand-yellow); }
+.k-language a { display: inline-flex; align-items: center; min-height: var(--target); padding-inline: var(--space-2); color: var(--kerjayaku-muted); font-size: var(--type-small); text-decoration: none; }
+.k-language a:hover { color: var(--kerjayaku-ink); }
+
+/* 5. Content area */
+.k-admin .main-content.app-content.k-main {
+  min-height: calc(100dvh - var(--k-header-height));
+  margin: 0;
+  padding: 0;
+}
+.k-admin .k-container {
+  max-width: 1440px;
+  padding: var(--space-6) clamp(16px, 2.5vw, 32px) var(--space-12);
+}
+.k-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+.k-page-head h1 {
+  margin: 0;
+  color: var(--kerjayaku-ink);
+  font-size: clamp(1.375rem, 2vw, var(--type-page));
+  font-weight: var(--weight-strong);
+  line-height: var(--line-title);
+  letter-spacing: -.01em;
+}
+.k-page-description { max-width: 70ch; margin: var(--space-1) 0 0; color: var(--kerjayaku-muted); font-size: var(--type-small); }
+.k-page-description:empty { display: none; }
+.k-refresh { color: var(--kerjayaku-muted); font-size: var(--type-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.k-subnav {
+  display: flex;
+  gap: var(--space-1);
+  margin-block-end: var(--space-5);
+  padding: var(--space-1);
+  overflow-x: auto;
+  border-radius: var(--radius-panel);
+  background: var(--kerjayaku-surface);
+  border: 1px solid var(--kerjayaku-border);
+  scrollbar-width: none;
+}
+.k-subnav[hidden] { display: none; }
+.k-subnav button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--kerjayaku-muted);
+  font-size: var(--type-small);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-quick) ease, color var(--duration-quick) ease;
+}
+.k-subnav button:hover { background: var(--kerjayaku-subtle); color: var(--kerjayaku-ink); }
+.k-subnav button[aria-current="page"] { background: var(--color-selected); color: var(--kerjayaku-accent); font-weight: var(--weight-strong); }
+.k-subnav button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+/* Existing module screens use Kerjayaku's neutral secondary button; YNEX makes it a filled colour with !important. */
+.k-admin .btn-secondary,
+.k-admin .btn-secondary:focus,
+.k-admin .btn-secondary:active {
+  background-color: var(--kerjayaku-surface) !important;
+  border-color: var(--kerjayaku-border) !important;
+  color: var(--kerjayaku-ink) !important;
+}
+.k-admin .btn-secondary:hover:not(:disabled) { background-color: var(--kerjayaku-subtle) !important; color: var(--kerjayaku-ink) !important; }
+.k-admin .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Bootstrap reboot adjustments for the existing module screens */
+.k-admin .admin-view h2, .k-admin .admin-view h3 { color: var(--kerjayaku-ink); }
+.k-admin .admin-view label { display: revert; }
+.k-admin .admin-view table { caption-side: top; }
+
+/* 6. Compact rail (desktop) */
+@media (min-width: 992px) {
+  .k-mobile-only { display: none !important; }
+  body.k-rail-compact { --k-rail: var(--k-rail-compact); }
+  body.k-rail-compact .k-brand-full,
+  body.k-rail-compact .k-brand-caption,
+  body.k-rail-compact .slide__category,
+  body.k-rail-compact .side-menu__label,
+  body.k-rail-compact .admin-work-count,
+  body.k-rail-compact .k-identity-text { display: none; }
+  body.k-rail-compact .k-brand-compact { display: inline-flex; }
+  body.k-rail-compact .k-sidebar-head { justify-content: center; padding: 0; }
+  body.k-rail-compact .k-sidebar .side-menu__item { justify-content: center; margin-inline: var(--space-2); padding-inline: 0; }
+  body.k-rail-compact .k-nav-group + .k-nav-group { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--menu-border-color); }
+  body.k-rail-compact .k-identity { flex-direction: column; padding-inline: 0; }
+}
+
+/* 7. Mobile and tablet: off-canvas sidebar */
+@media (max-width: 991.98px) {
+  .k-desktop-only { display: none !important; }
+  .k-admin .k-workspace { margin-inline-start: 0; }
+  .k-admin .app-sidebar.k-sidebar {
+    width: min(18rem, 88vw);
+    transform: translateX(-100%);
+    box-shadow: none;
+  }
+  .k-brand .product-wordmark { font-size: 1.25rem; }
+  .k-brand-caption { padding-inline: 6px; }
+  body.k-nav-open .app-sidebar.k-sidebar { transform: none; box-shadow: var(--elevation-overlay); }
+  body.k-nav-open { overflow: hidden; }
+  .k-scrim {
+    position: fixed; inset: 0; z-index: calc(var(--layer-mobile-nav, 120) - 1);
+    background: var(--color-scrim);
+  }
+  .k-live { display: none; }
+  .k-page-head { align-items: flex-start; flex-direction: column; gap: var(--space-1); }
+}
+@media (max-width: 575.98px) {
+  .k-breadcrumb > span { display: none; }
+  .k-admin .k-container { padding-block-start: var(--space-4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-admin .k-workspace, .k-admin .app-sidebar.k-sidebar, .k-sidebar .side-menu__item, .k-icon-button, .k-subnav button { transition: none; }
+}

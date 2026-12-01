@@ -23,7 +23,7 @@
 | `GET /dashboard`, `GET /builder`, `GET /cover-letters` | Candidate | K-Progress summarises the active resume, review suggestions and recently saved letters. Both studios link back to K-Progress. |
 | `GET /store`, `GET /store/activity`, `GET /store/payments` | Candidate | K-Store packages, K-Coin activity and payment history. Old activity and payment URLs redirect with queries preserved. The `/payments/result` provider return stays available. |
 | `GET /tailor`, `/jobs/saved`, `/applications`, `/interview` | Candidate | `upcoming.html` describes planned tools and provides a K-Progress link. The standard sign-in and maintenance gates apply, including on matching `.html` aliases. |
-| `GET /admin?view=…` | Administrator | Existing admin shell and API scopes. Phase 02 adds direct links, refresh and browser history for allowed views. |
+| `GET /admin/{view}` | Administrator | Admin v3 shell (YNEX). `{view}` must be in `Navigation::adminViews()`; anything else returns 404. Signed-out requests redirect to `/admin/login` (303). Old `/admin?view=…` links redirect (302) to `/admin/{view}`. Direct links, reload and browser history open the same module; the API still enforces module permissions. |
 | `GET /design-system` | Development or test | `PublicSite::dispatch()` serves the component showcase only when the runtime environment permits it. |
 
 English and Bahasa Melayu use a `lang=en` or `lang=ms` query on localized page routes. A language change retains other query values and does not change the auth or maintenance classification. [Design system and verification](design-system.md)

@@ -35,6 +35,16 @@ foreach ([['/api/health','GET'], ['/api/system/status','GET'], ['/api/auth/logou
 $check(Routes::webhookMode('/api/webhooks/hitpay/live', 'GET') === null, 'Provider callbacks must be POST.');
 $check(Routes::realtime('/api/realtime/session', 'POST') === false, 'Realtime exceptions must be method-bound.');
 $check(Routes::legacyPage('/nested/builder.html', 'GET') === null, 'Legacy aliases must use exact paths.');
+// Admin v3: every module view has a real URL; unknown or nested admin paths stay 404.
+foreach (\ReGen\Navigation::adminViews() as $view) {
+    $check(Routes::page('/admin/' . $view) === ['admin.html', 'admin'], 'Admin module URL missing: ' . $view);
+    $check(!Routes::maintenanceBlocks('/admin/' . $view, 'GET') && Routes::privateResponse('/admin/' . $view), 'Admin module URL policy wrong: ' . $view);
+    $check(Routes::adminViewRedirect('/admin', '/admin?view=' . $view) === '/admin/' . $view, 'Old admin view link does not redirect: ' . $view);
+}
+$check(Routes::page('/admin/login') === ['admin-login.html', 'admin-auth'], 'Admin sign-in must stay a public auth page.');
+foreach (['/admin/unknown', '/admin/users/1', '/admin/Users', '/admin/'] as $path) $check(Routes::page($path) === null, 'Unexpected admin page: ' . $path);
+$check(Routes::adminViewRedirect('/admin', '/admin?view=../login') === null && Routes::adminViewRedirect('/admin', '/admin?view[]=users') === null, 'Admin view redirect must use the allowlist.');
+$check(Routes::returnTarget('/admin/users') === null, 'Admin pages must not be candidate return targets.');
 foreach (['//example.invalid', '/\example.invalid', 'https://example.invalid/builder', '/%2fbuilder',
           '/foo/../builder', '/api/profile', '/admin', '/builder#untrusted'] as $path) {
     $check(Routes::returnTarget($path) === null, 'Unexpected sign-in return: ' . $path);

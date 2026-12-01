@@ -70,7 +70,7 @@ foreach ($map as $directory => $prefix) {
             if ($surface === 'candidate' && $adminView) continue;
         }
         if ($directory === 'public' && $surface !== 'combined') {
-            $adminAsset = preg_match('#^(?:css|js)/admin(?:[.-])#', $relative) === 1;
+            $adminAsset = preg_match('#^(?:(?:css|js)/admin(?:[.-])|admin-ui/)#', $relative) === 1;
             if ($surface === 'candidate' && $adminAsset) continue;
             if ($surface === 'admin' && !$adminAsset) {
                 if (str_starts_with($relative, 'js/') && !in_array(substr($relative, 3), $adminScripts, true)) continue;
@@ -85,7 +85,7 @@ foreach ($map as $directory => $prefix) {
                 . "\n<IfModule mod_headers.c>\n  Header always set X-Robots-Tag \"noindex, nofollow\"\n</IfModule>\n");
         } elseif ($directory === 'php' && str_starts_with($relative, 'views/') && $file->getExtension() === 'html') {
             $html = preg_replace_callback(
-                '~((?:src|href)=")(/(?:css|js|img)/[^"?#]+)(?:\?v=[^"#]*)?(#[^"]*)?(")~',
+                '~((?:src|href)=")(/(?:css|js|img|admin-ui)/[^"?#]+)(?:\?v=[^"#]*)?(#[^"]*)?(")~',
                 static function (array $match) use ($root): string {
                     $asset = $root . '/public' . $match[2];
                     $version = is_file($asset) ? substr(hash_file('sha256', $asset), 0, 12) : 'missing';
@@ -186,7 +186,8 @@ $required = [
 ];
 if ($surface !== 'candidate') array_push($required,
     '_app/views/admin.html', '_app/views/admin-login.html', 'js/admin.js', 'js/admin-templates.js', 'js/admin-campaigns.js',
-    'js/admin-insights.js', 'js/admin-control-centre.js', 'js/admin-maintenance.js', 'js/admin-store.js', 'css/admin-control-centre.css');
+    'js/admin-insights.js', 'js/admin-control-centre.js', 'js/admin-maintenance.js', 'js/admin-store.js', 'css/admin-control-centre.css',
+    'admin-ui/bootstrap.min.css', 'admin-ui/ynex.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js');
 if ($surface !== 'admin') array_push($required,
     '_app/jobs/process-notifications.php', '_app/views/landing.html', '_app/views/support.html', '_app/views/feedback.html',
     '_app/views/maintenance.html', '_app/views/store.html', '_app/views/payments.html', '_app/views/mochi.html',

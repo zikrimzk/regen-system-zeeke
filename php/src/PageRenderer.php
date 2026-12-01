@@ -154,7 +154,7 @@ final class PageRenderer
     private static function versionAssets(string $root,string $html): string
     {
         $versions=[];
-        return preg_replace_callback('~\b(src|href)="(/(?:(?:css|js)/[^"?#]+|img/kerjayaku-brand\.svg))(?:\?[^"# ]*)?(#[^"]*)?"~',static function(array $match)use($root,&$versions):string{
+        return preg_replace_callback('~\b(src|href)="(/(?:(?:css|js|admin-ui)/[^"?#]+|img/kerjayaku-brand\.svg))(?:\?[^"# ]*)?(#[^"]*)?"~',static function(array $match)use($root,&$versions):string{
             $asset=ltrim($match[2],'/');
             $versions[$asset]??=self::assetVersion($root,$asset);
             return $match[1].'="'.$match[2].'?v='.$versions[$asset].($match[3] ?? '').'"';

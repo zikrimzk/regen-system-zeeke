@@ -78,12 +78,26 @@ final class Navigation
         };
     }
 
+    /** Every admin view that has its own URL at /admin/{view}. Access is still decided per module by the API. */
+    public static function adminViews(): array
+    {
+        $views = ['alerts', 'store'];
+        foreach (self::ADMIN as $items) {
+            foreach ($items as $id => [, , $access]) {
+                $views[] = $id;
+                if (is_array($access)) array_push($views, ...array_keys($access));
+            }
+        }
+        return array_values(array_unique($views));
+    }
+
     public static function adminMarkup(): string
     {
         $markup = '';
         $manifest = [];
         foreach (self::ADMIN as $heading => $items) {
-            $markup .= '<div class="admin-nav-group"><p>' . InterfaceText::html($heading) . '</p>';
+            $markup .= '<div class="k-nav-group" hidden><p class="slide__category"><span class="category-name">'
+                . InterfaceText::html($heading) . '</span></p><ul class="main-menu">';
             foreach ($items as $id => [$label, $icon, $access]) {
                 $labelText = InterfaceText::text($label);
                 $modules = is_array($access) ? array_values(array_unique(array_column($access, 1))) : ($access === null ? [] : [$access]);
@@ -91,10 +105,11 @@ final class Navigation
                 foreach (is_array($access) ? $access : [] as $member => [$memberLabel, $module]) {
                     $manifest[$id]['members'][$member] = ['label'=>InterfaceText::text($memberLabel), 'module'=>$module];
                 }
-                $markup .= '<button type="button" data-view="' . $id . '" hidden><span class="admin-nav-icon" data-icon="' . $icon
-                    . '"></span><span>' . InterfaceText::html($label) . '</span></button>';
+                $markup .= '<li class="slide"><a class="side-menu__item" href="/admin/' . $id . '" data-view="' . $id . '" hidden>'
+                    . '<span class="side-menu__icon k-nav-icon" data-icon="' . $icon . '"></span>'
+                    . '<span class="side-menu__label">' . InterfaceText::html($label) . '</span></a></li>';
             }
-            $markup .= '</div>';
+            $markup .= '</ul></div>';
         }
         return $markup . '<script type="application/json" id="regen-admin-navigation">'
             . json_encode($manifest, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) . '</script>';

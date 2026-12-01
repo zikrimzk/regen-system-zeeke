@@ -31,7 +31,7 @@ try{
     foreach(['/php/views/admin.html','/public/js/admin.js'] as $file)if(is_file($fixture.$file))unlink($fixture.$file);
     foreach(['/php/views','/php','/public/js','/public',''] as $folder)if(is_dir($fixture.$folder))rmdir($fixture.$folder);
 }
-$check(str_contains($html, 'id="regen-admin-navigation"') && str_contains($html, 'data-view="support" hidden'), 'Administrator navigation is initially hidden pending scoped permissions.');
+$check(str_contains($html, 'id="regen-admin-navigation"') && str_contains($html, 'href="/admin/support" data-view="support" hidden'), 'Administrator navigation is initially hidden pending scoped permissions.');
 $overview=$render('dashboard.html',$root,'/dashboard?lang=ms');
 $check(str_contains($overview, '<html lang="ms">') && str_contains($overview, 'data-workspace-view="overview"'), 'Overview uses the selected language.');
 $check(str_contains($overview, '<title>K-Progress | Kerjayaku.</title>') && !str_contains($overview, '{{WORKSPACE_H1}}'), 'K-Progress keeps its product name in Bahasa Melayu.');

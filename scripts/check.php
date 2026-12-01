@@ -23,7 +23,7 @@ foreach (array_chunk($syntaxFiles, 10) as $files) {
 foreach (glob($root . '/php/views/*.html') ?: [] as $page) {
     $html = (string) file_get_contents($page);
     if (preg_match('/\son(?:click|change|input|submit|load|error)\s*=/i', $html)) $failures[] = basename($page) . ': inline script handler';
-    preg_match_all('~(?:src|href)="(/(?:css|js|img|fonts|lib)/[^"?#]+)~', $html, $matches);
+    preg_match_all('~(?:src|href)="(/(?:css|js|img|fonts|lib|admin-ui)/[^"?#]+)~', $html, $matches);
     foreach ($matches[1] as $asset) {
         if (!is_file($root . '/public' . $asset)) $failures[] = basename($page) . ': missing ' . $asset;
     }

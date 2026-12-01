@@ -704,15 +704,18 @@ final class Application
     private function servePage(string $path): never
     {
         if ($path === '/') PublicSite::dispatch($this->projectRoot);
-        if (!isset(Routes::PAGES[$path])) {
+        $page = Routes::page($path);
+        if ($page === null) {
             if (str_starts_with($path, '/api/')) Http::json(['success'=>false, 'message'=>'Not found'], 404);
             PageRenderer::render($this->projectRoot, 'not-found.html', [], 404);
         }
 
-        [$file, $group] = Routes::PAGES[$path];
+        [$file, $group] = $page;
         if ($group === 'admin' || $group === 'admin-auth') {
             $admin = $this->verifiedAdmin();
             if ($group === 'admin' && $admin === null) Http::redirect('/admin/login', 303);
+            $moduleUrl = Routes::adminViewRedirect($path, (string) ($_SERVER['REQUEST_URI'] ?? ''));
+            if ($group === 'admin' && $moduleUrl !== null) Http::redirect($moduleUrl, 302);
             if ($group === 'admin-auth' && $admin !== null) Http::redirect('/admin', 303);
             PageRenderer::render($this->projectRoot, $file);
         }

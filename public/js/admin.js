@@ -191,20 +191,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     sidebar.setAttribute('role','dialog');
     sidebar.setAttribute('aria-modal','true');
     sidebar.classList.add('is-open');
-    document.body.classList.add('admin-nav-open');
-    document.querySelector('.admin-workspace').inert = true;
+    document.body.classList.add('k-nav-open');
+    document.querySelector('.k-workspace').inert = true;
     mobileScrim.hidden = false;
     document.getElementById('admin-menu-toggle').setAttribute('aria-expanded', 'true');
     document.getElementById('admin-mobile-close').focus();
   }
   function closeMobileNav() {
     const returnFocus = sidebar.contains(document.activeElement);
-    document.querySelector('.admin-workspace').inert = false;
+    document.querySelector('.k-workspace').inert = false;
     sidebar.classList.remove('is-open');
     sidebar.removeAttribute('role');
     sidebar.removeAttribute('aria-modal');
-    document.body.classList.remove('admin-nav-open');
-    sidebar.inert = window.matchMedia('(max-width:900px)').matches;
+    document.body.classList.remove('k-nav-open');
+    sidebar.inert = window.matchMedia('(max-width:991.98px)').matches;
     if (sidebar.inert) sidebar.setAttribute('aria-hidden','true');
     else sidebar.removeAttribute('aria-hidden');
     mobileScrim.hidden = true;
@@ -708,7 +708,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function passwordSetup(required = true, append = false) {
     headings.password = required ? ['Password setup', 'Required security step', 'Replace the temporary password before using administration features.'] : ['My password', 'Personal security', 'Use a unique password to protect your administrator account.'];
     if(!append)setHeading('password');
-    document.querySelectorAll('#admin-nav button').forEach(button => { button.disabled = required; });
+    document.querySelectorAll('#k-nav [data-view]').forEach(link => { if (required) link.setAttribute('aria-disabled', 'true'); else link.removeAttribute('aria-disabled'); });
     const passwordMarkup = `<section class="admin-panel"><div class="panel-title"><div><h2>Update your password</h2><p>Use a unique password with at least 10 characters.</p></div></div><form method="post" id="forced-password-form"><div class="admin-form-grid"><label class="admin-field is-wide">Current password<input id="forced-current" type="password" autocomplete="current-password" maxlength="128" required></label><label class="admin-field">New password<input id="forced-new" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><label class="admin-field">Confirm new password<input id="forced-confirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label></div><div class="settings-save"><button class="btn btn-primary" id="forced-save" type="submit">Update password</button></div></form></section>`;
     if(append)root.insertAdjacentHTML('beforeend',passwordMarkup);else root.innerHTML=passwordMarkup;
     document.getElementById('forced-password-form').addEventListener('submit', async event => {
@@ -721,7 +721,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentAdmin.must_change_password = 0;
       startAlertUpdates();
       window.ReGenLive?.stop();window.ReGenLive?.start();
-      document.querySelectorAll('#admin-nav button').forEach(navButton => { navButton.disabled = false; });
+      document.querySelectorAll('#k-nav [data-view]').forEach(link => link.removeAttribute('aria-disabled'));
       document.getElementById('admin-banner').innerHTML = '';
       toast('Password updated', 'Use your new password at the next sign-in.');
       show(required?(allowedModules[0]||'pending'):'profile');
@@ -742,18 +742,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     || (view === 'admins' ? currentAdmin?.role === 'super_admin' : allowedModules.includes(adminLinks.get(view)?.module));
   const allowedMembers = group => Object.keys(navigation[group]?.members ?? {}).filter(hasView);
   function syncModuleNavigation() {
-    document.querySelectorAll('#admin-nav [data-view]').forEach(button => {
+    document.querySelectorAll('#k-nav [data-view]').forEach(button => {
       const view = button.dataset.view;
       const grouped = Object.keys(navigation[view].members).length > 0;
       button.hidden = grouped ? !allowedMembers(view).length : !hasView(view);
     });
-    document.querySelectorAll('.admin-nav-group').forEach(group => {
-      group.hidden = !group.querySelector('button:not([hidden])');
+    document.querySelectorAll('.k-nav-group').forEach(group => {
+      group.hidden = !group.querySelector('[data-view]:not([hidden])');
     });
   }
   function renderSubnav(view) {
     const group = groupFor(view);
-    const nav = document.getElementById('admin-subnav');
+    const nav = document.getElementById('k-subnav');
     nav.hidden = !group;
     nav.replaceChildren();
     if (!group) return;
@@ -767,7 +767,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       nav.append(button);
     }
   }
-  const locationView = () => new URL(location.href).searchParams.get('view');
+  const locationView = () => { const match = location.pathname.match(/^\/admin\/([a-z]+)$/); return match ? match[1] : new URL(location.href).searchParams.get('view'); };
   async function show(view, remember = false) {
     if (!currentAdmin) { pendingInitialView = view; return; }
     if (Number(currentAdmin.must_change_password)) return;
@@ -776,19 +776,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       view = allowedMembers(view)[0];
     }
     if (!hasView(view)) view = allowedModules.find(hasView) || 'pending';
-    if (remember && view !== locationView()) {
-      const url = new URL(location.href);
-      url.searchParams.set('view', view);
-      history.pushState(null, '', url);
+    // Keep the address bar on the module actually shown, so reload and sharing open the same page.
+    if (view !== 'pending' && view !== locationView()) {
+      history[remember ? 'pushState' : 'replaceState'](null, '', '/admin/' + encodeURIComponent(view));
     }
     viewGeneration++;
     window.scrollTo({top:0,behavior:'instant'});
     activeView = view;
     if (view === 'pending') headings.pending = ['Access pending', 'Administrator account', 'Your module permissions have not been assigned yet.'];
     setHeading(view);
-    document.querySelectorAll('#admin-nav button').forEach(button => {
+    document.querySelectorAll('#k-nav [data-view]').forEach(button => {
       const selected = button.dataset.view === (groupFor(view)||view);
-      button.classList.toggle('is-active', selected);
+      button.classList.toggle('active', selected);
       if (selected) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
@@ -876,27 +875,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   confirmDialog.addEventListener('click', event => { if (event.target === confirmDialog) closeConfirmation(); });
   const railToggle = document.getElementById('admin-nav-collapse');
   function setCompactRail(collapsed) {
-    document.body.classList.toggle('admin-nav-collapsed',collapsed);
+    document.body.classList.toggle('k-rail-compact',collapsed);
     railToggle.setAttribute('aria-expanded',String(!collapsed));
     const label = ReGenText.get(collapsed?'nav.expand':'nav.collapse');
     railToggle.setAttribute('aria-label',label);
     railToggle.title = label;
   }
-  document.querySelectorAll('#admin-nav [data-view]').forEach(button=>{
+  document.querySelectorAll('#k-nav [data-view]').forEach(button=>{
     const label = button.querySelector('span:nth-child(2)')?.textContent || '';
     button.setAttribute('aria-label',label);
     button.title = label;
   });
   try { setCompactRail(sessionStorage.getItem('kerjayaku-admin-rail')==='compact'); } catch {}
   railToggle.addEventListener('click',()=>{
-    const collapsed = !document.body.classList.contains('admin-nav-collapsed');
+    const collapsed = !document.body.classList.contains('k-rail-compact');
     setCompactRail(collapsed);
     try { sessionStorage.setItem('kerjayaku-admin-rail',collapsed?'compact':'expanded'); } catch {}
   });
   document.getElementById('admin-menu-toggle').addEventListener('click', openMobileNav);
   document.getElementById('admin-mobile-close').addEventListener('click', closeMobileNav);
   mobileScrim.addEventListener('click', closeMobileNav);
-  const mobileLayout = window.matchMedia('(max-width:900px)');
+  const mobileLayout = window.matchMedia('(max-width:991.98px)');
   const syncNavigation = () => {
     if (!mobileLayout.matches && sidebar.classList.contains('is-open')) {
       closeMobileNav();
@@ -916,11 +915,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(event.shiftKey&&(document.activeElement===first||!sidebar.contains(document.activeElement))){event.preventDefault();last?.focus();}
     else if(!event.shiftKey&&(document.activeElement===last||!sidebar.contains(document.activeElement))){event.preventDefault();first?.focus();}
   });
-  document.getElementById('admin-nav').addEventListener('click', event => {
-    const button = event.target.closest('[data-view]');
-    if (button && !button.disabled) show(button.dataset.view, true);
+  document.getElementById('k-nav').addEventListener('click', event => {
+    const link = event.target.closest('[data-view]');
+    if (!link) return;
+    if (link.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
+    // Modified clicks keep native behaviour so a module can open in a new tab.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    show(link.dataset.view, true);
   });
-  document.getElementById('admin-logout').addEventListener('click', () => openConfirmation({
+  document.getElementById('k-logout').addEventListener('click', () => openConfirmation({
     title:'Sign out of administration?',message:'Your administrator session will end. Save any open configuration before signing out.',submitLabel:'Sign out',type:'standard',
     onConfirm:async()=>{
       const result=await api('/api/admin/auth/logout',{method:'POST',body:'{}'});
@@ -1027,7 +1031,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!currentAdmin)return;
     const response=await api('/api/admin/work-queues');if(!response.success)return;
     for(const [view,count]of Object.entries(response.counts)){
-      const button=document.querySelector('#admin-nav [data-view="'+view+'"]');if(!button)continue;
+      const button=document.querySelector('#k-nav [data-view="'+view+'"]');if(!button)continue;
       let badge=button.querySelector('.admin-work-count');if(!badge){badge=document.createElement('span');badge.className='admin-work-count';button.append(badge);}
       badge.id='work-count-'+view;button.setAttribute('aria-describedby',badge.id);
       badge.hidden=!count;badge.textContent=count>99?'99+':String(count);badge.setAttribute('aria-label',count+(view==='support'?' tickets awaiting staff':' feedback responses awaiting review'));
@@ -1076,7 +1080,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   syncModuleNavigation();
   document.getElementById('admin-name').textContent = `${currentAdmin.first_name} ${currentAdmin.last_name}`;
   document.getElementById('admin-role').textContent = ReGenText.get(currentAdmin.role === 'super_admin' ? 'admin.super' : 'admin.delegated');
-  document.getElementById('admin-avatar').textContent = initials(currentAdmin.first_name, currentAdmin.last_name);
+  document.getElementById('k-avatar').textContent = initials(currentAdmin.first_name, currentAdmin.last_name);
   if (Number(currentAdmin.is_bootstrap)) document.getElementById('admin-banner').innerHTML = '<div class="admin-banner">You are using temporary shared access. Create a personal super admin, then disable shared access in System settings before release.</div>';
   if (Number(currentAdmin.must_change_password)) {
     document.getElementById('admin-banner').innerHTML = '<div class="admin-banner">Replace the temporary bootstrap password to continue.</div>';

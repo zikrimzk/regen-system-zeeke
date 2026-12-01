@@ -55,6 +55,25 @@ final class Routes
         '/api/realtime/events' => 'GET', '/api/realtime/authorize' => 'POST',
     ];
 
+    /** Page definition for a path, including permission-aware admin module pages at /admin/{view}. */
+    public static function page(string $path): ?array
+    {
+        if (isset(self::PAGES[$path])) return self::PAGES[$path];
+        if (preg_match('#^/admin/([a-z]{2,20})$#D', $path, $match) && in_array($match[1], Navigation::adminViews(), true)) {
+            return ['admin.html', 'admin'];
+        }
+        return null;
+    }
+
+    /** Old admin links used ?view=; the shell now uses real module URLs. */
+    public static function adminViewRedirect(string $path, string $requestUri): ?string
+    {
+        if ($path !== '/admin') return null;
+        parse_str((string) parse_url($requestUri, PHP_URL_QUERY), $query);
+        $view = $query['view'] ?? null;
+        return is_string($view) && in_array($view, Navigation::adminViews(), true) ? '/admin/' . $view : null;
+    }
+
     public static function legacyPage(string $path, string $method): ?string
     {
         return in_array($method, ['GET', 'HEAD'], true) ? (self::LEGACY_PAGES[$path] ?? null) : null;
@@ -88,7 +107,7 @@ final class Routes
     public static function maintenanceBlocks(string $path, string $method): bool
     {
         $path = self::legacyPage($path, $method) ?? $path;
-        if (isset(self::PAGES[$path])) return in_array(self::PAGES[$path][1], ['auth', 'candidate'], true);
+        if (self::page($path) !== null) return in_array(self::page($path)[1], ['auth', 'candidate'], true);
         if (!str_starts_with($path, '/api/') || self::adminApi($path)) return false;
         if (self::webhookMode($path, $method) !== null || self::realtime($path, $method)) return false;
         if ($method === 'GET' && in_array($path, ['/api/health', '/api/system/status'], true)) return false;
@@ -97,7 +116,7 @@ final class Routes
 
     public static function privateResponse(string $path): bool
     {
-        return str_starts_with($path, '/api/') || isset(self::PAGES[$path])
+        return str_starts_with($path, '/api/') || self::page($path) !== null
             || isset(self::LEGACY_PAGES[$path]) || $path === '/maintenance';
     }
 

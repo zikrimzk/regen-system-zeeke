@@ -25,7 +25,7 @@ final class DeploymentSurface
         $method = Http::method();
         $pageRequest = in_array($method, ['GET', 'HEAD'], true);
         $destination = Routes::legacyPage($path, $method) ?? $path;
-        $adminPage = in_array(Routes::PAGES[$destination][1] ?? null, ['admin', 'admin-auth'], true);
+        $adminPage = in_array(Routes::page($destination)[1] ?? null, ['admin', 'admin-auth'], true);
         if ($surface === 'candidate') {
             if ($adminPage && $pageRequest) {
                 $portal = (string) Config::get('app.admin_url', '');
