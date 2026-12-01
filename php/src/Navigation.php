@@ -42,7 +42,7 @@ final class Navigation
         ],
         'admin.product' => [
             'templates' => ['nav.templates', 'templates', 'templates'],
-            'pricing' => ['admin.pricing', 'pricing', ['sales'=>['admin.sales','pricing'], 'packages'=>['admin.packages','pricing'], 'featureprices'=>['admin.featurePrices','pricing'], 'templateprices'=>['admin.templatePrices','pricing'], 'accesscheck'=>['admin.accessCheck','pricing']]],
+            'pricing' => ['admin.pricing', 'pricing', ['sales'=>['admin.sales','pricing'], 'packages'=>['admin.packages','pricing'], 'featureprices'=>['admin.featurePrices','pricing'], 'templateprices'=>['admin.templatePrices','pricing'], 'promotions'=>['admin.promotions','promotions'], 'schedules'=>['admin.schedules','pricing'], 'accesscheck'=>['admin.accessCheck','pricing']]],
             'ai' => ['admin.ai', 'ai', 'ai'],
             'mochi' => ['admin.mochi', 'profile', 'system'],
         ],

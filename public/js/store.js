@@ -202,12 +202,57 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="token-dialog-content">
         ${card({...item, card_layout: 'hero'}, current.prices, false, {detail: true, checkoutAvailable: current.checkoutAvailable})}
         ${current.checkoutAvailable && Number(item.display_price_minor) >= 30
-          ? `<div class="k-checkout-note">${icon('lock')}<p>${copy('checkoutHelp')}</p></div>` : ''}
+          ? `<details class="k-promo"${item.offer?.code ? ' open' : ''}><summary>${copy('haveCode')}</summary>
+              <form class="k-promo-form" novalidate><label for="checkout-code">${copy('codeLabel')}</label>
+                <div class="k-promo-row"><input id="checkout-code" name="code" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <button class="btn btn-secondary" type="submit">${copy('applyCode')}</button></div>
+                <p class="k-promo-status" role="status"></p></form></details>
+            <div class="k-checkout-note">${icon('lock')}<p>${copy('checkoutHelp')}</p></div>` : ''}
         <p class="payment-message" role="status"></p>
       </div>`;
     const pay = dialog.querySelector('[data-start-checkout]');
     const message = dialog.querySelector('.payment-message');
     let opening = false;
+    // A6: a code the candidate applied replaces the automatic offer. The server checks it again at checkout.
+    let applied = null;
+    const amountDue = () => Number(applied ? applied.priceMinor : item.offer ? item.offer.priceMinor : item.display_price_minor);
+    const promoForm = dialog.querySelector('.k-promo-form');
+    const showPrice = offer => {
+      const box = dialog.querySelector('.token-package-price');
+      if (!box) return;
+      box.querySelectorAll(':scope > s, :scope > strong').forEach(node => node.remove());
+      const list = offer && offer.discountMinor > 0 ? `<s>${safe(money(offer.listPriceMinor, item.currency))}</s>` : '';
+      box.insertAdjacentHTML('afterbegin', list + `<strong>${safe(money(offer ? offer.priceMinor : item.display_price_minor, item.currency))}</strong>`);
+    };
+    if (promoForm) promoForm.onsubmit = async event => {
+      event.preventDefault();
+      const status = promoForm.querySelector('.k-promo-status');
+      const input = promoForm.elements.code;
+      const button = promoForm.querySelector('button');
+      if (applied) {
+        applied = null; input.value = ''; input.readOnly = false; button.textContent = t('store.applyCode');
+        showPrice(item.offer); status.textContent = t('store.codeRemoved'); input.focus();
+        return;
+      }
+      const code = input.value.trim();
+      if (code.length < 3) { status.textContent = t('store.codeEmpty'); input.focus(); return; }
+      button.disabled = true; status.textContent = t('store.codeChecking');
+      try {
+        const result = await Api.quotePromotion({packageId: Number(item.id), code});
+        if (!result.success) { status.textContent = result.message || t('store.codeInvalid'); return; }
+        if (Number(result.version) !== Number(item.version)) { status.textContent = t('store.checkoutError'); load(); return; }
+        applied = result.offer;
+        input.value = applied.code; input.readOnly = true; button.textContent = t('store.removeCode');
+        showPrice(applied);
+        const extras = [applied.bonusTokens ? t('store.codeCoin').replace('{count}', number(applied.bonusTokens)) : '',
+          applied.extraDays && item.validity_days ? t('store.codeDays').replace('{count}', number(applied.extraDays)) : ''].filter(Boolean).join(' · ');
+        status.textContent = t('store.codeApplied').replace('{code}', applied.code).replace('{amount}', money(applied.discountMinor, item.currency)) + (extras ? ' ' + extras : '');
+      } catch {
+        status.textContent = t('store.codeInvalid');
+      } finally {
+        button.disabled = false;
+      }
+    };
     const close = dialog.querySelector('.token-close');
     dialog.addEventListener('cancel', event => { if (opening) event.preventDefault(); });
     if (pay) pay.onclick = async () => {
@@ -220,11 +265,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const session = await sessionReady;
         if (!session.success) throw new Error(t('store.checkoutExpired'));
         const result = await Api.startCheckout({
-          packageId: Number(item.id), version: Number(item.version), amountMinor: Number(item.display_price_minor),
-          requestKey: crypto.randomUUID(),
+          packageId: Number(item.id), version: Number(item.version), amountMinor: amountDue(),
+          ...(applied ? {promotionCode: applied.code} : {}), requestKey: crypto.randomUUID(),
         });
         if (result.success) {
           location.assign(result.order.checkoutUrl || '/store/payments?order=' + encodeURIComponent(result.order.reference));
+          return;
+        }
+        if (result.status === 422 && applied) {
+          message.textContent = result.message || t('store.codeInvalid');
+          pay.textContent = t('store.checkout');
+          pay.disabled = false;
           return;
         }
         if (result.status === 409) {

@@ -240,6 +240,5 @@ window.ReGenAdminModules = context => {
 
   const insights=window.ReGenAdminInsights({...context,dialog,submit,panel,table,field,note,metric});
   const templateViews=window.ReGenAdminTemplates({...context,dialog,submit,panel,table,field,note,metric});
-  const campaignViews=window.ReGenAdminCampaigns({...context,dialog,submit,panel,table,field,note,metric});
-  return {userPackages:(panel,user)=>window.ReGenAdminUserPackages({...context,api,safe,dialog,submit,field})(panel,user),refreshSupport:()=>currentTicket?ticketDetail(Number(currentTicket.id),currentMessagePage,true):support(),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),...campaignViews,analytics,features,notifications,support,security,health,recovery,...insights.views,...templateViews,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings};
+  return {userPackages:(panel,user)=>window.ReGenAdminUserPackages({...context,api,safe,dialog,submit,field})(panel,user),refreshSupport:()=>currentTicket?ticketDetail(Number(currentTicket.id),currentMessagePage,true):support(),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),analytics,features,notifications,support,security,health,recovery,...insights.views,...templateViews,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings};
 };

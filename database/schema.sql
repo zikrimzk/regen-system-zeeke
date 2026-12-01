@@ -573,6 +573,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
   reward_limit SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   total_claim_limit INT UNSIGNED NOT NULL DEFAULT 0,
   action_target VARCHAR(32) NULL,
+  segment_id INT NULL,
+  promotion_id INT NULL,
   claim_count INT UNSIGNED NOT NULL DEFAULT 0,
   delivery_cursor INT NOT NULL DEFAULT 0,
   max_user_id INT NOT NULL DEFAULT 0,
@@ -928,6 +930,9 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   grant_id BIGINT NULL,
   refunded_minor INT UNSIGNED NOT NULL DEFAULT 0,
   paid_at DATETIME NULL,
+  promotion_id INT NULL,
+  list_price_minor INT UNSIGNED NULL,
+  discount_minor INT UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY unique_checkout_attempt (user_id, request_key),
   UNIQUE KEY unique_hitpay_request (gateway_mode, gateway_request_id),
@@ -1031,5 +1036,64 @@ CREATE TABLE IF NOT EXISTS user_feature_blocks (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, feature_key),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin v3 phase A6: promotions, redemptions and scheduled price changes.
+CREATE TABLE IF NOT EXISTS promotions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  code VARCHAR(32) CHARACTER SET ascii COLLATE ascii_general_ci NULL UNIQUE,
+  status VARCHAR(12) NOT NULL DEFAULT 'draft',
+  discount_type VARCHAR(8) NOT NULL DEFAULT 'none',
+  discount_value INT UNSIGNED NOT NULL DEFAULT 0,
+  bonus_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  extra_days INT UNSIGNED NOT NULL DEFAULT 0,
+  package_ids JSON NULL,
+  segment_id INT NULL,
+  first_purchase_only TINYINT(1) NOT NULL DEFAULT 0,
+  starts_at DATETIME NULL,
+  ends_at DATETIME NULL,
+  total_limit INT UNSIGNED NULL,
+  per_user_limit INT UNSIGNED NOT NULL DEFAULT 1,
+  version INT NOT NULL DEFAULT 1,
+  created_by INT NULL,
+  updated_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_promotion_live (status, starts_at, ends_at),
+  FOREIGN KEY (segment_id) REFERENCES user_segments(id) ON DELETE RESTRICT,
+  FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL,
+  FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS promotion_redemptions (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  promotion_id INT NOT NULL,
+  user_id INT NULL,
+  order_id BIGINT NOT NULL UNIQUE,
+  discount_minor INT UNSIGNED NOT NULL DEFAULT 0,
+  bonus_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  extra_days INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_redemption_user (promotion_id, user_id),
+  FOREIGN KEY (promotion_id) REFERENCES promotions(id) ON DELETE RESTRICT,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (order_id) REFERENCES payment_orders(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS price_schedules (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  target_type VARCHAR(10) NOT NULL,
+  target_key VARCHAR(60) NOT NULL,
+  changes JSON NOT NULL,
+  run_at DATETIME NOT NULL,
+  state VARCHAR(10) NOT NULL DEFAULT 'scheduled',
+  note VARCHAR(300) NOT NULL DEFAULT '',
+  result VARCHAR(300) NULL,
+  created_by INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  applied_at DATETIME NULL,
+  INDEX idx_schedule_due (state, run_at),
   FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

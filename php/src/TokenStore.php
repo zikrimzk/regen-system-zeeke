@@ -101,6 +101,9 @@ final class TokenStore
             $row = self::promotion($row);
             unset($row['updated_by']);
         }
+        unset($row);
+        // A6: signed-in candidates see the automatic offer they qualify for on each package.
+        if ($userId !== null && !$admin) $rows = (new Promotions($this->db))->decorate($userId, $rows);
         return ['items' => $rows, 'total' => $total, 'page' => $page, 'pageSize' => 12];
     }
 

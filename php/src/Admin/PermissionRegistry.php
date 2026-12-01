@@ -30,6 +30,7 @@ final class PermissionRegistry
         'recovery' => ['Recovery', 'Document recovery points'],
         'audit' => ['Activity log', 'Recorded administrator and user actions'],
         'pricing' => ['Pricing and store', 'Packages, prices and payments'],
+        'promotions' => ['Promotions', 'Coupons and automatic offers'],
     ];
 
     private const ACTIONS = [

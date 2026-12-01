@@ -174,6 +174,7 @@ final class NotificationService
             $this->db->exec('DELETE FROM landing_visitors WHERE day<UTC_DATE()-INTERVAL 30 DAY LIMIT 1000');
             (new RecoveryService($this->db))->purgeExpired();
             (new CampaignService($this->db))->deliverBatch();
+            (new PriceSchedules($this->db))->applyDue();
             (new AdminAlertService($this->db))->work($mailer);
             return $result;
         } finally { $release=$this->db->prepare('SELECT RELEASE_LOCK(?)');$release->execute([$lockName]); }

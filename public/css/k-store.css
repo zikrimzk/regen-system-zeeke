@@ -251,6 +251,16 @@
 .k-checkout-note { display: flex; gap: 8px; margin-top: 12px; align-items: flex-start; }
 .k-checkout-note .ui-icon { width: 17px; height: 17px; flex: none; margin-top: 3px; }
 .k-checkout .payment-message:empty { display: none; }
+.k-promo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.k-promo summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primary); font-weight: var(--weight-strong); }
+.k-promo-form { display: grid; gap: 6px; padding-top: 4px; }
+.k-promo-form label { font-size: var(--type-small); font-weight: var(--weight-strong); }
+.k-promo-row { display: flex; gap: 8px; }
+.k-promo-row input { flex: 1 1 auto; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+.k-promo-row .btn { flex: none; white-space: nowrap; }
+.k-promo-row input[readonly] { background: var(--surface); }
+.k-promo-status { margin: 0; font-size: var(--type-small); color: var(--text); }
+.k-promo-status:empty { display: none; }
 @media (max-width: 760px) {
   .store-catalog-header { grid-template-columns: minmax(0, 1fr); }
   .store-catalog-lead { min-height: 152px; }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace ReGen;
 
 use PDO;
+use ReGen\Admin\UserDirectory;
 
 /**
  * Owns announcement publication and persistent token claims.
@@ -48,7 +49,29 @@ final class CampaignService
             (SELECT COUNT(*) FROM users WHERE account_status='active' AND (c.audience='all' OR email_verified_at IS NOT NULL)) AS eligible_count
             FROM campaigns c ORDER BY id DESC LIMIT 10 OFFSET ".(($page - 1) * 10));
         $items = $query->fetchAll();
-        foreach ($items as &$item) $item['visibility'] = $this->visibility($item);
+        $directory = new UserDirectory($this->db);
+        $segments = $directory->segmentNames();
+        $promotions = new Promotions($this->db);
+        foreach ($items as &$item) {
+            $item['visibility'] = $this->visibility($item);
+            // A6: a segment narrows who receives it; a linked promotion reports its paid results.
+            $item['segment_name'] = $item['segment_id'] === null ? null : ($segments[(int) $item['segment_id']] ?? null);
+            if ($item['segment_id'] !== null) {
+                $read = $this->db->prepare('SELECT filters FROM user_segments WHERE id=?');
+                $read->execute([(int) $item['segment_id']]);
+                $filters = UserDirectory::filters(json_decode((string) $read->fetchColumn(), true) ?: []);
+                $filters['status'] = 'active';
+                if ($item['audience'] === 'verified') $filters['verification'] = 'verified';
+                $item['eligible_count'] = $directory->count($filters);
+            }
+            $promotion = $item['promotion_id'] === null ? null : $promotions->find((int) $item['promotion_id']);
+            $item['promotion'] = $promotion === null ? null : ['id' => (int) $promotion['id'], 'name' => $promotion['name'], 'code' => $promotion['code'], 'state' => Promotions::state($promotion)];
+            if ($promotion !== null) {
+                $paid = $this->db->prepare("SELECT COUNT(*), COALESCE(SUM(o.amount_minor-o.refunded_minor),0) FROM promotion_redemptions r JOIN payment_orders o ON o.id=r.order_id WHERE r.promotion_id=? AND o.state='paid'");
+                $paid->execute([(int) $promotion['id']]);
+                [$item['promotion']['paidCount'], $item['promotion']['revenueMinor']] = array_map('intval', $paid->fetch(PDO::FETCH_NUM));
+            }
+        }
         unset($item);
         $destinations = [];
         $destinationsAvailable = $this->destinationsAvailable();
@@ -56,6 +79,8 @@ final class CampaignService
             $destinations[] = ['key'=>$key, 'label'=>InterfaceText::text('campaign.action.'.$key), 'href'=>$href];
         }
         return ['items'=>$items, 'total'=>$total, 'page'=>$page, 'pageSize'=>10, 'destinations'=>$destinations,
+            'segments'=>array_map(static fn(array $segment): array => ['id'=>$segment['id'],'name'=>$segment['name']], $directory->segments(false)),
+            'promotions'=>$promotions->choices(),
             'destinationsAvailable'=>$destinationsAvailable, 'serverNow'=>gmdate(DATE_ATOM)];
     }
 
@@ -117,8 +142,8 @@ final class CampaignService
     public function forUser(int $userId): array
     {
         $this->syncUser($userId);
-        $query=$this->db->prepare("SELECT c.* FROM campaigns c JOIN users u ON u.id=? LEFT JOIN campaign_receipts r ON r.campaign_id=c.id AND r.user_id=u.id WHERE ".$this->activeCondition('c')." AND (c.audience='all' OR u.email_verified_at IS NOT NULL) AND r.dismissed_at IS NULL ORDER BY c.published_at DESC,c.id DESC LIMIT 4");
-        $query->execute([$userId]);$rows=$query->fetchAll();
+        $query=$this->db->prepare("SELECT c.* FROM campaigns c JOIN users u ON u.id=? LEFT JOIN campaign_receipts r ON r.campaign_id=c.id AND r.user_id=u.id WHERE ".$this->activeCondition('c')." AND (c.audience='all' OR u.email_verified_at IS NOT NULL) AND r.dismissed_at IS NULL ORDER BY c.published_at DESC,c.id DESC LIMIT 12");
+        $query->execute([$userId]);$rows=array_values(array_filter($query->fetchAll(),fn(array $row):bool=>$this->reaches($row,$userId)));
         $next=$this->db->prepare("SELECT MIN(CASE WHEN c.starts_at>UTC_TIMESTAMP() THEN c.starts_at WHEN c.ends_at>UTC_TIMESTAMP() THEN c.ends_at END) FROM campaigns c JOIN users u ON u.id=? WHERE c.status='active' AND (c.audience='all' OR u.email_verified_at IS NOT NULL)");
         $next->execute([$userId]);
         return ['items'=>array_map(fn(array $row):array=>$this->publicCampaign($row,$userId),array_slice($rows,0,3)), 'hasMore'=>count($rows)>3, 'serverNow'=>gmdate(DATE_ATOM), 'nextChangeAt'=>$next->fetchColumn() ?: null];
@@ -131,6 +156,11 @@ final class CampaignService
         $query=$this->db->prepare("SELECT c.* FROM campaigns c JOIN users u ON u.id=? WHERE c.id=? AND c.published_at IS NOT NULL AND (".$this->activeCondition('c')." OR $received) AND (c.audience='all' OR u.email_verified_at IS NOT NULL OR $received)");
         $query->execute([$userId,$id]);$row=$query->fetch();
         if(!$row)throw new \OutOfBoundsException('Campaign not found.');
+        if(!$this->reaches($row,$userId)){
+            $delivered=$this->db->prepare('SELECT EXISTS(SELECT 1 FROM user_notifications WHERE user_id=? AND dedupe_key=?)');
+            $delivered->execute([$userId,'announcement-campaign:'.$id.':'.$userId]);
+            if(!$delivered->fetchColumn())throw new \OutOfBoundsException('Campaign not found.');
+        }
         return $this->publicCampaign($row,$userId);
     }
 
@@ -156,7 +186,7 @@ final class CampaignService
                 if((int)$existing['user_id']!==$userId||(int)$existing['campaign_id']!==$id)throw new \DomainException('This claim reference belongs to a different claim.');
                 $this->db->commit();return ['duplicate'=>true,'rewardGranted'=>(int)$existing['amount'],'bonus'=>(new BonusCreditService($this->db))->balance($userId),'campaign'=>$this->detail($id,$userId)];
             }
-            if(!$this->isActive($campaign)||!$campaign['reward_enabled']||($campaign['audience']==='verified'&&$user['email_verified_at']===null))throw new \DomainException('This campaign reward is not available.');
+            if(!$this->isActive($campaign)||!$campaign['reward_enabled']||($campaign['audience']==='verified'&&$user['email_verified_at']===null)||!$this->reaches($campaign,$userId))throw new \DomainException('This campaign reward is not available.');
             $query=$this->db->prepare('SELECT COUNT(*) FROM campaign_claims WHERE campaign_id=? AND user_id=?');$query->execute([$id,$userId]);$received=(int)$query->fetchColumn();
             if($received>=(int)$campaign['reward_limit'])throw new \DomainException('You have received all rewards available to your account for this campaign.');
             if((int)$campaign['total_claim_limit']>0&&(int)$campaign['claim_count']>=(int)$campaign['total_claim_limit'])throw new \DomainException('All campaign rewards have been claimed.');
@@ -172,8 +202,8 @@ final class CampaignService
 
     public function syncUser(int $userId): void
     {
-        $query=$this->db->prepare("SELECT c.id,c.title,c.body FROM campaigns c JOIN users u ON u.id=? WHERE ".$this->activeCondition('c')." AND (c.audience='all' OR u.email_verified_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM user_notifications n WHERE n.user_id=u.id AND n.dedupe_key=CONCAT('announcement-campaign:',c.id,':',u.id)) ORDER BY c.id LIMIT 20");
-        $query->execute([$userId]);foreach($query->fetchAll() as $row)$this->deliver($row,$userId);
+        $query=$this->db->prepare("SELECT c.id,c.title,c.body,c.segment_id FROM campaigns c JOIN users u ON u.id=? WHERE ".$this->activeCondition('c')." AND (c.audience='all' OR u.email_verified_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM user_notifications n WHERE n.user_id=u.id AND n.dedupe_key=CONCAT('announcement-campaign:',c.id,':',u.id)) ORDER BY c.id LIMIT 20");
+        $query->execute([$userId]);foreach($query->fetchAll() as $row)if($this->reaches($row,$userId))$this->deliver($row,$userId);
     }
 
     public function deliverBatch(): void
@@ -184,7 +214,7 @@ final class CampaignService
         if(!$campaign)return;
         $query=$this->db->prepare('SELECT id,email_verified_at,account_status FROM users WHERE id>? AND id<=? ORDER BY id LIMIT 100');
         $query->execute([$campaign['delivery_cursor'],$campaign['max_user_id']]);$users=$query->fetchAll();
-        foreach($users as $user)if($user['account_status']==='active'&&($campaign['audience']==='all'||$user['email_verified_at']!==null))$this->deliver($campaign,(int)$user['id']);
+        foreach($users as $user)if($user['account_status']==='active'&&($campaign['audience']==='all'||$user['email_verified_at']!==null)&&$this->reaches($campaign,(int)$user['id']))$this->deliver($campaign,(int)$user['id']);
         $cursor=$users?(int)end($users)['id']:(int)$campaign['max_user_id'];
         $this->db->prepare('UPDATE campaigns SET delivery_cursor=GREATEST(delivery_cursor,?) WHERE id=?')->execute([$cursor,$campaign['id']]);
     }
@@ -206,7 +236,18 @@ final class CampaignService
         $action = $active && $eligible && array_key_exists($target, self::DESTINATIONS)
             ? ['key'=>$target, 'href'=>self::DESTINATIONS[$target], 'kind'=>$target === 'feedback' ? 'feedback' : 'link']
             : null;
-        return ['id'=>(int)$row['id'],'title'=>$row['title'],'body'=>$row['body'],'color'=>'neutral','status'=>$row['status'],'active'=>$active,'action'=>$action,'rewardEnabled'=>(bool)$row['reward_enabled'],'rewardAmount'=>(int)$row['reward_amount'],'claimsReceived'=>$received,'claimsRemaining'=>$remaining,'canClaim'=>$eligible&&$active&&(bool)$row['reward_enabled']&&$remaining>0,'startsAt'=>$row['starts_at'],'endsAt'=>$row['ends_at']];
+        $promotion = null;
+        if ($active && !empty($row['promotion_id'])) {
+            $linked = (new Promotions($this->db))->find((int) $row['promotion_id']);
+            if ($linked !== null && Promotions::live($linked)) $promotion = ['name'=>$linked['name'], 'code'=>$linked['code']];
+        }
+        return ['promotion'=>$promotion,'id'=>(int)$row['id'],'title'=>$row['title'],'body'=>$row['body'],'color'=>'neutral','status'=>$row['status'],'active'=>$active,'action'=>$action,'rewardEnabled'=>(bool)$row['reward_enabled'],'rewardAmount'=>(int)$row['reward_amount'],'claimsReceived'=>$received,'claimsRemaining'=>$remaining,'canClaim'=>$eligible&&$active&&(bool)$row['reward_enabled']&&$remaining>0,'startsAt'=>$row['starts_at'],'endsAt'=>$row['ends_at']];
+    }
+
+    /** A6: campaigns with a segment reach only its current members. */
+    private function reaches(array $campaign, int $userId): bool
+    {
+        return empty($campaign['segment_id']) || (new UserDirectory($this->db))->inSegment((int) $campaign['segment_id'], $userId);
     }
 
     private function activeCondition(string $alias): string
@@ -229,8 +270,12 @@ final class CampaignService
         if ($target !== null && (!is_string($target) || !array_key_exists($target, self::DESTINATIONS))) {
             throw new \DomainException('Choose an available announcement destination.');
         }
-        $dates=[];foreach(['startsAt','endsAt'] as $key){$value=$body[$key]??null;if(!$value){$dates[]=null;continue;}$date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z',(string)$value,new \DateTimeZone('UTC'));if(!$date||$date->format('Y-m-d\TH:i:s\Z')!==$value)throw new \DomainException('Choose a valid campaign schedule.');$dates[]=$date->format('Y-m-d H:i:s');}
+        $segment = $body['segmentId'] ?? null;
+        if ($segment !== null) { $exists=$this->db->prepare('SELECT EXISTS(SELECT 1 FROM user_segments WHERE id=?)'); $exists->execute([is_int($segment)?$segment:0]); if(!$exists->fetchColumn()) throw new \DomainException('Choose an existing segment, or everyone.'); }
+        $promotion = $body['promotionId'] ?? null;
+        if ($promotion !== null && (!is_int($promotion) || (new Promotions($this->db))->find($promotion) === null)) throw new \DomainException('Choose an existing promotion, or none.');
+        $dates=[];foreach(['startsAt','endsAt'] as $key){$value=$body[$key]??null;if(!$value){$dates[]=null;continue;}try{$dates[]=Promotions::utc($value);}catch(\DomainException){throw new \DomainException('Choose a valid campaign schedule.');}}
         if($dates[0]&&$dates[1]&&$dates[1]<=$dates[0])throw new \DomainException('The campaign must end after it starts.');
-        return ['title'=>$title,'body'=>$text,'status'=>$body['status'],'audience'=>$body['audience']??'all','starts_at'=>$dates[0],'ends_at'=>$dates[1],'reward_enabled'=>(int)$body['rewardEnabled'],'reward_amount'=>$amount,'reward_limit'=>$limit,'total_claim_limit'=>$cap,'action_target'=>$target];
+        return ['title'=>$title,'body'=>$text,'status'=>$body['status'],'audience'=>$body['audience']??'all','starts_at'=>$dates[0],'ends_at'=>$dates[1],'reward_enabled'=>(int)$body['rewardEnabled'],'reward_amount'=>$amount,'reward_limit'=>$limit,'total_claim_limit'=>$cap,'action_target'=>$target,'segment_id'=>$segment,'promotion_id'=>$promotion];
     }
 }

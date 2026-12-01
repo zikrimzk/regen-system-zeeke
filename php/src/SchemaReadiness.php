@@ -5,7 +5,7 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–035. */
+/** Read-only schema postconditions for migrations 002–036. */
 final class SchemaReadiness
 {
     private const CORE = [
@@ -28,7 +28,7 @@ final class SchemaReadiness
         'package_grants' => 'expires_at revoked_at credited_tokens reversed_tokens version',
         'package_entitlements' => 'included_uses template_tiers enabled reset_period expires_at',
         'mochi_profiles' => 'user_id preferences',
-        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'user_notes' => 'body pinned deleted_at version', 'user_tags' => 'tag', 'user_segments' => 'filters version', 'template_prices' => 'mode coin_cost version', 'user_feature_blocks' => 'reason expires_at', 'email_delivery_logs' => '',
+        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'user_notes' => 'body pinned deleted_at version', 'user_tags' => 'tag', 'user_segments' => 'filters version', 'template_prices' => 'mode coin_cost version', 'user_feature_blocks' => 'reason expires_at', 'promotions' => 'code discount_type bonus_tokens extra_days package_ids segment_id version', 'promotion_redemptions' => 'order_id discount_minor', 'price_schedules' => 'target_type changes run_at state', 'email_delivery_logs' => '',
         'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => 'effect',
         'feature_controls' => '', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
         'email_outbox' => '', 'notification_campaigns' => '', 'recovery_snapshots' => '', 'password_reset_tokens' => '',
@@ -36,7 +36,7 @@ final class SchemaReadiness
         'ai_bonus_wallets' => '', 'ai_bonus_ledger' => '', 'user_feedback' => '', 'feedback_rewards' => '',
         'feedback_reviews' => '', 'admin_access_assignments' => '', 'admin_notification_preferences' => '',
         'security_incidents' => '', 'template_controls' => '', 'template_selection_events' => '',
-        'campaigns' => 'action_target', 'campaign_claims' => '', 'campaign_receipts' => '', 'realtime_events' => '',
+        'campaigns' => 'action_target segment_id promotion_id', 'campaign_claims' => '', 'campaign_receipts' => '', 'realtime_events' => '',
         'realtime_outbox' => '', 'realtime_delivery_state' => '', 'token_access_purchases' => '',
         'user_feature_entitlements' => '', 'feature_use_credits' => '', 'package_use_reservations' => '',
         'package_template_unlocks' => '', 'user_template_library' => 'source', 'package_grant_operations' => '',
@@ -44,7 +44,7 @@ final class SchemaReadiness
     ];
 
     private const PAYMENT = [
-        'payment_orders' => 'id reference user_id package_id package_version package_name benefits_json amount_minor currency gateway_mode request_key state gateway_request_id gateway_charge_id checkout_url link_expires_at grant_id refunded_minor paid_at created_at',
+        'payment_orders' => 'id reference user_id package_id package_version package_name benefits_json amount_minor currency gateway_mode request_key state gateway_request_id gateway_charge_id checkout_url link_expires_at grant_id refunded_minor paid_at created_at promotion_id list_price_minor discount_minor',
         'token_packages' => 'id version price_minor currency active tokens bonus_tokens features_json validity_days template_tiers',
         'package_grants' => 'id user_id package_id request_key credited_tokens',
         'package_entitlements' => 'grant_id feature_key included_uses template_tiers',

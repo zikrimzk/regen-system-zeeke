@@ -5,7 +5,7 @@ use PDO;
 
 final class AdminAccess
 {
-    public const MODULES = ['overview', 'reports', 'analytics', 'users', 'campaigns', 'templates', 'ai', 'features', 'system', 'email', 'notifications', 'support', 'feedback', 'security', 'operations', 'recovery', 'audit', 'pricing'];
+    public const MODULES = ['overview', 'reports', 'analytics', 'users', 'campaigns', 'templates', 'ai', 'features', 'system', 'email', 'notifications', 'support', 'feedback', 'security', 'operations', 'recovery', 'audit', 'pricing', 'promotions'];
     private const EXPORT_MODULES = ['reports', 'feedback', 'users', 'audit'];
     private const READ_ONLY_MODULES = ['overview', 'reports', 'analytics', 'audit'];
 

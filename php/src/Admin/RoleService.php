@@ -19,9 +19,9 @@ final class RoleService
         'support_agent' => ['Support agent', 'Answers tickets and reviews feedback. Read-only access to user accounts.', [
             'overview.view', 'users.view', 'support.view', 'support.manage', 'feedback.view', 'feedback.manage']],
         'finance' => ['Finance', 'Manages packages, prices and payments, and grants packages to users.', [
-            'overview.view', 'reports.view', 'reports.export', 'analytics.view', 'pricing.view', 'pricing.manage', 'users.view', 'users.packages']],
+            'overview.view', 'reports.view', 'reports.export', 'analytics.view', 'pricing.view', 'pricing.manage', 'promotions.view', 'promotions.manage', 'users.view', 'users.packages']],
         'content_marketing' => ['Content and marketing', 'Runs announcements, broadcasts and the template collection.', [
-            'overview.view', 'analytics.view', 'campaigns.view', 'campaigns.manage', 'notifications.view', 'notifications.manage',
+            'overview.view', 'analytics.view', 'campaigns.view', 'campaigns.manage', 'promotions.view', 'notifications.view', 'notifications.manage',
             'templates.view', 'templates.manage', 'feedback.view', 'email.view']],
         'auditor' => ['Read-only auditor', 'Can see every module and export the activity log. Cannot change anything.', null],
     ];

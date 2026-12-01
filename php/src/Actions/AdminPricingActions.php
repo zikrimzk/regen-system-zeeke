@@ -14,6 +14,7 @@ trait AdminPricingActions
         if (!preg_match('#^/api/admin/(?:pricing/(?:templates|check)|users/\d+/(?:feature-access|blocks))#', $path)) return;
         $actor = Session::adminId();
         try {
+            if ($method === 'GET') (new \ReGen\PriceSchedules($this->db))->applyDue(5);
             if ($path === '/api/admin/pricing/templates' && $method === 'GET') {
                 $pricing = new TemplatePricing($this->db);
                 $prices = $pricing->all();

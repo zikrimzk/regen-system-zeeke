@@ -54,6 +54,10 @@ window.ReGenCommerce=(()=>{
         rule.days ? text('forDays', 'for {count} days', {count:number(rule.days)}) : ''].filter(Boolean).join(', ');
       return `<li><span aria-hidden="true">✓</span>${safe(cap + (prices[key]?.name || key.replaceAll('_',' ')))}${extra ? ' <small>' + safe(extra) + '</small>' : ''}</li>`;
     });
+    // A6: an automatic offer the account qualifies for. Its extras are listed first.
+    const offer = !publicView && !isClaim ? item.offer : null;
+    if (offer?.extraDays && item.validity_days) features.unshift(`<li><span aria-hidden="true">✓</span>${safe(text('offerDays', '{count} extra days with this offer', {count:number(offer.extraDays)}))}</li>`);
+    if (offer?.bonusTokens) features.unshift(`<li><span aria-hidden="true">✓</span>${safe(text('offerCoin', '{count} bonus Coin with this offer', {count:number(offer.bonusTokens)}))}</li>`);
     if (tokens) {
       const saved = text('savedCount', '{count} saved Coin', {count:number(tokens)});
       const bonus = text('bonusCount', '{base} Coin + {bonus} bonus', {base:number(item.tokens),bonus:number(item.bonus_tokens)});
@@ -76,12 +80,12 @@ window.ReGenCommerce=(()=>{
     const featured = options.catalog && item.highlighted && item.card_layout !== 'row';
     const publicAction = (label, primary) => `<a class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" href="/store" aria-label="${safe(label)} · ${safe(item.name)}">${safe(label)}</a>`;
     const action=isClaim?(claim.state==='available'?(publicView?publicAction('Claim free package',true):`<button class="btn btn-primary" type="button" data-claim-package="${Number(item.id)}" data-package-version="${Number(item.version)}">Claim free package</button>`):`<button class="btn btn-secondary" type="button" disabled>${safe(states[claim.state]||'Unavailable')}</button>`):(publicView?publicAction(item.offer_cta||text('view', 'View package'),featured||!options.catalog):detail?payAction:`<button class="btn ${featured?'btn-primary':'btn-secondary'}" type="button" data-view-package="${Number(item.id)}">${cta}</button>`);
-    const badge=isClaim?'<span class="token-package-badge">Free claim</span>':promotion&&(item.badge||item.discount_percent)?`<span class="token-package-badge">${safe(item.badge||'Save '+item.discount_percent+'%')}</span>`:'';
-    const amount=`${!isClaim&&item.discount_percent?`<s>${safe(money(item.compare_price_minor,item.currency))}</s>`:''}<strong>${isClaim?safe(text('free', 'Free')):safe(money(item.display_price_minor,item.currency))}</strong>`;
+    const badge=isClaim?'<span class="token-package-badge">Free claim</span>':offer?`<span class="token-package-badge">${safe(offer.name)}</span>`:promotion&&(item.badge||item.discount_percent)?`<span class="token-package-badge">${safe(item.badge||'Save '+item.discount_percent+'%')}</span>`:'';
+    const amount=offer&&offer.discountMinor>0?`<s>${safe(money(offer.listPriceMinor,item.currency))}</s><strong>${safe(money(offer.priceMinor,item.currency))}</strong>`:`${!isClaim&&item.discount_percent?`<s>${safe(money(item.compare_price_minor,item.currency))}</s>`:''}<strong>${isClaim?safe(text('free', 'Free')):safe(money(item.display_price_minor,item.currency))}</strong>`;
     const validity = featureCount ? (item.validity_days
       ? text('featureDays', 'Feature access for {days} days', {days:number(item.validity_days)})
       : text('noFeatureExpiry', 'Feature access with no expiry')) : text('noTokenExpiry', 'No expiry for saved Coin');
-    const offerEnd=isClaim?claim.endsAt&&claim.state==='available'?claim.endsAt:null:promotion?item.promotion_ends_at:null;
+    const offerEnd=isClaim?claim.endsAt&&claim.state==='available'?claim.endsAt:null:offer?offer.endsAt:promotion?item.promotion_ends_at:null;
     const end=offerEnd?`<p class="token-promotion-end" data-promotion-end="${safe(offerEnd)}">Offer ends ${safe(date(offerEnd))}</p>`:'';
     const capacity=isClaim?`<span class="token-claim-capacity">${number(claim.remaining)} of ${number(claim.limit)} claims left</span>`:'';
     const motion=promotion&&['glow','shine'].includes(item.promotion_motion)?' motion-'+item.promotion_motion:'';

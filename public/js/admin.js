@@ -136,7 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     store:['Pricing','Packages & promotions','Manage packages, individual prices and store presentation.'],
     uploads:['Support attachments','System settings','Set private attachment limits for support requests and replies.'],
     maintenance:['Maintenance','Application access','Schedule downtime and keep users informed.'],
-    campaigns:['Campaigns', 'Communication & rewards', 'Create announcements and manage optional Coin rewards.'],
+    campaigns:['Announcements', 'Communication & rewards', 'Announcements on the dashboard and in Notifications, with optional Coin rewards and linked offers.'],
     profile:['My profile','Your administrator account','Manage your identity, password and notification preferences.'],
     templates: ['Resume templates', 'Collection management', 'Curate visibility, recommendations and the designs your users use.'],
     reports: ['Reports', 'Service quality', 'Understand user satisfaction, support performance and product trends.'],
@@ -163,6 +163,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     featureprices: ['Feature prices', 'Revenue', 'Choose whether each feature needs a package, is free, or can be paid for with Coin.'],
     templateprices: ['Template prices', 'Revenue', 'Make a design free or sell it on its own for Coin.'],
     accesscheck: ['Check access', 'Revenue', 'See exactly what one person can use right now, and why.'],
+    promotions: ['Promotions', 'Revenue', 'Codes people enter at checkout, and offers that apply on their own.'],
+    schedules: ['Scheduled changes', 'Revenue', 'Change a price at a set time, such as the start or end of a sale.'],
     operations: ['Session controls', 'Security operations', 'Revoke active user sessions using audited operations.'],
     audit: ['Activity log', 'Security records', 'Review recorded administrator and user operations.'],
   };
@@ -851,6 +853,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);
     if (modules.views.pricing) modules.views.sales = modules.views.pricing;
     Object.assign(modules.views, window.ReGenAdminPricing({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
+    Object.assign(modules.views, window.ReGenAdminPromotions({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
@@ -889,7 +892,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(changed(['support','feedback']))refreshWorkQueues();
     if(changed(['alerts']))refreshAlerts();
     if(changed(['profile','admins']))await updateAccess();
-    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],uploads:['system']};
+    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],promotions:['pricing','store'],schedules:['pricing','store'],uploads:['system']};
     if(!changed(related[activeView]||[]))return;
     if(activeView==='support')return modules.refreshSupport();
     if(root.querySelector('form[data-live-dirty="true"]')){

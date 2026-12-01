@@ -32,6 +32,24 @@ trait PaymentActions
                 Http::json(['success'=>false,'code'=>'PAYMENT_CANCEL_UNCONFIRMED'],502);
             }
         }
+        // A6: check a promotion code for one package before checkout. Rate limited against code guessing.
+        if ($path === '/api/store/promotions/quote' && $method === 'POST') {
+            $userId = Session::userId();
+            RateLimiter::enforce('promotion-quote',(string)$userId,20,600);
+            $input = Http::jsonBody();
+            try {
+                $code = \ReGen\Promotions::code($input['code'] ?? null);
+                if ($code === null) throw new \DomainException('Enter a code.');
+                $find = $this->db->prepare('SELECT * FROM token_packages WHERE id=? AND active=1');
+                $find->execute([is_int($input['packageId'] ?? null) ? $input['packageId'] : 0]);
+                $package = $find->fetch();
+                if (!$package) Http::json(['success'=>false,'message'=>'This package is no longer available.'],404);
+                $quote = (new \ReGen\Promotions($this->db))->quote($userId,$package,$code);
+                Http::json(['success'=>true,'offer'=>\ReGen\Promotions::offer($quote),'version'=>(int)$package['version']]);
+            } catch (\DomainException $error) {
+                Http::json(['success'=>false,'message'=>$error->getMessage()],422);
+            }
+        }
         if ($path === '/api/store/checkout' && $method === 'POST') {
             if (!HitPay::available()) Http::json(['success'=>false,'message'=>'Checkout is currently unavailable.'],503);
             $userId = Session::userId();

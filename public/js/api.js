@@ -299,6 +299,7 @@ const Api = (() => {
     readNotification:id=>_fetch('/api/notifications/read',{method:'POST',body:JSON.stringify({id})}),
     getTokenStore:(page=1,historyPage=1,heroPage=1,rowPage=1,grantPage=1,feature='')=>_fetch(`/api/store?view=sections&heroPage=${heroPage}&rowPage=${rowPage}&grantPage=${grantPage}&feature=${encodeURIComponent(feature)}`),
     startCheckout:data=>_fetch('/api/store/checkout',{method:'POST',body:JSON.stringify(data)}),
+    quotePromotion:data=>_fetch('/api/store/promotions/quote',{method:'POST',body:JSON.stringify(data)}),
     getPayments:(page=1,order='',filters={})=>_fetch('/api/store/payments?'+new URLSearchParams({...filters,page,...(order?{order}:{})})),
     cancelPayment:reference=>_fetch('/api/store/payments/cancel',{method:'POST',body:JSON.stringify({reference})}),
     claimPackage:(id,version)=>_fetch(`/api/store/packages/${Number(id)}/claim`,{method:'POST',body:JSON.stringify({version})}),

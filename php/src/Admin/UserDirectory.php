@@ -179,8 +179,31 @@ final class UserDirectory
         $read->execute([$id]);
         $name = $read->fetchColumn();
         if ($name === false) throw new \DomainException('This segment no longer exists.');
+        // A6: removing a segment would silently widen a promotion or campaign to every account.
+        $used = $this->db->prepare('SELECT (SELECT COUNT(*) FROM promotions WHERE segment_id = ?) + (SELECT COUNT(*) FROM campaigns WHERE segment_id = ?)');
+        $used->execute([$id, $id]);
+        if ((int) $used->fetchColumn() > 0) throw new \DomainException('This segment is used by a promotion or campaign. Change those first.');
         $this->db->prepare('DELETE FROM user_segments WHERE id = ?')->execute([$id]);
         (new AuditLogger($this->db))->log('admin.segment_deleted', 'user_segment', $id, ['name' => $name], 'admin', $actorId);
+    }
+
+    /** Whether one account currently belongs to a saved segment. A missing segment matches nobody. */
+    public function inSegment(int $segmentId, int $userId): bool
+    {
+        $read = $this->db->prepare('SELECT filters FROM user_segments WHERE id = ?');
+        $read->execute([$segmentId]);
+        $json = $read->fetchColumn();
+        if ($json === false) return false;
+        [$where, $params] = $this->where(self::filters(json_decode((string) $json, true) ?: []));
+        $query = $this->db->prepare("SELECT EXISTS(SELECT 1 FROM users u WHERE $where AND u.id = ?)");
+        $query->execute([...$params, $userId]);
+        return (bool) $query->fetchColumn();
+    }
+
+    /** Segment names by id, for labels. */
+    public function segmentNames(): array
+    {
+        return array_map('strval', $this->db->query('SELECT id, name FROM user_segments')->fetchAll(PDO::FETCH_KEY_PAIR));
     }
 
     /** Filter values as text, for audit before/after. */

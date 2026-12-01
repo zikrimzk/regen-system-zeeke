@@ -38,6 +38,11 @@ window.ReGenCampaigns = (() => {
     };
   }
   const date=value=>new Date(utc(value)).toLocaleString(ReGenText.locale,{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'});
+  // A6: a linked promotion with a code shows that code, to use at checkout.
+  function promo(campaign) {
+    if(!campaign.promotion?.code)return '';
+    return `<p class="campaign-reward">${safe(ReGenText.get('campaign.useCode').replace('{code}',campaign.promotion.code))}</p>`;
+  }
   function reward(campaign) {
     if(!campaign.rewardEnabled)return '';
     if(campaign.active&&campaign.claimsReceived>0&&campaign.claimsRemaining===0)return '<span class="campaign-state">Reward received · '+campaign.claimsReceived+' '+(campaign.claimsReceived===1?'claim':'claims')+'</span>'; 
@@ -62,7 +67,7 @@ window.ReGenCampaigns = (() => {
       element.className='campaign-banner campaign-neutral';
       element.innerHTML=banner(campaign,{
         mark:ReGenIcons.icon('announcement'),close:ReGenIcons.icon('close'),arrow:ReGenIcons.icon('arrowRight'),
-        actions:reward(campaign)+actionControl(campaign.action,!campaign.canClaim),
+        actions:promo(campaign)+reward(campaign)+actionControl(campaign.action,!campaign.canClaim),
       });
       bindClaim(element,campaign,render);
       bindAction(element);
@@ -83,7 +88,7 @@ window.ReGenCampaigns = (() => {
         <header><span class="campaign-kicker">${copy('campaign.announcement')}</span>
           <button class="campaign-dismiss" type="button" aria-label="${copy('common.close')}">${ReGenIcons.icon('close')}</button></header>
         <h2 id="campaign-dialog-title">${safe(campaign.title)}</h2><p class="campaign-body">${safe(campaign.body)}</p>
-        <div class="campaign-actions">${reward(campaign)}${actionControl(campaign.action,!campaign.canClaim)}</div><p class="campaign-status" data-campaign-status role="status"></p>
+        <div class="campaign-actions">${promo(campaign)}${reward(campaign)}${actionControl(campaign.action,!campaign.canClaim)}</div><p class="campaign-status" data-campaign-status role="status"></p>
         ${campaign.rewardEnabled?'<p class="campaign-footnote">Bonus Coin remain until used. Each claim is recorded in your account history.</p>':''}</div>`;
       modal.querySelector('.campaign-dismiss').onclick=()=>modal.close();
       bindClaim(modal,campaign,render);

@@ -11,6 +11,8 @@ trait CommerceActions
     private function commerceRoutes(string $path, string $method): void
     {
         try {
+            // A6: scheduled price changes take effect before anyone reads a price.
+            if ($method === 'GET' && preg_match('#^/api/(?:admin/)?(?:store|pricing)(?:/|$)#', $path)) (new \ReGen\PriceSchedules($this->db))->applyDue(5);
             $store = new TokenStore($this->db);
             $pricing = new FeaturePricing($this->db);
             if(preg_match('#^/api/admin/users/(\d+)/packages(?:/(\d+)/(adjust|replace|revoke))?$#D',$path,$m)){

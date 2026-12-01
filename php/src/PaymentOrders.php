@@ -137,8 +137,11 @@ final class PaymentOrders
             $packageQuery->execute([$packageId]);
             $package = $packageQuery->fetch();
             if (!$package || $package['claim_enabled']) throw new \DomainException('This package is unavailable for purchase.');
-            $price = (int) TokenStore::promotion($package)['display_price_minor'];
-            if ($price < 30) throw new \DomainException('This package is unavailable for paid checkout.');
+            if ((int) TokenStore::promotion($package)['display_price_minor'] < 30) throw new \DomainException('This package is unavailable for paid checkout.');
+            // A6: the entered code, or the best automatic offer. Promotion rows stay locked until commit so limits hold.
+            $promotions = new Promotions($this->db);
+            $quote = $promotions->quote($userId, $package, Promotions::code($input['promotionCode'] ?? null), true);
+            $price = $quote['priceMinor'];
             if ((int)$package['version'] !== $input['version'] || $price !== $input['amountMinor']) {
                 throw new ConcurrentUpdate('The package price or benefits changed. Review the latest offer.');
             }
@@ -152,10 +155,12 @@ final class PaymentOrders
                 'link_expires_at' => gmdate('Y-m-d H:i:s', time() + HitPay::LINK_MINUTES * 60),
                 'created_at' => gmdate('Y-m-d H:i:s'),
             ];
-            $snapshot = array_intersect_key($package, array_flip(['name','tokens','bonus_tokens','validity_days','features_json','feature_rules','template_tiers']));
-            $this->db->prepare('INSERT INTO payment_orders (reference,user_id,package_id,package_version,package_name,benefits_json,amount_minor,currency,gateway_mode,request_key,link_expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$order['reference'],$userId,$packageId,$package['version'],$order['package_name'],json_encode($snapshot,JSON_THROW_ON_ERROR),$price,$order['currency'],$mode,$requestKey,$order['link_expires_at']]);
+            $snapshot = Promotions::snapshot(array_intersect_key($package, array_flip(['name','tokens','bonus_tokens','validity_days','features_json','feature_rules','template_tiers'])), $quote);
+            $this->db->prepare('INSERT INTO payment_orders (reference,user_id,package_id,package_version,package_name,benefits_json,amount_minor,currency,gateway_mode,request_key,link_expires_at,promotion_id,list_price_minor,discount_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$order['reference'],$userId,$packageId,$package['version'],$order['package_name'],json_encode($snapshot,JSON_THROW_ON_ERROR),$price,$order['currency'],$mode,$requestKey,$order['link_expires_at'],
+                    $quote['promotion'] === null ? null : (int)$quote['promotion']['id'], $quote['listPriceMinor'], $quote['discountMinor']]);
             $order['id'] = (int)$this->db->lastInsertId();
+            $promotions->recordRedemption($quote, $order['id'], $userId);
             $this->db->commit();
             return [$order, true];
         } catch (\Throwable $error) {
