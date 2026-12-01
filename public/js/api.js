@@ -60,6 +60,7 @@ const Api = (() => {
         if (id && accountId && accountId !== id) return {success:false,status:409,message:'Sign in to the same account to continue this draft.'};
         if (id) accountId = id;
         if (Object.hasOwn(data, 'avatarUrl')) window.ZeekeAccountMenu?.setPhoto(data.avatarUrl);
+        if (url === '/api/auth/me') window.ZeekeAccountMenu?.fromMe(data);
       }
       if(data.code==='MAINTENANCE_MODE')location.replace('/maintenance?returnTo='+encodeURIComponent(location.pathname+location.search));
       if(res.status===402&&data.code==='TOKEN_ACCESS_REQUIRED'&&tokenAttempt<3&&window.ReGenTokens){clearTimeout(timer);if(await window.ReGenTokens.authorize(data))return _request(url,{timeoutMs,signal,...options},tokenAttempt+1);}
@@ -291,6 +292,7 @@ const Api = (() => {
     }),
     applyMochiProposal:input=>_fetch('/api/mochi/apply',{method:'POST',body:JSON.stringify(input)}),
     getFeaturePrices:()=>_fetch('/api/store/prices'),
+    getUsage:()=>_fetch('/api/store/usage'),
     getTokenActivity:(page=1)=>_fetch('/api/store/activity?page='+encodeURIComponent(page)),
     getNotificationPreferences:()=>_fetch('/api/notifications/preferences'),
     saveNotificationPreferences:values=>_fetch('/api/notifications/preferences',{method:'PUT',body:JSON.stringify(values)}),
@@ -390,6 +392,13 @@ window.ReGenIcons = (() => {
     previewPane: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
     store: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10c0 3 5 3 6 0 1 3 5 3 6 0 1 3 6 3 6 0M10 20v-5h4v5"/>',
     mochi: '<path d="M4 13V6l5 3a11 11 0 0 1 6 0l5-3v7a8 6 0 0 1-16 0Z"/><path d="M9 13h.01M15 13h.01M11 16l1 1 1-1"/>',
+    // Resume outline: one distinct symbol per section.
+    project: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m10 12-2 2 2 2m4-4 2 2-2 2"/>',
+    activities: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m1-6a4.5 4.5 0 0 1 5 4.5V20"/>',
+    certificate: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 8h10M7 11h6"/><circle cx="16" cy="16" r="2.5"/><path d="m14.5 18-1 3 2.5-1.2 2.5 1.2-1-3"/>',
+    reference: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h.01M12 9h.01M16 9h.01"/>',
+    summaryText: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
     eyeOff: '<path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.2 3.1"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.5 7 10 7a10.8 10.8 0 0 0 3-.4"/>',
   };
 
@@ -500,28 +509,62 @@ window.ZeekeAccountMenu = (() => {
   let signOutDialog = null;
   let photoSource = '';
   let photoRevision = 0;
-  function init({ userName = 'User', initials = 'U', photoBase64 = null } = {}) {
+  // One identity source fills every account surface: sidebar row, desktop menu and the mobile sheet.
+  let lastIdentity = null;
+  /** Re-applies the known identity to account surfaces rendered after load (e.g. K-Progress cards). */
+  function refresh() {
+    if (lastIdentity) setIdentity(lastIdentity);
+    setPhoto(photoSource);
+  }
+
+  function setIdentity({ userName = '', firstName = '', initials = 'U', packageName = undefined } = {}) {
+    lastIdentity = {userName, firstName, initials, packageName: packageName === undefined ? lastIdentity?.packageName : packageName};
+    const fallback = window.ReGenText?.get('nav.account', 'Account') || 'Account';
+    const full = String(userName || '').trim() || fallback;
+    const first = String(firstName || '').trim() || full.split(/\s+/)[0] || fallback;
+    document.querySelectorAll('[data-account-name]').forEach(element => { element.textContent = full; });
+    document.querySelectorAll('[data-account-first-name]').forEach(element => { element.textContent = first; });
+    if (packageName !== undefined) {
+      const plan = String(packageName || '').trim() || window.ReGenText?.get('nav.freePlan', 'Free') || 'Free';
+      document.querySelectorAll('[data-account-plan]').forEach(element => { element.textContent = plan; element.dataset.planName = String(packageName || '').trim(); });
+    }
+    document.querySelectorAll('#topbar-avatar,[data-account-avatar]').forEach(avatar => {
+      avatar.dataset.initials = initials || 'U';
+      if (!avatar.classList.contains('has-image')) avatar.textContent = initials || 'U';
+    });
+  }
+
+  function fromMe(me) {
+    if (!me?.success) return;
+    setIdentity({
+      userName: me.userName,
+      firstName: me.user?.first_name || me.user?.firstName || '',
+      initials: initialsFromUser(me.user),
+      packageName: Object.hasOwn(me, 'packageName') ? me.packageName : undefined,
+    });
+  }
+
+  function init(identity = null) {
     const toggle = document.getElementById('account-menu-toggle');
     const panel = document.getElementById('account-menu-panel');
-    const nameEl = document.getElementById('topbar-user-name');
     const avatar = document.getElementById('topbar-avatar');
     const logout = document.getElementById('account-menu-logout');
-    if (!toggle || !panel || !avatar) return;
-    panel.querySelectorAll('.account-menu-item').forEach(item => {
-      if (item.querySelector('svg')) return;
-      const symbol = item.hasAttribute('data-language-switch') ? 'globe'
-        : item.id === 'account-menu-logout' ? 'logout' : 'personal';
-      item.insertAdjacentHTML('afterbegin', ReGenIcons.icon(symbol));
+    if (identity) {
+      const { userName = '', initials = 'U', photoBase64 = null, packageName = undefined, firstName = '' } = identity;
+      setIdentity({ userName, initials, packageName, firstName });
+      setPhoto(photoBase64 === null ? photoSource : photoBase64);
+    }
+    document.querySelectorAll('[data-account-logout]').forEach(button => {
+      if (button.dataset.accountBound) return;
+      button.dataset.accountBound = 'true';
+      button.addEventListener('click', () => { document.getElementById('workspace-more')?.close(); confirmSignOut(button); });
     });
-
-    if (nameEl) nameEl.textContent = userName || 'User';
-    avatar.dataset.initials = initials || 'U';
-    avatar.textContent = initials || 'U';
-    setPhoto(photoBase64 === null ? photoSource : photoBase64);
+    if (!toggle || !panel || !avatar) return;
 
     if (!toggle.dataset.accountBound) {
       toggle.dataset.accountBound = 'true';
-      const items = () => [...panel.querySelectorAll('[role="menuitem"]:not([disabled],[hidden])')];
+      const items = () => [...panel.querySelectorAll('[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[data-account-usage-back],.account-usage-link')]
+        .filter(item => !item.disabled && !item.closest('[hidden]'));
       const open = (last = false) => {
         window.dispatchEvent(new CustomEvent('regen:menu-open', {detail:{owner:'account'}}));
         panel.classList.remove('hidden');
@@ -535,7 +578,11 @@ window.ZeekeAccountMenu = (() => {
         else close(toggle, panel);
       });
 
-      document.addEventListener('click', () => close(toggle, panel));
+      // Usage, Back and appearance choices act inside the menu; they must not dismiss it.
+      document.addEventListener('click', event => {
+        if (panel.contains(event.target) && event.target.closest('[data-account-usage],[data-account-usage-back],[data-appearance-choice],[data-appearance-effects],[data-account-usage-view]')) return;
+        close(toggle, panel);
+      });
       window.addEventListener('regen:menu-open', event => { if (event.detail?.owner !== 'account') close(toggle,panel); });
       toggle.closest('.account-menu')?.addEventListener('focusout', event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(toggle, panel);
@@ -558,15 +605,19 @@ window.ZeekeAccountMenu = (() => {
         if (event.key === 'Escape' && !panel.classList.contains('hidden')) { close(toggle, panel);toggle.focus(); }
       });
 
-      logout?.addEventListener('click', async () => {
+      logout?.addEventListener('click', () => { close(toggle,panel); confirmSignOut(toggle); });
+    }
+  }
+
+  function confirmSignOut(returnFocus) {
         if(signOutDialog)return;
-        close(toggle,panel);
+        const toggle = returnFocus;
         const dialog=document.createElement('dialog');signOutDialog=dialog;
         dialog.className='workspace-signout-dialog';dialog.setAttribute('aria-labelledby','workspace-signout-title');
         const copy = key => ZeekeSafe.attr(ReGenText.get('common.' + key));
         dialog.innerHTML=`<form><h2 id="workspace-signout-title">${copy('signOutTitle')}</h2><p>${copy('signOutHint')}</p><p class="workspace-signout-error" role="status"></p><footer><button type="button" class="btn btn-secondary">${copy('cancel')}</button><button type="submit" class="btn btn-primary">${copy('signOut')}</button></footer></form>`;
         dialog.querySelector('[type="button"]').onclick=()=>dialog.close();
-        dialog.addEventListener('close',()=>{dialog.remove();signOutDialog=null;toggle.focus();},{once:true});
+        dialog.addEventListener('close',()=>{dialog.remove();signOutDialog=null;if(toggle?.getClientRects().length)toggle.focus();},{once:true});
         dialog.querySelector('form').onsubmit=async event=>{
           event.preventDefault();const button=dialog.querySelector('[type="submit"]');if(button.disabled)return;
           button.disabled=true;button.textContent=ReGenText.get('common.signingOut');
@@ -575,14 +626,72 @@ window.ZeekeAccountMenu = (() => {
           button.disabled=false;button.textContent=ReGenText.get('common.signOut');dialog.querySelector('[role="status"]').textContent=result.message||ReGenText.get('common.signOutFailed');
         };
         document.body.append(dialog);dialog.showModal();dialog.querySelector('[type="button"]').focus();
-      });
-    }
   }
 
   function close(toggle, panel) {
     panel.classList.add('hidden');
     toggle.setAttribute('aria-expanded', 'false');
+    showUsage(panel, false, false);
   }
+
+  // ---- Usage: countable package allowances, shown in place of the account commands. ----
+  const usageText = (key, fallback, values = {}) => Object.entries(values).reduce(
+    (copy, [name, value]) => copy.replace('{' + name + '}', value), window.ReGenText?.get('nav.' + key, fallback) || fallback);
+  let usageRequest = null;
+
+  function showUsage(container, show, moveFocus = true) {
+    const commands = container?.querySelector('.account-commands');
+    const view = container?.querySelector('[data-account-usage-view]');
+    if (!commands || !view || view.hidden === !show) return;
+    commands.hidden = show;
+    view.hidden = !show;
+    container.querySelector('[data-account-usage]')?.setAttribute('aria-expanded', String(show));
+    if (show) { void renderUsage(view); if (moveFocus) view.querySelector('[data-account-usage-back]')?.focus({preventScroll:true}); }
+    else if (moveFocus) container.querySelector('[data-account-usage]')?.focus({preventScroll:true});
+  }
+
+  async function renderUsage(view) {
+    const body = view.querySelector('[data-account-usage-body]');
+    const locale = document.documentElement.lang?.startsWith('ms') ? 'ms-MY' : 'en-MY';
+    const number = value => Number(value || 0).toLocaleString(locale);
+    body.setAttribute('aria-busy', 'true');
+    if (!body.childElementCount) body.innerHTML = `<p class="account-usage-note">${ZeekeSafe.attr(usageText('usageLoading', 'Loading usage…'))}</p>`;
+    usageRequest ??= Api.getUsage().finally(() => { usageRequest = null; });
+    const result = await usageRequest;
+    body.removeAttribute('aria-busy');
+    if (!result.success) {
+      body.innerHTML = `<p class="account-usage-note" role="alert">${ZeekeSafe.attr(result.message || usageText('usageError', 'Usage could not load. Try again.'))}</p>`;
+      return;
+    }
+    const safe = ZeekeSafe.attr;
+    const coins = `<div class="account-usage-coins"><span>${safe(usageText('usageCoins', 'Coin balance'))}</span><strong>${number(result.balance?.total)}</strong></div>`;
+    const packages = (result.packages || []).map(pack => {
+      const expires = pack.expiresAt ? Api.parseDate(pack.expiresAt) : null;
+      const when = expires ? expires.toLocaleString(locale, {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit', timeZone:'Asia/Kuala_Lumpur'}) : '';
+      const rows = pack.items.map(item => {
+        const share = item.included ? Math.max(0, Math.min(1, item.remaining / item.included)) : 0;
+        const level = item.remaining <= 0 ? 'empty' : share <= .2 ? 'low' : 'ok';
+        const left = usageText('usageLeft', '{left} of {total} left', {left: number(item.remaining), total: number(item.included)});
+        return `<li data-level="${level}"><div class="account-usage-row"><span>${safe(item.name)}</span><span class="account-usage-count">${number(item.remaining)} / ${number(item.included)}</span></div>
+          <div class="account-usage-meter" role="meter" aria-label="${safe(item.name)}" aria-valuemin="0" aria-valuemax="${Number(item.included)}" aria-valuenow="${Number(item.remaining)}" aria-valuetext="${safe(left)}"><span style="inline-size:${(share * 100).toFixed(1)}%"></span></div></li>`;
+      }).join('');
+      return `<section class="account-usage-package"><header><h4>${safe(pack.name)}</h4>${when ? `<small>${safe(usageText('usageExpires', 'Expires {date}', {date: when}))}</small>` : ''}</header><ul>${rows}</ul></section>`;
+    }).join('');
+    const free = !document.querySelector('[data-account-plan]')?.dataset.planName;
+    body.innerHTML = coins + (packages || `<p class="account-usage-note">${safe(usageText(free ? 'usageFree' : 'usageNone', ''))}</p>`
+      + (free ? `<a class="btn btn-primary account-usage-plans" href="/store">${safe(usageText('explorePlans', 'Explore plans'))}</a>` : ''));
+  }
+
+  document.addEventListener('click', event => {
+    const opener = event.target.closest('[data-account-usage]');
+    const back = event.target.closest('[data-account-usage-back]');
+    if (!opener && !back) return;
+    showUsage((opener || back).closest('#account-menu-panel, #workspace-more'), Boolean(opener));
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    const sheet = document.getElementById('workspace-more');
+    sheet?.addEventListener('close', () => showUsage(sheet, false, false));
+  });
 
   function initialsFromUser(user) {
     const first = user?.first_name?.[0] || user?.firstName?.[0] || 'U';
@@ -613,7 +722,18 @@ window.ZeekeAccountMenu = (() => {
     });
   }
 
-  return { init, initialsFromUser, setPhoto };
+  // Pages that never ask for the account still show the right name and plan.
+  function autoload() {
+    if (!document.querySelector('[data-account-name],[data-account-first-name]')) return;
+    if (!document.querySelector('#account-menu-toggle,[data-account-logout]')) return;
+    init();
+    // The response is applied by the shared request handler through fromMe().
+    if (typeof Api !== 'undefined' && Api.getMe) Api.getMe();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoload, { once: true });
+  else autoload();
+
+  return { init, initialsFromUser, setPhoto, setIdentity, fromMe, refresh };
 })();
 
 // KEEP USER NAVIGATION ICONS CONSISTENT WITH THE DOCUMENT ACTIONS.

@@ -15,8 +15,8 @@ final class MochiCareerDates
     ];
     private const NUMERIC = '(?:\d{4}[-/](?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])[-/]\d{4})';
     private const PRESENT = 'present|current(?:ly)?|ongoing|sekarang|masih(?: bekerja| di sini)?|kini|now|hari ini';
-    private const START = 'start(?:ed)?|mula|bermula|commenced';
-    private const END = 'finish(?:ed)?|end(?:ed)?|stop(?:ped)?|tamat|habis|berakhir';
+    private const START = 'start(?:ed)?|mula|bermula|commenced|join(?:ed)?|masuk';
+    private const END = 'finish(?:ed)?|end(?:ed)?|stop(?:ped)?|tamat|habis|berakhir|resign(?:ed)?|berhenti|quit|left|keluar';
     private const JOIN = 'to|until|through|sampai|hingga|ke|habis|tamat';
     private const RELATIVE = '(?:last|this|next) month|bulan (?:lepas|lalu|ini|ni|depan|hadapan)';
     private const RELATIVE_YEAR = '(?:last|this|next) year|tahun (?:lepas|lalu|ini|ni|depan|hadapan)';

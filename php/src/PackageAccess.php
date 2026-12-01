@@ -68,6 +68,16 @@ final class PackageAccess
         return $result;
     }
 
+    /** Name of the newest active package grant, or null when the account is on the free plan. */
+    public function activePackageName(int $userId): ?string
+    {
+        $q = $this->db->prepare('SELECT package_name FROM package_grants WHERE user_id=? AND revoked_at IS NULL
+            AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP()) ORDER BY id DESC LIMIT 1');
+        $q->execute([$userId]);
+        $name = trim((string) $q->fetchColumn());
+        return $name === '' ? null : $name;
+    }
+
     public function hasAccessBenefit(int $userId, string $feature): bool
     {
         $query = $this->db->prepare('SELECT 1 FROM package_grants g JOIN package_entitlements e ON e.grant_id=g.id
@@ -102,6 +112,28 @@ final class PackageAccess
             $grant['features'] = array_map(static fn(array $row): array => ['key'=>$row['feature_key'],'enabled'=>(bool)$row['enabled'],'consumed'=>(int)$row['consumed'],'name'=>FeaturePricing::CATALOGUE[$row['feature_key']][0] ?? $row['feature_key'],'unlimited'=>$row['included_uses']===null&&(FeaturePricing::CATALOGUE[$row['feature_key']][1]||$row['feature_key']==='templates'),'tiers'=>$row['feature_key']==='templates'?(json_decode((string)($row['template_tiers']??'null'),true)??['basic','premium']):null,'included'=>$row['included_uses']===null?null:(int)$row['included_uses'],'remaining'=>$row['included_uses']===null?null:max(0,(int)$row['included_uses']-(int)$row['consumed'])],$features->fetchAll());
         }
         return $grants;
+    }
+
+    /**
+     * Countable allowances from active packages, for the account Usage panel.
+     * Unlimited and "included" benefits are left out: they have nothing to count.
+     */
+    public function usage(int $userId): array
+    {
+        $packages = [];
+        foreach ($this->grants($userId, 1, 50, false, true) as $grant) {
+            $items = [];
+            foreach ($grant['features'] as $feature) {
+                if ($feature['included'] === null || $feature['included'] < 1) continue;
+                $name = $feature['key'] === 'templates'
+                    ? implode(' + ', array_map('ucfirst', $feature['tiers'] ?? ['basic','premium'])) . ' templates'
+                    : $feature['name'];
+                $items[] = ['key'=>$feature['key'], 'name'=>$name, 'included'=>$feature['included'],
+                    'used'=>min($feature['included'], $feature['consumed']), 'remaining'=>$feature['remaining']];
+            }
+            if ($items) $packages[] = ['name'=>$grant['package_name'], 'expiresAt'=>$grant['expires_at'], 'items'=>$items];
+        }
+        return $packages;
     }
 
     public function grant(int $packageId, array $body, ?int $adminId): int

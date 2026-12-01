@@ -72,8 +72,10 @@
     </div>
     <div class="workbench-tools" id="letter-workbench-tools" hidden>
       <button type="button" id="letter-design-settings" class="studio-icon " title="{{i18n.common.appearance}}" data-price-feature="document_settings">{{icon.settings}}<span class="sr-only">{{i18n.common.appearance}}</span></button>
-      <button type="button" id="letter-writing-mode" class="studio-icon" aria-pressed="true" aria-controls="letter-form" title="{{i18n.studio.write}}">{{icon.edit}}<span class="sr-only">{{i18n.studio.write}}</span></button>
-      <button type="button" id="letter-proof-toggle" class="studio-icon letter-proof-toggle" aria-pressed="false" title="{{i18n.studio.workingPreview}}" aria-controls="letter-working-preview" aria-expanded="false">{{icon.eye}}<span class="sr-only">{{i18n.studio.workingPreview}}</span></button>
+      <div class="studio-mode-switch letter-mode-switch" role="group" aria-label="{{i18n.studio.viewMode}}">
+        <button type="button" id="letter-writing-mode" class="studio-icon" aria-pressed="true" aria-controls="letter-form" title="{{i18n.studio.write}}">{{icon.edit}}<span class="sr-only">{{i18n.studio.write}}</span></button>
+        <button type="button" id="letter-proof-toggle" class="studio-icon letter-proof-toggle" aria-pressed="false" title="{{i18n.studio.workingPreview}}" aria-controls="letter-working-preview" aria-expanded="false">{{icon.eye}}<span class="sr-only">{{i18n.common.preview}}</span></button>
+      </div>
       <button type="button" id="preview-letter" class="studio-icon " title="{{i18n.studio.checkPdf}}" data-price-base="{{i18n.studio.checkPdf}}">{{icon.expand}}<span class="sr-only">{{i18n.studio.checkPdf}}</span></button>
       <button type="button" id="download-letter" class="studio-icon" title="{{i18n.common.download}}" data-review-uses>{{icon.download}}<span class="sr-only">{{i18n.common.download}}</span></button>
       <button type="submit" id="save-letter" class="studio-icon studio-primary" title="{{i18n.letter.save}}" form="letter-form" data-review-uses>{{icon.save}}<span class="sr-only">{{i18n.letter.save}}</span></button>

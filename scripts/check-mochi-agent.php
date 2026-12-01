@@ -355,6 +355,34 @@ $duplicateCoach = new MochiCoach(new OpenAIService('fixture-key',MochiCoach::DEF
 $duplicateCoach->chat(MochiCoach::chatInput(['intent'=>'agent','message'=>'How does exporting work?']),[],1);
 $check($duplicateRounds === 3, 'Keep the native tool loop bounded.');
 
+// Candidate phrasing from the product brief: mixed Malay-English, any order, informal duties.
+$speedmart = 'Saya pernah kerja dekat 99 speedmart, start bulan 3 resign bulan 6, 2026, as cashier, aku kerja jaga sales, inventory and susun stock.';
+$loose = MochiResumeIntake::experience($speedmart, []);
+$check(MochiWorkspaceIntent::requested($speedmart) === 'experience'
+    && ($loose['fields']['jobTitle'] ?? null) === 'Cashier' && ($loose['fields']['company'] ?? null) === '99 Speedmart'
+    && ($loose['fields']['startDate'] ?? null) === '2026-03' && ($loose['fields']['endDate'] ?? null) === '2026-06',
+    'Read role, employer and a resign month in any order from mixed Malay-English.');
+$check(($loose['fields']['bullets'] ?? '') === "Handled customer sales transactions and payments\nMonitored and tracked inventory levels\nArranged and organised stock on shelves"
+    && ($loose['evidence']['bullets'] ?? '') === 'jaga sales, inventory and susun stock',
+    'Rewrite informal duties as resume bullets and keep the candidate wording as evidence.');
+$check(MochiResumeIntake::dutyBullets('jaga sales and fix the aircond') === null,
+    'Leave unfamiliar duties to the writing model instead of guessing.');
+$skillsSentence = 'I have two skills, pernah kerja buat VB6 and ade problem solving skills.';
+$skillDraft = MochiResumeIntake::skills($skillsSentence, []);
+$check(MochiWorkspaceIntent::requested($skillsSentence) === 'skills'
+    && ($skillDraft['fields'] ?? null) === ['interpersonal'=>'Problem-Solving','technical'=>'Visual Basic 6'],
+    'Recognise VB6 and problem solving inside a sentence and use standard resume names.');
+$check(MochiResumeIntake::skills('I have skills in VB6 and Kotlin', []) === null
+    && (MochiResumeIntake::mentionedSkills('I have skills in VB6 and Kotlin')['complete'] ?? true) === false,
+    'Hand an unknown skill to the model rather than silently dropping it.');
+$skillsReview = new ReflectionMethod(MochiDocumentActions::class, 'newSkills');
+[$freshSkills, $savedSkills] = $skillsReview->invoke(null, ['interpersonal'=>'Problem-Solving, Teamwork'], $skillDraft['fields']);
+$check($freshSkills === ['technical'=>'Visual Basic 6'] && $savedSkills === ['Problem-Solving']
+    && MochiDocumentActions::skillsReply(['fields'=>$freshSkills,'alreadyPresent'=>$savedSkills], 'en')
+        === 'I can see Problem-Solving is already in your Skills, so I only prepared Visual Basic 6 for you to review.'
+    && str_contains((string) MochiDocumentActions::skillsReply(['fields'=>$skillDraft['fields'],'alreadyPresent'=>['Problem-Solving','Visual Basic 6'],'reason'=>'duplicate'], 'ms'), 'Tiada yang baharu'),
+    'Tell the candidate which skills are already saved and propose only the new ones.');
+
 if (in_array('--unit', $argv, true)) {
     fwrite(STDOUT, "Mochi agent passed $checks validation checks.\n");
     exit;

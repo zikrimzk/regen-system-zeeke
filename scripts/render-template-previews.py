@@ -11,4 +11,4 @@ for template in json.loads((root/'public/samples/catalog.json').read_text())['te
     file=root/'public/samples'/(template['id']+'.pdf')
     assert len(PdfReader(file).pages)==1,template['id']+' public sample must fit one page'
     subprocess.run([poppler,'-singlefile','-r','192','-png',str(file),str(destination/template['id'])],check=True,capture_output=True)
-print('Rendered 16 sample PDFs at 192 dpi for sharp gallery images.')
+print(f'Rendered {len(json.loads((root/"public/samples/catalog.json").read_text())["templates"])} sample PDFs at 192 dpi for sharp gallery images.')

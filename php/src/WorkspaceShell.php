@@ -49,6 +49,12 @@ final class WorkspaceShell
         'sound'=>'<path d="M3 9v6h4l5 4V5L7 9H3Zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
         'mute'=>'<path d="M3 9v6h4l5 4V5L7 9H3Zm13 1 5 5m0-5-5 5"/>',
         'sidebar'=>'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-11-3 3 3 3"/>',
+        'chevrons'=>'<path d="m8 9 4-4 4 4m0 6-4 4-4-4"/>',
+        'chevron'=>'<path d="m9 6 6 6-6 6"/>',
+        'globe'=>'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>',
+        'usage'=>'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',
+        'theme'=>'<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor" stroke="none"/>',
+        'plans'=>'<path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9z"/>',
     ];
 
     private const SELECTED_TAB_ICONS = [
@@ -69,22 +75,72 @@ final class WorkspaceShell
         $bell = '<a class="workspace-notification-bell" href="/notifications" aria-label="' . InterfaceText::html('nav.notifications')
             . '"' . ($active === 'notifications' ? ' aria-current="page"' : '') . '>' . self::icon('notifications')
             . '<span class="workspace-notification-count" data-notification-count hidden></span></a>';
-        $account = '';
-        foreach (['profile', 'billing', 'support'] as $key) {
-            $account .= self::link($key, $active, 'account-menu-item', menu: true);
-        }
+        // The header carries identity (logo) and attention (Mochi, notifications) only.
+        // Account, plan, usage and language live in the sidebar account row or the mobile "You" sheet.
         return self::sidebar($active) . '<header class="topbar workspace-header">' . self::brand()
             . '<div class="topbar-spacer"></div>'
-            . '<div class="workspace-tools"><a class="workspace-token-balance" href="/store" aria-label="'
-            . InterfaceText::html('nav.balance') . '">' . self::icon('coin') . '<span data-token-total>…</span></a>'
-            . '<div class="workspace-toolbar" role="group" aria-label="' . InterfaceText::html('nav.workspaceTools') . '">'
-            . $bell . self::mochiHeaderControls(false, $active !== 'mochi') . '<div class="topbar-user account-menu"><button type="button" class="account-menu-toggle" id="account-menu-toggle" aria-label="'
-            . InterfaceText::html('nav.account') . '" aria-expanded="false" aria-haspopup="menu"><span class="topbar-avatar" id="topbar-avatar">U</span></button>'
-            . '<div class="account-menu-panel hidden" id="account-menu-panel" role="menu"><div class="account-menu-identity" role="presentation"><strong class="topbar-user-name" id="topbar-user-name">'
-            . InterfaceText::html('nav.account') . '</strong></div>' . $account . InterfaceText::languageLink('account-menu-item', 'menuitem')
-            . '<button type="button" class="account-menu-item" data-feedback-open role="menuitem">' . self::icon('feedback') . InterfaceText::html('nav.feedback') . '</button>'
-            . '<button type="button" class="account-menu-item" id="account-menu-logout" role="menuitem">' . self::icon('logout') . InterfaceText::html('common.signOut')
-            . '</button></div></div></div></div></header>';
+            . '<div class="workspace-tools"><div class="workspace-toolbar" role="group" aria-label="' . InterfaceText::html('nav.workspaceTools') . '">'
+            . self::mochiHeaderControls(false, $active !== 'mochi') . $bell . '</div></div></header>';
+    }
+
+    /** Commands shared by the desktop account menu and the mobile account sheet. */
+    private static function accountCommands(string $active, bool $menu): string
+    {
+        $role = $menu ? ' role="menuitem"' : '';
+        $class = $menu ? 'account-menu-item' : 'account-sheet-item';
+        $item = static function (string $href, string $icon, string $label, string $key, string $extra = '') use ($active, $role, $class): string {
+            return '<a class="' . $class . '" href="' . $href . '"' . $role . ($key === $active ? ' aria-current="page"' : '') . '>'
+                . self::icon($icon) . '<span>' . InterfaceText::html($label) . '</span>' . $extra . '</a>';
+        };
+        $coin = '<span class="account-item-meta" data-token-total>…</span>';
+        // The menuitem variant carries the full language name; the sheet uses it without the menu role.
+        $language = InterfaceText::languageLink($class . ' account-language', 'menuitem');
+        if (!$menu) $language = str_replace('role="menuitem" ', '', $language);
+        $language = preg_replace('/(<a [^>]*>)/', '$1' . self::icon('globe') . '<span>' . InterfaceText::html('nav.language') . '</span><span class="account-item-meta">', $language, 1) ?? $language;
+        $language = str_replace('</a>', '</span></a>', $language);
+        // Usage opens in place (like a native account popover); it never navigates away.
+        $usage = '<button type="button" class="' . $class . '" data-account-usage aria-expanded="false"' . $role . '>'
+            . self::icon('usage') . '<span>' . InterfaceText::html('nav.usage') . '</span>' . $coin . self::icon('chevron') . '</button>';
+        $radio = $menu ? 'menuitemradio' : 'radio';
+        $themes = '';
+        foreach (['light'=>'nav.themeLight', 'dark'=>'nav.themeDark', 'system'=>'nav.themeSystem'] as $value => $label) {
+            $themes .= '<button type="button" role="' . $radio . '" aria-checked="false" data-appearance-choice="' . $value . '">' . InterfaceText::html($label) . '</button>';
+        }
+        $appearance = '<div class="account-appearance"' . ($menu ? ' role="presentation"' : '') . '>' . self::icon('theme')
+            . '<span id="' . ($menu ? 'menu' : 'sheet') . '-appearance-label">' . InterfaceText::html('nav.appearance') . '</span>'
+            . '<div class="account-segment" role="' . ($menu ? 'group' : 'radiogroup') . '" aria-labelledby="' . ($menu ? 'menu' : 'sheet') . '-appearance-label">' . $themes . '</div></div>';
+        $effects = '<button type="button" class="' . $class . ' account-effects" data-appearance-effects role="' . ($menu ? 'menuitemcheckbox' : 'switch') . '" aria-checked="false">'
+            . self::icon('sparkles') . '<span>' . InterfaceText::html('common.reduceEffects') . '</span><span class="account-switch" aria-hidden="true"></span></button>';
+        return $item('/profile', 'account', 'nav.manageAccount', 'profile')
+            . $usage
+            . $item('/store', 'plans', 'nav.explorePlans', 'billing')
+            . $language
+            . $appearance . $effects
+            . '<span class="account-separator" role="separator"></span>'
+            . $item('/support', 'support', 'nav.support', 'support')
+            . '<button type="button" class="' . $class . '" data-feedback-open' . $role . '>' . self::icon('feedback') . '<span>' . InterfaceText::html('nav.feedback') . '</span></button>'
+            . '<span class="account-separator" role="separator"></span>'
+            . '<button type="button" class="' . $class . ' account-signout"' . ($menu ? ' id="account-menu-logout"' : ' data-account-logout') . $role . '>'
+            . self::icon('logout') . '<span>' . InterfaceText::html('common.signOut') . '</span></button>';
+    }
+
+    /** The Usage view that replaces the account commands in place; filled by the browser from /api/store/usage. */
+    private static function accountUsage(bool $menu): string
+    {
+        $back = InterfaceText::html('common.back');
+        return '<section class="account-usage" data-account-usage-view hidden aria-labelledby="' . ($menu ? 'menu' : 'sheet') . '-usage-title">'
+            . '<header><button type="button" class="account-usage-back" data-account-usage-back aria-label="' . $back . '" title="' . $back . '">'
+            . self::icon('back') . '</button><h3 id="' . ($menu ? 'menu' : 'sheet') . '-usage-title">' . InterfaceText::html('nav.usage') . '</h3></header>'
+            . '<div class="account-usage-body" data-account-usage-body aria-live="polite"></div>'
+            . '<a class="account-usage-link" href="/store/activity">' . InterfaceText::html('nav.tokens') . self::icon('chevron') . '</a></section>';
+    }
+
+    private static function accountIdentity(bool $menu): string
+    {
+        return '<div class="account-identity"' . ($menu ? ' role="presentation"' : '') . '>'
+            . '<span class="topbar-avatar account-avatar" data-account-avatar aria-hidden="true">U</span>'
+            . '<span class="account-identity-copy"><strong' . ($menu ? ' class="topbar-user-name" id="topbar-user-name"' : '') . ' data-account-name>'
+            . InterfaceText::html('nav.account') . '</strong><small data-account-plan>' . InterfaceText::html('nav.freePlan') . '</small></span></div>';
     }
 
     public static function studioBack(): string
@@ -143,18 +199,26 @@ final class WorkspaceShell
         return self::link('overview', $active, tab: true) . self::link('studio', $active, shortLabel: 'nav.shortResume', tab: true)
             . self::link('letters', $active, shortLabel: 'nav.shortLetters', tab: true)
             . self::link('billing', $active, tab: true)
-            . '<button type="button" data-workspace-more aria-haspopup="dialog" aria-controls="workspace-more" aria-label="' . InterfaceText::html('common.more') . '"'
+            . '<button type="button" data-workspace-more aria-haspopup="dialog" aria-controls="workspace-more" aria-expanded="false" aria-label="' . InterfaceText::html('nav.accountMenu') . '"'
             . (!in_array($active, ['overview', 'studio', 'letters', 'billing', 'tokens', 'payments'], true) ? ' data-current="true"' : '')
-            . '>' . self::icon('more') . '<span>' . InterfaceText::html('common.more') . '</span></button>';
+            . '><span class="topbar-avatar mobile-nav-avatar" data-account-avatar aria-hidden="true">U</span><span>' . InterfaceText::html('nav.you') . '</span></button>';
     }
 
     private static function sidebar(string $active): string
     {
         $label = InterfaceText::html('nav.toggleSidebar');
+        $menuLabel = InterfaceText::html('nav.accountMenu');
         return '<aside class="workspace-sidebar"><div class="workspace-sidebar-head">' . self::brand()
             . '<button type="button" data-workspace-collapse aria-controls="workspace-sidebar-nav" aria-expanded="true" aria-label="'
             . $label . '" title="' . $label . '">' . self::icon('sidebar') . '</button></div>'
-            . self::groupedNavigation($active, false) . '</aside>';
+            . self::groupedNavigation($active, false)
+            . '<div class="workspace-account topbar-user account-menu">'
+            . '<div class="account-menu-panel hidden" id="account-menu-panel" role="menu" aria-label="' . $menuLabel . '">'
+            . self::accountIdentity(true) . '<div class="account-commands" role="none">' . self::accountCommands($active, true) . '</div>' . self::accountUsage(true) . '</div>'
+            . '<button type="button" class="account-menu-toggle workspace-account-toggle" id="account-menu-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu-panel" aria-label="' . $menuLabel . '" title="' . $menuLabel . '">'
+            . '<span class="topbar-avatar" id="topbar-avatar">U</span><span class="workspace-account-copy"><strong data-account-first-name>'
+            . InterfaceText::html('nav.account') . '</strong><small data-account-plan>' . InterfaceText::html('nav.freePlan') . '</small></span>'
+            . self::icon('chevrons') . '</button></div></aside>';
     }
 
     private static function groupedNavigation(string $active, bool $secondaryOnly = true): string
@@ -162,6 +226,8 @@ final class WorkspaceShell
         $markup = '<nav class="workspace-destinations"' . ($secondaryOnly ? '' : ' id="workspace-sidebar-nav"')
             . ' aria-label="' . InterfaceText::html($secondaryOnly ? 'common.more' : 'nav.workspace') . '">';
         foreach (Navigation::WORKSPACE_GROUPS as $label => $links) {
+            // Profile and Support live in the account menu; K-Store stays one click away.
+            if (!$secondaryOnly && $label === 'nav.account') $links = ['billing'];
             if ($secondaryOnly) $links = array_diff($links, ['overview', 'studio', 'letters', 'billing']);
             if ($links === []) continue;
             $markup .= '<section><h2>' . InterfaceText::html($label) . '</h2>';
@@ -292,9 +358,17 @@ HTML;
     public static function mobileNavigation(string $file): string
     {
         $active = Navigation::workspaceActive($file);
+        [$mochiPath, $mochiLabel, $mochiIcon] = Navigation::WORKSPACE['mochi'];
         return '<nav class="mobile-product-nav" aria-label="' . InterfaceText::html('nav.workspace') . '">' . self::primaryNavigation($active) . '</nav>'
-            . '<dialog class="workspace-more" id="workspace-more" aria-labelledby="workspace-more-title"><header><h2 id="workspace-more-title">'
-            . InterfaceText::html('common.more') . '</h2><button type="button" class="btn btn-secondary" data-workspace-more-close autofocus>'
-            . InterfaceText::html('common.close') . '</button></header>' . self::groupedNavigation($active) . '</dialog>';
+            . '<dialog class="workspace-more account-sheet" id="workspace-more" aria-labelledby="workspace-more-title"><header><h2 id="workspace-more-title">'
+            . InterfaceText::html('nav.account') . '</h2><button type="button" class="account-sheet-close" data-workspace-more-close autofocus aria-label="'
+            . InterfaceText::html('common.close') . '" title="' . InterfaceText::html('common.close') . '">' . self::icon('close') . '</button></header>'
+            . '<div class="account-commands">'
+            . '<a class="account-sheet-identity" href="/profile">' . self::accountIdentity(false) . self::icon('chevron') . '</a>'
+            . '<nav class="account-sheet-group" aria-label="' . InterfaceText::html('nav.workspace') . '">'
+            . '<a class="account-sheet-item" href="' . $mochiPath . '" data-mochi-room-link' . ($active === 'mochi' ? ' aria-current="page"' : '') . '>'
+            . self::icon($mochiIcon) . '<span>' . InterfaceText::html($mochiLabel) . '</span></a></nav>'
+            . '<div class="account-sheet-group">' . self::accountCommands($active, false) . '</div></div>'
+            . self::accountUsage(false) . '</dialog>';
     }
 }

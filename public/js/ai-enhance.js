@@ -453,6 +453,7 @@ window.ReGenAI = (() => {
             ${ReGenIcons.icon('edit')}<span class="desk-command-copy"><strong class="button-label">${ReGenText.get('studio.aiRefineAction')}</strong><small>${ReGenText.get('studio.aiRefineHint')}</small></span>
           </button>
       </div></div>
+      <p class="ai-desk-unavailable">${ZeekeSafe.attr(ReGenText.get('studio.aiDeskOff'))}</p>
       <p class="ai-section-status" role="status"></p>
       <div class="ai-section-result hidden" id="${resultId}" role="region" aria-labelledby="${resultTitleId}">
         <div class="ai-result-head">
@@ -483,7 +484,9 @@ window.ReGenAI = (() => {
     if ((!SUPPORTED.has(section) && !window.ReGenAssist?.supported.has(section)) || root.querySelector('.ai-section-assist')) return;
     const body = root.querySelector('.form-body');
     if (!body) return;
-    body.prepend(createCard(root, section));
+    // Every section shows the desk in the same place: after the writing guide,
+    // outside the section's form card, so single-field and list sections match.
+    body.before(createCard(root, section));
     loadStatus();
   }
 

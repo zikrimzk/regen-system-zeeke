@@ -78,6 +78,12 @@ final class MochiDocumentActions
         $confirmation = $revision || ($recordRevision && !isset($draft['fields']['company'])) ? ''
             : match ($section) { 'experience'=>'company', 'references'=>'reference', default=>'' };
         $previous = $revision ? MochiSavedContext::current($current, $revision['path']) : $current;
+        $alreadyPresent = [];
+        if ($section === 'skills' && !$revision && !$recordRevision && is_array($current)) {
+            [$newSkills, $alreadyPresent] = self::newSkills($current, $draft['fields']);
+            // Keep the full list on the card when nothing is new, so the duplicate notice has context.
+            if ($newSkills) $draft['fields'] = $newSkills;
+        }
         unset($draft['revision'],$draft['recordRevision'],$draft['updateEducationDates'],$draft['newLetter']);
         $review = $draft + [
             'documentId'=>(int)($document['id'] ?? 0),
@@ -89,7 +95,8 @@ final class MochiDocumentActions
             'mode'=>$updateEducationDates ? 'updateEducationDates' : (($revision || $recordRevision) ? 'replace'
                 : (in_array($section, ['summary','letter'], true) ? ($current === '' ? 'fill' : 'replace') : 'add')),
         ];
-        if ($newLetter) return array_replace($review, ['mode'=>'newLetter','url'=>'/cover-letters?new=1','expiresAt'=>time()+self::TTL]);
+        if ($alreadyPresent) $review['alreadyPresent'] = $alreadyPresent;
+        if ($newLetter) return array_replace($review,['mode'=>'newLetter','url'=>'/cover-letters?new=1','expiresAt'=>time()+self::TTL]);
         if (!$document) return $review + ['reason'=>$letter ? 'choose_letter' : 'no_resume'];
         if (!$letter && !$this->resumeAccess()) return $review + ['reason'=>'access'];
         $entryFields = $educationEntries === null ? null : array_column($educationEntries,'fields');
@@ -217,6 +224,53 @@ final class MochiDocumentActions
     private function resumeAccess(): bool
     {
         return (new FeaturePolicy($this->db))->all()['resume_editor']['available'];
+    }
+
+    /**
+     * Splits proposed skills into new ones and ones the resume already lists under any group.
+     * Names compare by their standard form, so "problem solving" matches a saved "Problem-Solving".
+     * @return array{array<string,string>, list<string>}
+     */
+    private static function newSkills(array $current, array $fields): array
+    {
+        $standard = static fn(string $skill): string => mb_strtolower(MochiResumeIntake::skill($skill)[0]);
+        $saved = [];
+        foreach ($current as $value) {
+            if (!is_string($value)) continue;
+            foreach (MochiDraftTerms::list(str_replace(',', "\n", $value)) as $skill) $saved[$standard($skill)] = true;
+        }
+        $fresh = [];
+        $present = [];
+        foreach ($fields as $group => $value) {
+            $keep = [];
+            foreach (MochiDraftTerms::list((string) $value) as $skill) {
+                if (isset($saved[$standard($skill)])) $present[$skill] = $skill;
+                else $keep[] = $skill;
+            }
+            if ($keep) $fresh[$group] = implode("\n", $keep);
+        }
+        return [$fresh, array_values($present)];
+    }
+
+    /** Tells the candidate which proposed skills are already on the resume, in the reply language. */
+    public static function skillsReply(array $proposal, string $language): ?string
+    {
+        $present = $proposal['alreadyPresent'] ?? [];
+        if (!$present) return null;
+        $list = static function (array $items, string $and): string {
+            return count($items) > 1 ? implode(', ', array_slice($items, 0, -1)) . ' ' . $and . ' ' . end($items) : (string) reset($items);
+        };
+        $added = ($proposal['reason'] ?? '') === 'duplicate' ? [] : array_values(array_unique(array_merge(
+            ...array_map(static fn($value): array => MochiDraftTerms::list((string) $value), array_values($proposal['fields']))
+        )));
+        if ($language === 'en') {
+            $known = $list($present, 'and') . (count($present) > 1 ? ' are' : ' is') . ' already in your Skills';
+            return $added ? 'I can see ' . $known . ', so I only prepared ' . $list($added, 'and') . ' for you to review.'
+                : $known . '. There is nothing new to add.';
+        }
+        $known = $list($present, 'dan') . ' sudah ada dalam Kemahiran anda';
+        return $added ? 'Saya nampak ' . $known . ', jadi saya hanya sediakan ' . $list($added, 'dan') . ' untuk anda semak.'
+            : ucfirst($known) . '. Tiada yang baharu untuk ditambah.';
     }
 
     private static function current(?array $document, string $section): mixed

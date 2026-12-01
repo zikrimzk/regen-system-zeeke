@@ -1,6 +1,6 @@
 (() => {
   const template = new URLSearchParams(window.location.search).get('template');
-  if (['classic','modern','minimal','heritage','essential','graduate','executive','editorial','precision','horizon','signature','atlas','meridian','keystone','counsel','impact'].includes(template)) {
+  if (['classic','modern','minimal','heritage','essential','graduate','executive','editorial','precision','horizon','signature','atlas','meridian','keystone','counsel','impact','clarity','cascade','pinnacle','vertex'].includes(template)) {
     try { sessionStorage.setItem('regen:onboarding-template', template); } catch {}
   }
 })();

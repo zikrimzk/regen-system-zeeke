@@ -47,7 +47,7 @@ const SkillsSection = (() => {
         <div class="skills-form">
           ${groups.map(({ id, label, examples, key }) => `
             <details class="skill-category skill-group" data-group="${key}" ${key === 'technical' ? 'open' : ''}>
-              <summary class="skill-group-summary"><span>${label}</span><span class="skill-count"></span>${ReGenIcons.icon('arrowDown')}</summary>
+              <summary class="skill-group-summary"><span>${label}</span><span class="skill-count"></span>${ReGenIcons.icon('chevronDown')}</summary>
               ${editor(id, key === 'language' ? 'e.g. English (Fluent)' : `e.g. ${examples[0]}`, examples)}
             </details>`).join('')}
           <div id="custom-skills-list" class="skills-form"></div>

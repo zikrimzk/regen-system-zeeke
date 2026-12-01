@@ -15,39 +15,26 @@ final class TemplateCatalog
     {
 
         $all = [
-
-            ['id'=>'classic','name'=>'Classic','tier'=>'basic','fontKey'=>'garamond','description'=>'A traditional centred masthead, fine rules and elegant book typography.','recommendedFor'=>'General and corporate applications','accent'=>'#283342','font'=>'EB Garamond','style'=>'classic','photo'=>false],
-
-            ['id'=>'modern','name'=>'Modern','tier'=>'basic','fontKey'=>'sans','description'=>'A clean left masthead, open headings and a crisp typographic hierarchy.','recommendedFor'=>'Business and technology','accent'=>'#24516a','font'=>'Inter','style'=>'modern','photo'=>false],
-
-            ['id'=>'minimal','name'=>'Minimal','tier'=>'basic','fontKey'=>'lato','description'=>'Quiet, carefully spaced typography without decorative lines.','recommendedFor'=>'Concise, focused applications','accent'=>'#333333','font'=>'Lato','style'=>'minimal','photo'=>false],
-
-            ['id'=>'heritage','name'=>'Heritage','tier'=>'basic','fontKey'=>'serif','description'=>'A formal serif document with centred section labels and fine top rules.','recommendedFor'=>'Established professions','accent'=>'#334b40','font'=>'DejaVu Serif','style'=>'heritage','photo'=>false],
-
-            ['id'=>'essential','name'=>'Essential','tier'=>'basic','fontKey'=>'source','description'=>'A balanced portrait masthead with clean rules and an open reading column.','recommendedFor'=>'Applications that request a photo','accent'=>'#303943','font'=>'Source Sans 3','style'=>'essential','photo'=>true],
-
-            ['id'=>'graduate','name'=>'Graduate','tier'=>'basic','fontKey'=>'sans','description'=>'An academic masthead with education and projects brought forward.','recommendedFor'=>'Students and early careers','accent'=>'#255b58','font'=>'Inter','style'=>'graduate','photo'=>false],
-
-            ['id'=>'executive','name'=>'Executive','tier'=>'premium','fontKey'=>'baskerville','description'=>'An authoritative serif masthead, generous hierarchy and discreet rules.','recommendedFor'=>'Leadership and management','accent'=>'#283b4b','font'=>'Libre Baskerville','style'=>'executive','photo'=>false],
-
-            ['id'=>'editorial','name'=>'Editorial','tier'=>'premium','fontKey'=>'garamond','description'=>'A publication-inspired masthead and elegant, open section headings.','recommendedFor'=>'Writing and communications','accent'=>'#663d35','font'=>'EB Garamond','style'=>'editorial','photo'=>false],
-
-            ['id'=>'precision','name'=>'Precision','tier'=>'premium','fontKey'=>'source','description'=>'A disciplined uppercase masthead and fine section rules.','recommendedFor'=>'Technical and analytical roles','accent'=>'#344754','font'=>'Source Sans 3','style'=>'precision','photo'=>false],
-
-            ['id'=>'horizon','name'=>'Horizon','tier'=>'premium','fontKey'=>'source','description'=>'An airy portrait introduction with understated headings and fine dividers.','recommendedFor'=>'Client-facing photo applications','accent'=>'#216467','font'=>'Source Sans 3','style'=>'horizon','photo'=>true],
-
-            ['id'=>'signature','name'=>'Signature','tier'=>'premium','fontKey'=>'garamond','description'=>'A distinctive serif nameplate, double rule and restrained small capitals.','recommendedFor'=>'Senior individual contributors','accent'=>'#63394c','font'=>'EB Garamond','style'=>'signature','photo'=>false],
-
-            ['id'=>'atlas','name'=>'Atlas','tier'=>'premium','fontKey'=>'lato','description'=>'A structured portrait masthead with a strong top rule and clear section markers.','recommendedFor'=>'Operations photo applications','accent'=>'#25576b','font'=>'Lato','style'=>'atlas','photo'=>true],
-
-            ['id'=>'meridian','name'=>'Meridian','tier'=>'premium','fontKey'=>'baskerville','description'=>'Balanced book typography with centred headings and a fine masthead rule.','recommendedFor'=>'Finance and advisory','accent'=>'#4b453b','font'=>'Libre Baskerville','style'=>'meridian','photo'=>false],
-
-            ['id'=>'keystone','name'=>'Keystone','tier'=>'premium','fontKey'=>'source','description'=>'Strong role titles, precise rules and generous room for technical detail.','recommendedFor'=>'Engineering and specialist roles','accent'=>'#31534d','font'=>'Source Sans 3','style'=>'keystone','photo'=>false],
-
-            ['id'=>'counsel','name'=>'Counsel','tier'=>'premium','fontKey'=>'serif','description'=>'A formal centred masthead with finely framed section headings.','recommendedFor'=>'Legal and public-sector applications','accent'=>'#353b4b','font'=>'DejaVu Serif','style'=>'counsel','photo'=>false],
-
-            ['id'=>'impact','name'=>'Impact','tier'=>'premium','fontKey'=>'sans','description'=>'A confident portrait masthead and bold section rules with clear role hierarchy.','recommendedFor'=>'Commercial photo applications','accent'=>'#4b434d','font'=>'Inter','style'=>'impact','photo'=>true],
-
+            ['id'=>'classic','name'=>'Classic','tier'=>'basic','fontKey'=>'garamond','description'=>'A centred book-style masthead, spaced capitals and fine rules in the tradition of a printed CV.','recommendedFor'=>'General and corporate applications','accent'=>'#283342','font'=>'EB Garamond','style'=>'classic','photo'=>false,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'modern','name'=>'Modern','tier'=>'basic','fontKey'=>'sans','description'=>'Name on the left and contact details on the right, with short colour bars under each heading.','recommendedFor'=>'Business and technology','accent'=>'#1f5a7a','font'=>'Inter','style'=>'modern','photo'=>false,'layout'=>'split','dates'=>'right'],
+            ['id'=>'minimal','name'=>'Minimal','tier'=>'basic','fontKey'=>'lato','description'=>'Section names sit in a quiet left column, leaving one clean column for your experience.','recommendedFor'=>'Concise, focused applications','accent'=>'#3d3d3d','font'=>'Lato','style'=>'minimal','photo'=>false,'layout'=>'side','dates'=>'right'],
+            ['id'=>'heritage','name'=>'Heritage','tier'=>'basic','fontKey'=>'serif','description'=>'A formal serif masthead with centred headings framed by fine rules.','recommendedFor'=>'Established professions','accent'=>'#2f4a3d','font'=>'DejaVu Serif','style'=>'heritage','photo'=>false,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'essential','name'=>'Essential','tier'=>'basic','fontKey'=>'source','description'=>'A portrait introduction with soft tinted heading bands that keep each section easy to find.','recommendedFor'=>'Applications that request a photo','accent'=>'#2b4a6b','font'=>'Source Sans 3','style'=>'essential','photo'=>true,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'graduate','name'=>'Graduate','tier'=>'basic','fontKey'=>'sans','description'=>'A centred academic masthead that puts education and projects first, with skills on compact lines.','recommendedFor'=>'Students and early careers','accent'=>'#1d6b63','font'=>'Inter','style'=>'graduate','photo'=>false,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'clarity','name'=>'Clarity','tier'=>'basic','fontKey'=>'source','description'=>'A coloured name, crisp ruled headings and dates on their own line for fast scanning on a phone or screen.','recommendedFor'=>'Internships and first jobs','accent'=>'#7a2e3a','font'=>'Source Sans 3','style'=>'clarity','photo'=>false,'layout'=>'stack','dates'=>'below'],
+            ['id'=>'executive','name'=>'Executive','tier'=>'premium','fontKey'=>'baskerville','description'=>'A heavy top rule, split masthead and spaced small capitals for an assured, senior presence.','recommendedFor'=>'Leadership and management','accent'=>'#1f3550','font'=>'Libre Baskerville','style'=>'executive','photo'=>false,'layout'=>'split','dates'=>'right'],
+            ['id'=>'editorial','name'=>'Editorial','tier'=>'premium','fontKey'=>'garamond','description'=>'A large literary nameplate with serif section names set in a margin column.','recommendedFor'=>'Writing and communications','accent'=>'#6b3a2e','font'=>'EB Garamond','style'=>'editorial','photo'=>false,'layout'=>'side','dates'=>'right'],
+            ['id'=>'precision','name'=>'Precision','tier'=>'premium','fontKey'=>'source','description'=>'Spaced capital headings in a narrow margin column, square bullets and a dense technical rhythm.','recommendedFor'=>'Technical and analytical roles','accent'=>'#2c3e50','font'=>'Source Sans 3','style'=>'precision','photo'=>false,'layout'=>'side','dates'=>'right'],
+            ['id'=>'horizon','name'=>'Horizon','tier'=>'premium','fontKey'=>'source','description'=>'A softly tinted header band with your portrait, open headings and generous spacing.','recommendedFor'=>'Client-facing photo applications','accent'=>'#1e6468','font'=>'Source Sans 3','style'=>'horizon','photo'=>true,'layout'=>'banner-tint','dates'=>'right'],
+            ['id'=>'signature','name'=>'Signature','tier'=>'premium','fontKey'=>'garamond','description'=>'A centred serif nameplate, double rule, spaced small-capital headings and dash bullets.','recommendedFor'=>'Senior individual contributors','accent'=>'#5c2e45','font'=>'EB Garamond','style'=>'signature','photo'=>false,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'atlas','name'=>'Atlas','tier'=>'premium','fontKey'=>'lato','description'=>'A strong top rule, portrait masthead and colour bars that mark each section.','recommendedFor'=>'Operations photo applications','accent'=>'#1f5670','font'=>'Lato','style'=>'atlas','photo'=>true,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'meridian','name'=>'Meridian','tier'=>'premium','fontKey'=>'baskerville','description'=>'Dates set in a left timeline column beside each role, with centred book typography.','recommendedFor'=>'Finance and advisory','accent'=>'#4a4033','font'=>'Libre Baskerville','style'=>'meridian','photo'=>false,'layout'=>'gutter','dates'=>'gutter'],
+            ['id'=>'keystone','name'=>'Keystone','tier'=>'premium','fontKey'=>'source','description'=>'A solid colour header band with white type, strong role titles and room for technical detail.','recommendedFor'=>'Engineering and specialist roles','accent'=>'#24524a','font'=>'Source Sans 3','style'=>'keystone','photo'=>false,'layout'=>'banner','dates'=>'right'],
+            ['id'=>'counsel','name'=>'Counsel','tier'=>'premium','fontKey'=>'serif','description'=>'A formal centred masthead with section names framed between double fine rules.','recommendedFor'=>'Legal and public-sector applications','accent'=>'#2f3547','font'=>'DejaVu Serif','style'=>'counsel','photo'=>false,'layout'=>'stack','dates'=>'right'],
+            ['id'=>'impact','name'=>'Impact','tier'=>'premium','fontKey'=>'sans','description'=>'A dark header band with your portrait, bold rules and a confident role hierarchy.','recommendedFor'=>'Commercial photo applications','accent'=>'#2a2530','font'=>'Inter','style'=>'impact','photo'=>true,'layout'=>'banner','dates'=>'right'],
+            ['id'=>'cascade','name'=>'Cascade','tier'=>'premium','fontKey'=>'lato','description'=>'Section names in a margin column, divided from your content by a fine colour rule.','recommendedFor'=>'Product, marketing and design','accent'=>'#2e5d8a','font'=>'Lato','style'=>'cascade','photo'=>false,'layout'=>'side-rule','dates'=>'right'],
+            ['id'=>'pinnacle','name'=>'Pinnacle','tier'=>'premium','fontKey'=>'baskerville','description'=>'A deep navy header band with serif type and spaced capital headings for senior applications.','recommendedFor'=>'Directors and senior specialists','accent'=>'#1d2b45','font'=>'Libre Baskerville','style'=>'pinnacle','photo'=>false,'layout'=>'banner','dates'=>'right'],
+            ['id'=>'vertex','name'=>'Vertex','tier'=>'premium','fontKey'=>'sans','description'=>'A modern timeline: dates in a left column, a coloured name and clean ruled headings.','recommendedFor'=>'Consulting, research and project roles','accent'=>'#5a3d8a','font'=>'Inter','style'=>'vertex','photo'=>false,'layout'=>'gutter','dates'=>'gutter'],
         ];
 
         foreach ($all as &$template) $template['recommendedOrder'] = Sanitizer::sectionOrder(self::recommendedOrder($template['id']));
@@ -64,13 +51,13 @@ final class TemplateCatalog
 
         return match ($id) {
 
-            'graduate' => ['summary','education','projects','experience','skills'],
+            'graduate','clarity' => ['summary','education','projects','experience','skills'],
 
             'heritage' => ['summary','education','experience','skills'],
 
             'precision','keystone' => ['summary','skills','experience','projects','education'],
 
-            'executive','impact' => ['summary','achievements','experience','skills','education'],
+            'executive','impact','pinnacle' => ['summary','achievements','experience','skills','education'],
 
             'editorial' => ['summary','projects','experience','education','skills'],
 

@@ -35,8 +35,10 @@
     ],
     "shortcuts": [
         {
-            "name": "My resume",
-            "url": "/dashboard",
+            "name": "K-Progress",
+            "short_name": "Progress",
+            "description": "See where your application stands",
+            "url": "/dashboard?source=shortcut",
             "icons": [
                 {
                     "src": "/img/app-icon-192.png?v=kerjayaku-k1",
@@ -45,8 +47,22 @@
             ]
         },
         {
-            "name": "Cover letters",
-            "url": "/cover-letters",
+            "name": "Resume Studio",
+            "short_name": "Resume",
+            "description": "Continue editing your resume",
+            "url": "/builder?source=shortcut",
+            "icons": [
+                {
+                    "src": "/img/app-icon-192.png?v=kerjayaku-k1",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Cover Letter Studio",
+            "short_name": "Letters",
+            "description": "Write a letter for a vacancy",
+            "url": "/cover-letters?source=shortcut",
             "icons": [
                 {
                     "src": "/img/app-icon-192.png?v=kerjayaku-k1",

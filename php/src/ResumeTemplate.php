@@ -67,9 +67,9 @@ final class ResumeTemplate
         if (!empty($resume['projects'])) {
             $parts[] = self::sectionHeader('PROJECTS', $resume['templateId']);
             foreach ($resume['projects'] as $project) {
-                $title = self::wrapText($project['title'] ?? '');
-                if (($project['type'] ?? '') !== '') $title .= ' <span class="cv-project-type">· '.self::wrapText($project['type']).'</span>';
-                $parts[] = self::entry($resume['templateId'], $title, '', '', '', self::bulletList($project['bullets'] ?? []));
+                // The project type sits on its own line: mixing bold and regular faces on one PDF line shifts the baseline.
+                $type = ($project['type'] ?? '') !== '' ? '<span class="cv-project-type">' . self::wrapText($project['type']) . '</span>' : '';
+                $parts[] = self::entry($resume['templateId'], '<strong>' . self::wrapText($project['title'] ?? '') . '</strong>', '', $type, '', self::bulletList($project['bullets'] ?? []));
 
             }
         }
@@ -125,7 +125,7 @@ final class ResumeTemplate
         foreach($resume['additional'] as $block){
             $items='';
             foreach($block['items'] as $item)$items.='<p class="cv-extra-item">'.self::wrapText($item).'</p>';
-            $sections['additional'][]='<section class="cv-extra-section">'.self::sectionHeader($block['title'],$resume['templateId'],false).$items.'</section>';
+            $sections['additional'][]='<section class="cv-section cv-extra-section"><div class="cv-section-body">'.self::sectionHeader($block['title'],$resume['templateId'],false).'<div class="cv-section-content">'.$items.'</div></div></section>';
         }
 
         $sectionStart = count($parts);
@@ -140,11 +140,11 @@ final class ResumeTemplate
             if ($blocks === []) continue;
             if($section==='additional'){$parts[]=implode("\n",$blocks);continue;}
             $heading = array_shift($blocks);
-            $parts[] = '<div class="cv-section">' . '<div class="cv-section-body">' . $heading . implode("\n", $blocks) . '</div></div>';
+            $parts[] = '<div class="cv-section cv-section-' . $section . '"><div class="cv-section-body">' . $heading . '<div class="cv-section-content">' . implode("\n", $blocks) . '</div></div></div>';
         }
         $content = implode("\n", $parts);
         $css = TemplateCatalog::css($resume['templateId'], $resume['appearance']) . DocumentStyle::appearance($resume['templateId'], $resume['appearance'], true);
-        return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resume</title><style>' . $css . '</style></head><body><main class="cv-document">' . $content . '</main></body></html>';
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resume</title><style>' . $css . '</style></head><body><main class="cv-document layout-' . TemplateCatalog::get($resume['templateId'])['layout'] . '">' . $content . '</main></body></html>';
     }
 
     /** @param array<string, mixed> $personal */
@@ -173,10 +173,11 @@ final class ResumeTemplate
         $nameClass = $length > 45 ? ' name-extra-long' : ($length > 28 ? ' name-long' : '');
         $title = trim((string) ($personal['jobTitle'] ?? ''));
         $lines = '';
-        foreach ($contacts as $line) if ($line !== []) $lines .= '<div class="cv-contact-line">'.implode('<span class="cv-contact-divider"> | </span>', $line).'</div>';
+        foreach ($contacts as $line) if ($line !== []) $lines .= '<div class="cv-contact-line">'.implode('<span class="cv-contact-divider"> &#183; </span>', $line).'</div>';
         $left = $photo !== '' && ($appearance['photoPosition'] ?? '') === 'left';
-        $identity = '<div class="cv-header-identity"><h1 class="cv-name' . $nameClass . '">' . $name . '</h1>'
-            . ($title !== '' ? '<p class="cv-title">' . self::wrapText($title) . '</p>' : '')
+        // Name and contacts are separate blocks so a design can stack them or set them side by side.
+        $identity = '<div class="cv-header-identity"><div class="cv-identity-main"><h1 class="cv-name' . $nameClass . '">' . $name . '</h1>'
+            . ($title !== '' ? '<p class="cv-title">' . self::wrapText($title) . '</p>' : '') . '</div>'
             . ($lines !== '' ? '<div class="cv-contact-lines">'.$lines.'</div>' : '') . '</div>';
         if ($photo === '') return '<div class="cv-header">'.$identity.'</div>';
         return '<div class="cv-header has-photo'.($left?' photo-left':'').'"><div class="cv-masthead">'

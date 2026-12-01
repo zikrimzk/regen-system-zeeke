@@ -83,6 +83,8 @@ trait CommerceActions
                 Http::json(['success'=>true,...(new \ReGen\PackageClaims($this->db))->claim((int)$m[1],Session::userId(),$version)]);
             }
             if ($path === '/api/store/activity' && $method === 'GET') Http::json(['success'=>true,...$store->activity(Session::userId(),(int)($_GET['page'] ?? 1)),'balance'=>$store->balance(Session::userId()),'prices'=>$pricing->all(Session::userId()),'grants'=>(new PackageAccess($this->db))->grants(Session::userId())]);
+            if ($path === '/api/store/usage' && $method === 'GET') Http::json(['success'=>true,
+                'packages'=>(new PackageAccess($this->db))->usage(Session::userId()),'balance'=>$store->balance(Session::userId())]);
             if ($path === '/api/store/prices' && $method === 'GET')Http::json(['success' => true, 'prices' => $pricing->all(Session::userId(),presentation:true), 'wallet' => (new BonusCreditService($this->db))->balance(Session::userId()),'balance'=>$store->balance(Session::userId())]);
             if ($path === '/api/store/access' && $method === 'POST') {
                 RateLimiter::enforce('feature-access', (string)Session::userId(), 30, 60);

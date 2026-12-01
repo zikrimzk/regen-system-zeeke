@@ -24,7 +24,8 @@
     trigger.setAttribute('aria-expanded', 'true');
   });
   more?.addEventListener('click', event => {
-    if (event.target === more || event.target.closest('[data-workspace-more-close]')) more.close();
+    // Backdrop, Close and in-sheet commands that open another dialog all dismiss the sheet.
+    if (event.target === more || event.target.closest('[data-workspace-more-close],[data-feedback-open]')) more.close();
   });
   more?.addEventListener('close', () => {
     trigger?.setAttribute('aria-expanded', 'false');

@@ -22,6 +22,28 @@ final class Sanitizer
         return in_array($section, self::ALLOWED_SECTIONS, true);
     }
 
+    /** A numeric setting on an exact step inside an allowed range, as a canonical string; null otherwise. */
+    private static function step(mixed $value, float $min, float $max, float $step): ?string
+    {
+        if (!is_string($value) && !is_int($value) && !is_float($value)) return null;
+        $value = trim((string) $value);
+        if (!preg_match('/^\d{1,2}(?:\.\d{1,2})?$/', $value)) return null;
+        $number = (float) $value;
+        $steps = ($number - $min) / $step;
+        if ($number < $min || $number > $max || abs($steps - round($steps)) > 1e-6) return null;
+        return rtrim(rtrim(number_format($number, 2, '.', ''), '0'), '.');
+    }
+
+    /** A custom document colour must keep at least 4.5:1 contrast on white paper. */
+    public static function readableColor(mixed $value): string
+    {
+        if (!is_string($value) || !preg_match('/^#([0-9a-f]{6})$/i', $value, $match)) return '';
+        $channel = static function (string $hex): float { $c = hexdec($hex) / 255; return $c <= .03928 ? $c / 12.92 : (($c + .055) / 1.055) ** 2.4; };
+        [$r, $g, $b] = array_map($channel, str_split($match[1], 2));
+        $luminance = .2126 * $r + .7152 * $g + .0722 * $b;
+        return 1.05 / ($luminance + .05) >= 4.5 ? strtolower($value) : '';
+    }
+
     public static function appearance(mixed $value): array
     {
         $value = is_array($value) ? $value : [];
@@ -31,20 +53,28 @@ final class Sanitizer
             'source','lato','garamond','baskerville' => $value['font'],
             default => 'template',
         };
+        $color = in_array($value['color'] ?? 'accent', ['accent','black','crimson','navy','jade','teal','plum','slate','forest','custom'], true) ? ($value['color'] ?? 'accent') : 'accent';
+        $custom = self::readableColor($value['customColor'] ?? '');
+        if ($color === 'custom' && $custom === '') $color = 'accent';
         return [
             'font' => $font,
-            'size' => in_array($value['size'] ?? '', ['10','10.5','11','11.5','12'], true) ? $value['size'] : '11',
+            'size' => self::step($value['size'] ?? '', 10, 12.5, .5) ?? '11',
             'spacing' => in_array($value['spacing'] ?? '', ['compact','balanced','comfortable'], true) ? $value['spacing'] : 'balanced',
-            'color' => in_array($value['color'] ?? '', ['accent','crimson','navy','jade'], true) ? $value['color'] : 'black',
+            'color' => $color,
+            'customColor' => $custom,
             'headerAlign' => in_array($value['headerAlign'] ?? '', ['left','center'], true) ? $value['headerAlign'] : 'template',
             'headingRule' => in_array($value['headingRule'] ?? '', ['line','none'], true) ? $value['headingRule'] : 'template',
             'letterSubject' => ($value['letterSubject'] ?? '') === 'hide' ? 'hide' : 'show',
             'letterSignoff' => ($value['letterSignoff'] ?? '') === 'regards' ? 'regards' : 'formal',
-            'margins' => in_array($value['margins'] ?? '', ['compact','balanced','generous'], true) ? $value['margins'] : 'balanced',
-            'lineHeight' => in_array($value['lineHeight'] ?? '', ['template','1.25','1.3','1.35','1.45'], true) ? $value['lineHeight'] : 'template',
-            'headingSize' => in_array($value['headingSize'] ?? '', ['template','11','12','13'], true) ? $value['headingSize'] : 'template',
-            'nameSize' => in_array($value['nameSize'] ?? '', ['template','22','26','30'], true) ? $value['nameSize'] : 'template',
+            // Legacy presets remain valid; Page setup now saves exact millimetres.
+            'margins' => in_array($value['margins'] ?? '', ['compact','balanced','generous'], true) ? $value['margins'] : (self::step($value['margins'] ?? '', 10, 25, 1) ?? 'balanced'),
+            'lineHeight' => ($value['lineHeight'] ?? '') === 'template' ? 'template' : (self::step($value['lineHeight'] ?? '', 1.15, 1.6, .05) ?? 'template'),
+            'sectionGap' => self::step($value['sectionGap'] ?? '', 4, 20, 1) ?? 'template',
+            'headingSize' => self::step($value['headingSize'] ?? '', 9, 14, .5) ?? 'template',
+            'nameSize' => self::step($value['nameSize'] ?? '', 18, 36, 1) ?? 'template',
             'headingStyle' => in_array($value['headingStyle'] ?? '', ['template','title','uppercase'], true) ? $value['headingStyle'] : 'template',
+            'bullets' => in_array($value['bullets'] ?? '', ['disc','square','dash'], true) ? $value['bullets'] : 'template',
+            'skillsLayout' => in_array($value['skillsLayout'] ?? '', ['rows','inline'], true) ? $value['skillsLayout'] : 'template',
             'dates' => ($value['dates'] ?? '') === 'inline' ? 'inline' : 'right',
             'photoShape' => ($value['photoShape'] ?? '') === 'square' ? 'square' : 'portrait',
             'photoPosition' => ($value['photoPosition'] ?? '') === 'left' ? 'left' : 'right',

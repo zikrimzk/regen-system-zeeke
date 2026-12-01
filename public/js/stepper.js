@@ -83,14 +83,15 @@ const Stepper = (() => {
   }
 
   function renderTrack() {
-    const markup = steps.map((step,index) => `<button type="button" class="step-item${index === current ? ' active' : ''}" data-idx="${index}" ${index === current ? 'aria-current="step"' : ''}><span class="step-bubble"><span class="step-num">${ReGenIcons.icon(({personal:'personal',summary:'template',education:'education',experience:'experience',projects:'skills',extracurricular:'personal',skills:'skills',achievements:'award',certifications:'award',additional:'add',references:'personal'})[step.id])}</span></span><span class="step-label">${sectionLabel(step)}</span></button>`).join('');
+    const markup = steps.map((step,index) => `<button type="button" class="step-item${index === current ? ' active' : ''}" data-idx="${index}" data-step="${step.id}" ${index === current ? 'aria-current="step"' : ''}><span class="step-bubble"><span class="step-num">${ReGenIcons.icon(({personal:'personal',summary:'summaryText',education:'education',experience:'experience',projects:'project',extracurricular:'activities',skills:'skills',achievements:'award',certifications:'certificate',additional:'add',references:'reference'})[step.id])}</span></span><span class="step-label">${sectionLabel(step)}</span></button>`).join('');
     const track = document.getElementById('stepper-track');
     track.setAttribute('role','navigation');
     track.setAttribute('aria-label', t('structure','Resume sections'));
     track.innerHTML = markup;
     const list = document.getElementById('mobile-section-list');
-    list.innerHTML = steps.map((step,index) => `<button type="button" data-idx="${index}" ${index === current ? 'aria-current="step"' : ''}><span>${String(index + 1).padStart(2,'0')}</span>${sectionLabel(step)}</button>`).join('');
+    list.innerHTML = steps.map((step,index) => `<button type="button" data-idx="${index}" data-step="${step.id}" ${index === current ? 'aria-current="step"' : ''}><span>${String(index + 1).padStart(2,'0')}</span>${sectionLabel(step)}</button>`).join('');
     [track,list].forEach(parent => parent.querySelectorAll('[data-idx]').forEach(button => button.addEventListener('click', () => navigate(Number(button.dataset.idx), false))));
+    document.dispatchEvent(new CustomEvent('regen:studio-track-rendered'));
     document.getElementById('progress-fill').style.width = `${(current + 1) / steps.length * 100}%`;
     document.getElementById('progress-label').textContent = `${String(current + 1).padStart(2,'0')} / ${steps.length} · ${sectionLabel(steps[current])}`;
     document.getElementById('mobile-section-title').textContent = sectionLabel(steps[current]);

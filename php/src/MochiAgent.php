@@ -6,7 +6,7 @@ namespace ReGen;
 final class MochiAgent
 {
     private const FIELDS = MochiCapabilities::FIELDS;
-    public const PROMPT_VERSION = '2026-11-30.1';
+    public const PROMPT_VERSION = '2026-12-01.1';
     private const REQUIRED = [
         'experience' => ['jobTitle','company','startDate','endDate'],
         'education' => ['degree','institution'],
@@ -83,6 +83,11 @@ final class MochiAgent
             'additional_categories' => array_keys(ResumeWriting::EXTRA_HEADINGS),
         ];
         if ($experience !== null) $context['matched_experience'] = $experience['fields'];
+        // Deterministic hints: canonical skill names and the candidate's own duty wording.
+        $skillHints = MochiResumeIntake::mentionedSkills($input['message']);
+        if ($skillHints !== null) $context['recognised_skills'] = $skillHints['fields'];
+        $duties = $experience === null ? MochiResumeIntake::duties($input['message']) : null;
+        if ($duties !== null) $context['described_duties'] = $duties;
         if ($site !== null) {
             $context['matched_employer_site'] = ['company'=>$site['company'],'location'=>$site['location']];
         }
@@ -149,6 +154,7 @@ PROMPT;
         $instructions .= "\nBefore asking a question, look for that answer in the latest message, earlier candidate turns and opted-in professional facts. Never ask again for a title, employer, project name, dates, target or example that is already known. If the candidate shares a named internship project, use Projects and ask what they personally built only if missing. If an item may belong under More sections, ask whether that is the right place and set section to additional with kind question. Opening a section never saves a document.\n"
             . "When adding several education records, place each record's field list in education_entries and leave fields empty. Always leave education_entries empty for other responses. Study periods for SPM are valid start and end dates for the Education entry. Do not ask for an exam date when the candidate already gave the study period. An education date may be omitted if the candidate does not remember it. When an education entry is confirmed and has a qualification and institution, offer it for review without another confirmation in chat.";
         $instructions .= "\nFor an active document task, use task_mode continue when the candidate answers or corrects a fact, new when they start a different record even within the same section, resume when they explicitly return to a suspended task, and cancel when they explicitly abandon the active task. Use none for unrelated conversation. For a task clarification, include all newly supplied supported facts in fields and name only the genuinely missing field keys in clarification_fields. Leave clarification_fields empty otherwise. Cite enough of the exact sentence to support a shared year or relative month. If the candidate supplied the year on a different turn for the same task, put that exact year wording in related_quotes. Do not invent a year.";
+        $instructions .= "\nUnderstand candidates the way an experienced Malaysian career coach would. Read through misspellings, abbreviations, slang and mixed Malay-English (jaga = handled or monitored, susun = arranged, layan = served, resign or berhenti = end date, masuk or join = start date). Interpret meaning, then write the resume version: never translate word for word. recognised_skills gives the application's standard names for skills in the latest message, such as Visual Basic 6 for VB6 and Problem-Solving for problem solving; use those exact names and classify any other named skill yourself. described_duties is the candidate's own description of their work; turn each duty into a concise past-tense bullet that starts with a strong action verb and keeps the original scope. When opted-in professional facts already contain a proposed skill, entry or point, say so plainly and propose only what is new. When the target is clear from any page, propose it immediately; the app opens the right Studio section for review. If something essential is unclear, ask one friendly, specific question instead of guessing.";
         $instructions .= "\nFor a new Experience proposal only, when actual duties are missing, you may offer up to three plausible role-based examples in suggested_bullets. These are unconfirmed. Never place them in fields or say they were performed. Use no metrics or unsupported tools, methods or leadership claims. Leave suggested_bullets empty for edits and unrelated turns.";
         $instructions .= "\nUse callable tools only when needed. For a revision, read the relevant saved passage or saved record before drafting. For a record metadata change, use its record identifier as revision_id and return only the requested non-narrative fields, quoting the user's supplied new values. Do not create a new entry for an edit. For a bullet revision use the passage identifier. If several records match, clarify the target. Use task_mode new for an explicitly requested new cover letter. Include company, role, job_description and company_details if the candidate supplied them, using their wording and citing it. Prepare confirmed application details even if the body needs more evidence. For an explicit metadata update to the selected saved letter, return only the requested fields. Product help describes current routes and cannot inspect transactions, logs or account information. When asked to report an issue, prepare a ticket draft if supported. Ground it in the user's supplied symptoms and never claim submission. Do not send contact details or secrets to a tool.";
         try {

@@ -460,8 +460,20 @@ trait AuthActions
             'user' => $user,
             'userName' => (string) ($_SESSION['userName'] ?? ''),
             'avatarUrl' => $this->resumes->accountPhoto(Session::userId()) !== '' ? '/api/profile/photo' : '',
+            'packageName' => $this->activePackageName(Session::userId()),
             'csrfToken' => Session::csrfToken(),
         ]);
+    }
+
+    /** The sidebar account row only labels the plan; a lookup failure must not break sign-in state. */
+    private function activePackageName(int $userId): ?string
+    {
+        try {
+            return (new \ReGen\PackageAccess(\ReGen\Database::connection()))->activePackageName($userId);
+        } catch (\Throwable $error) {
+            \ReGen\ErrorReporter::report($error, 'auth.package_name');
+            return null;
+        }
     }
 
     private function googleLoginUri(): string

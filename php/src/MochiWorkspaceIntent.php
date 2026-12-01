@@ -37,6 +37,7 @@ final class MochiWorkspaceIntent
         if ($action && count($matches) === 1) return $matches[0];
         if ($review && !$matches && !$ambiguous) return 'review';
         if ($matches === ['projects'] && preg_match('/\b(?:built|build|creat\w*|develop\w*|made|bina|buat|cipta|called|named|nama)\b/iu', $message)) return 'projects';
+        if ($matches === ['skills'] && MochiResumeIntake::mentionedSkills($message) !== null) return 'skills';
         if (!$matches && preg_match('/\b(?:(?:i\h+(?:used\h+to\h+|have\h+)?|(?:aku|saya)\h+(?:(?:pernah|dulu)\h+)?)(?:work(?:ed)?|interned|kerja|bekerja|praktikal)\h+(?:(?:at|for|with|dekat|kat|di)\h+))\S/iu', $message)) return 'experience';
         return null;
     }

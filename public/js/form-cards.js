@@ -47,7 +47,9 @@ window.FormCards = (() => {
         body.hidden = false; toggle.setAttribute('aria-expanded', 'true'); update();
       }, true);
       const tools = document.createElement('div'); tools.className = 'entry-arrange';
-      tools.innerHTML = '<span></span><button type="button" data-move="up">Move up</button><button type="button" data-move="down">Move down</button>';
+      const moveLabel = (key, fallback) => window.ReGenText?.get('studio.' + key, fallback) || fallback;
+      const moveButton = (direction, label) => `<button type="button" class="entry-move" data-move="${direction}" aria-label="${label}" title="${label}">${ReGenIcons.icon(direction === 'up' ? 'arrowUp' : 'arrowDown')}</button>`;
+      tools.innerHTML = '<span></span>' + moveButton('up', moveLabel('moveUp', 'Move up')) + moveButton('down', moveLabel('moveDown', 'Move down'));
       body.append(tools);
       tools.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
         const list = card.parentElement;

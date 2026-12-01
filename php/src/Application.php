@@ -621,6 +621,9 @@ final class Application
                         ? ['conversation'=>$stored['id'],'task'=>$agentTask['id'],'version'=>$agentTask['version']] : null;
                     $result['proposal'] = $documents->review($result['agentDraft'], $targets, $proposalKey, $userId, $taskScope);
                     if ($result['proposal']['mode'] === 'newLetter' && $navigation) $navigation['href'] = $result['proposal']['url'];
+                    $skillsReply = MochiDocumentActions::skillsReply($result['proposal'],
+                        ($profile['language'] ?? 'auto') === 'auto' ? ($input['language'] ?? 'ms') : $profile['language']);
+                    if ($skillsReply !== null) $result['reply'] = $skillsReply;
                     unset($result['agentDraft']);
                 }
             }

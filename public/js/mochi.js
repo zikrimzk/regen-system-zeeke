@@ -408,7 +408,7 @@
       supportDraft=remembered.supportDraft??null;
       taskSeal=remembered.taskSeal??null;
       retryTurn=remembered.pending;
-      message.value=remembered.composerText||'';
+      message.value=remembered.composerText||'';fitComposer();
       for (const turn of transcript) append(turn.role,turn.text,null,null,turn.action,false,false,turn.sources);
       if (latestProposal) renderAgentProposal(latestProposal,null);
       if (supportDraft) renderSupportDraft(supportDraft);
@@ -434,7 +434,7 @@
       lastPassage=null;
       history.replaceChildren();
       supportHistory.replaceChildren();
-      message.value='';
+      message.value='';fitComposer();
       if (erase) { try { sessionStorage.removeItem(memoryKey); } catch {} }
     }
     function applyState(result) {
@@ -541,7 +541,7 @@
       }
       if (latestProposal) renderAgentProposal(latestProposal,null);
       if (supportDraft) renderSupportDraft(supportDraft);
-      if (saved.pending && !message.value) message.value=saved.pending.message;
+      if (saved.pending && !message.value) {message.value=saved.pending.message;fitComposer();}
       storeConversation();
     }
     async function setMemory(enabled) {
@@ -653,7 +653,7 @@
       hideBubble();
       cancelField();
       tell('');
-      if ((next==='support')!==(view==='support')) message.value='';
+      if ((next==='support')!==(view==='support')) {message.value='';fitComposer();}
       view=next;
       if (next==='intro') {
         for (const key of ['nickname','goal','stage','tone','language']) intro.elements[key].value=profile[key];
@@ -822,6 +822,13 @@
       mode.textContent=text(proposal.reason==='duplicate' ? 'agentNoChange' : proposal.mode==='updateEducationDates' ? 'agentUpdateStudyDates'
         : previousValue || proposal.mode==='replace' ? 'agentReplace' : proposal.mode==='add' ? 'agentAdd' : 'agentFill');
       row.append(title,destination,mode);
+      if (proposal.alreadyPresent?.length) {
+        const known=document.createElement('p');
+        known.className='mochi-proposal-known';
+        known.lang='en';
+        known.textContent=text('agentAlreadyHave','Already on your resume')+': '+proposal.alreadyPresent.join(', ');
+        row.append(known);
+      }
 
       const entries=proposal.entries ?? [proposal];
       for (const entry of entries) {
@@ -1099,7 +1106,7 @@
       cancelField();
       const previousRequest=retryTurn?.requestId;
       retryTurn=null;
-      message.value='';
+      message.value='';fitComposer();
       tell('');
       if (!retry) append('user',text,null,null,null,supporting,true);
       if (!supporting&&/^(?:(?:mochi[, ]+)?(?:go to sleep|sleep now|good night|tidur dulu)(?:[, ]+mochi)?)[.! ]*$/i.test(text)) {
@@ -1198,7 +1205,7 @@
         if (Object.hasOwn(result,'conversation')) savedConversation=result.conversation;
         if (Object.hasOwn(result,'taskSeal')) taskSeal=result.taskSeal;
         if (result.reason==='conversation_changed'||result.reason==='request_conflict') {
-          message.value=text;
+          message.value=text;fitComposer();
           tell(window.ReGenText.get('mochi.memoryChanged'));
           recoveredRequest=null;
           void refresh();
@@ -1522,6 +1529,18 @@
     message.addEventListener('keydown',event=>{
       if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing) {event.preventDefault();composer.requestSubmit();}
     });
+    // The composer grows with the message up to a few lines, then scrolls; sending returns it to one line.
+    function fitComposer() {
+      if (!message) return;
+      // An empty composer returns to its one-line size; a long placeholder must not stretch it.
+      if (!message.value) {message.style.height='';message.style.overflowY='hidden';return;}
+      message.style.height='auto';
+      const limit=parseFloat(getComputedStyle(message).maxHeight)||140;
+      message.style.height=Math.min(message.scrollHeight,limit)+'px';
+      message.style.overflowY=message.scrollHeight>limit?'auto':'hidden';
+    }
+    message.addEventListener('input',fitComposer);
+    window.addEventListener('resize',fitComposer,{passive:true});
     panel.addEventListener('keydown',event=>{
       if(event.key==='Escape' && !event.defaultPrevented){
         event.preventDefault();event.stopPropagation();

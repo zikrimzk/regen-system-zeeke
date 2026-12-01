@@ -22,3 +22,6 @@ storage/
 /docs/kerjayaku/phase-*/verification/
 /docs/kerjayaku/phase-*/evidence/
 /docs/kerjaya/phase-02d/screenshots/
+
+# Purchased YNEX admin template source (licensed, large). Only the files admin uses are copied into public/admin-ui/.
+/assets/admin-template/

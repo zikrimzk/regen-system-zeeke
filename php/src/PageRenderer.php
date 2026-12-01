@@ -124,13 +124,15 @@ final class PageRenderer
                 }
                 $html = preg_replace_callback('/\{\{icon\.([a-z]+)\}\}/', static fn(array $match): string => WorkspaceShell::icon($match[1]), $html) ?? $html;
                 $html = preg_replace_callback('/\{\{i18n\.([A-Za-z0-9.]+)\}\}/', static fn(array $match): string => InterfaceText::html($match[1], $language), $html) ?? $html;
-                if (!empty($studio)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/editor-workbench.css"><script src="/js/studio-focus.js" defer></script></head>', $html);
+                if (!empty($studio)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/editor-workbench.css"><script src="/js/studio-focus.js" defer></script><script src="/js/studio-overflow.js" defer></script>'
+                    . ($file === 'builder.html' ? '<script src="/js/studio-progress.js" defer></script>' : '') . '</head>', $html);
                 if ($file === 'dashboard.html') $html = str_replace('</head>', '<link rel="stylesheet" href="/css/workspace-overview.css"></head>', $html);
                 if (in_array($file, ['store.html', 'token-activity.html', 'payments.html'], true)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/k-store.css"></head>', $html);
                 if (isset($destination)) $html = str_replace('</head>', '<link rel="stylesheet" href="/css/workspace-material.css"></head>', $html);
                 if (isset($destination) || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'reset-password.html'], true)) {
                     $html = str_replace('<body class="', '<body class="candidate-ui ', $html);
-                    $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-ui.css"></head>', $html);
+                    $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-ui.css"><link rel="stylesheet" href="/css/experience.css"></head>', $html);
+                    if ($file === 'dashboard.html') $html = str_replace('</head>', '<link rel="stylesheet" href="/css/k-progress.css"></head>', $html);
                 }
                 Http::html(self::versionAssets($root, strtr($html, $replacements)), $status);
             }

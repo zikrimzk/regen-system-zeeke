@@ -6,124 +6,198 @@ document.addEventListener('DOMContentLoaded', () => {
   const t = ReGenText.get;
   const {safe, number} = ReGenCommerce;
   const icon = ReGenIcons.icon;
-  const dateFormat = new Intl.DateTimeFormat(ReGenText.locale, {
-    timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short',
-  });
-  const percentFormat = new Intl.NumberFormat(ReGenText.locale, {style:'percent'});
-  let revision = 0, identityRevision = 0, timer, signature, focusBefore, previewRevision;
-  let coverAccess;
+  const dateFormat = new Intl.DateTimeFormat(ReGenText.locale, {timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short'});
+  const percentFormat = new Intl.NumberFormat(ReGenText.locale, {style: 'percent'});
+  let revision = 0, identityRevision = 0, timer, signature, focusBefore, previewRevision, coverAccess, firstPaint = true;
 
-  function resumeUrl(id, section) {
-    return '/builder?id=' + encodeURIComponent(id) + (section ? '&section=' + encodeURIComponent(section) : '');
-  }
+  const fill = (key, values) => Object.entries(values).reduce((text, [name, value]) => text.replace('{' + name + '}', () => value), t(key));
+  const sectionName = section => t('section.' + section.id, section.label);
+  const checkKey = check => check.label.replaceAll(/[^A-Za-z]/g, '');
+  const resumeUrl = (id, section) => '/builder?id=' + encodeURIComponent(id) + (section ? '&section=' + encodeURIComponent(section) : '');
+  const enter = order => firstPaint ? ` data-kx-enter style="--kx-order:${order}"` : '';
 
-  function action(path, label, name, primary = false) {
-    return `<a class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" href="${path}" data-price-base="${safe(label)}">${icon(name)}${safe(label)}</a>`;
-  }
-
-  function savedAt(value) {
+  function savedAt(value, key = 'progress.lastSaved') {
     const date = Api.parseDate(value);
     if (!date) return '';
-    return `<time datetime="${date.toISOString()}">${safe(t('progress.lastSaved').replace('{date}', () => dateFormat.format(date)))}</time>`;
+    return `<time datetime="${date.toISOString()}">${safe(t(key).replace('{date}', () => dateFormat.format(date)))}</time>`;
   }
 
-  function renderChecklist(profile, expanded, group) {
-    return `<details class="overview-section-details" id="progress-checklist"${expanded ? ' open' : ''}>
-      <summary id="progress-section-summary">${safe(t('overview.sectionList'))}</summary>
-      <button class="progress-link progress-reset" type="button" id="progress-show-all"${group ? '' : ' hidden'}>${safe(t('progress.showAll'))}</button>
-      <ul class="overview-milestones">${profile.sections.map(section => `
-        <li data-group="${section.optional ? 'optional' : 'core'}"${group && group !== (section.optional ? 'optional' : 'core') ? ' hidden' : ''}><a data-state="${section.complete ? 'done' : 'pending'}" href="${resumeUrl(profile.id, section.id)}">
-          ${icon(section.complete ? 'check' : 'circle')}
-          <span>${safe(t('section.' + section.id, section.label))}</span>
-          <small>${safe(t(section.complete ? 'overview.complete' : section.optional ? 'common.optional' : 'overview.incomplete'))}</small>
-        </a></li>`).join('')}</ul>
-    </details>`;
+  /* Career journey: stages built only from real signals (sections, review, letters).
+     Stage 1 fills with required sections but stays short of Stage 2 until the resume is complete. */
+  function journeyState(profile, letterCount) {
+    const required = profile ? profile.sections.filter(section => !section.optional) : [];
+    const done = required.filter(section => section.complete).length;
+    const ratio = profile ? (required.length ? done / required.length : 1) : 0;
+    const resumeReady = Boolean(profile) && ratio >= 1;
+    const score = Math.max(0, Math.min(100, Number(profile?.atsReview?.score) || 0));
+    const value = !profile ? 2 : !resumeReady ? Math.max(6, Math.round(ratio * 44)) : letterCount > 0 ? 100 : 50;
+    const next = profile && (profile.sections.find(section => !section.optional && !section.complete && section.id === profile.nextSection)
+      || profile.sections.find(section => !section.optional && !section.complete));
+    return {profile, done, total: required.length, ratio, resumeReady, score, reviewed: score > 0, letterCount, value,
+      stage: resumeReady ? 2 : 1, complete: resumeReady && letterCount > 0, next};
   }
 
-  function renderGroup(name, sections, activeGroup) {
-    const count = sections.filter(section => section.complete).length;
-    const label = t('progress.' + name + 'Sections');
-    const countLabel = t('progress.groupCount').replace('{done}', number(count)).replace('{total}', number(sections.length));
-    return `<button class="progress-group" id="progress-group-${name}" type="button" aria-controls="progress-checklist"
-      aria-pressed="${name === activeGroup}" data-progress-group="${name}">
-      <span class="progress-group-label">${safe(label)}${icon('next')}</span>
-      <span class="progress-group-count">${safe(countLabel)}</span>
-      <span class="progress-segments" aria-hidden="true">${sections.map(section => `<span${section.complete ? ' class="is-filled"' : ''}></span>`).join('')}</span>
-    </button>`;
+  function nextAction(state) {
+    const {profile, resumeReady, letterCount, next} = state;
+    if (!profile) return {href: '/templates', label: t('dashboard.choose'), name: 'template'};
+    if (!resumeReady) return {href: resumeUrl(profile.id, next?.id), label: t('kp.continueEditing'), name: 'edit'};
+    return {href: '/cover-letters?new=1', label: t(letterCount ? 'kp.journey.anotherLetter' : 'kp.journey.firstLetter'), name: 'letter'};
   }
 
-  function renderResume(profile, expanded, group) {
-    if (!profile) {
-      return `<section id="overview-next-action" class="progress-panel progress-start">
-        <h2>${safe(t('overview.startResume'))}</h2><p>${safe(t('overview.firstResumeGuide'))}</p>
-        <div class="progress-actions">${action('/templates', t('dashboard.choose'), 'template', true)}
-          <a class="progress-link" href="/resume-guide${ReGenText.locale === 'ms-MY' ? '?lang=ms' : ''}">${safe(t('progress.guideLink'))}</a>
-        </div></section>`;
-    }
-    const core = profile.sections.filter(section => !section.optional);
-    const optional = profile.sections.filter(section => section.optional);
-    const filled = profile.sections.filter(section => section.complete).length;
-    const next = core.find(section => section.id === profile.nextSection && !section.complete);
-    const reviewUrl = resumeUrl(profile.id) + '&review=1';
-    const coverage = t('overview.sectionCoverage').replace('{done}', number(filled)).replace('{total}', number(profile.sections.length));
-    const ratio = profile.sections.length ? filled / profile.sections.length : 0;
-    return `<section class="progress-panel progress-resume" aria-labelledby="progress-resume-title">
-        <div class="progress-document">
-          <span class="progress-icon">${icon('template')}</span>
-          <div><h2 id="progress-resume-title">${safe(profile.title || t('dashboard.untitled'))}</h2>${savedAt(profile.updatedAt)}</div>
-        </div>
-        <div class="progress-coverage">
-          <div class="progress-chart">
-            <div class="progress-dial" style="--progress-angle:${ratio * 360}deg" aria-hidden="true">
-              <strong>${safe(percentFormat.format(ratio))}</strong>
-            </div>
-            <div class="progress-coverage-copy">
-              <h3>${safe(t('overview.resumeProgress'))}</h3>
-              <span aria-hidden="true">${safe(coverage)}</span>
-              <progress class="sr-only" id="overview-resume-progress" aria-label="${safe(coverage)}" value="${filled}" max="${profile.sections.length}"></progress>
-            </div>
-          </div>
-          <div class="progress-group-controls">${renderGroup('core',core,group)}${renderGroup('optional',optional,group)}</div>
-        </div>
-        <div class="progress-actions" id="overview-next-action">
-          ${next ? action(resumeUrl(profile.id, next.id), t('overview.continueSection').replace('{section}', () => t('section.' + next.id, next.label)), 'edit', true)
-            : action(reviewUrl, t('overview.readyToReview'), 'check', true)}
-          <button class="btn btn-secondary" type="button" id="open-resume-preview" data-price-base="${safe(t('common.preview'))}">${icon('eye')}<span>${safe(t('common.preview'))}</span></button>
-          <button class="btn btn-secondary" type="button" id="download-resume" data-price-base="${safe(t('common.download'))}">${icon('download')}<span>${safe(t('common.download'))}</span></button>
-        </div>
-        <p class="progress-message" id="progress-download-status" role="status" hidden></p>
-        ${renderChecklist(profile, expanded, group)}
-      </section>`;
-  }
-
-  function renderReview(profile) {
-    if (!profile) return '';
-    const checks = (profile.atsReview?.checks || []).filter(check => check.status === 'improve');
-    const reviewUrl = resumeUrl(profile.id) + '&review=1';
-    const alreadyLinksToReview = !profile.sections.some(section => !section.optional && !section.complete);
-    return `<section class="progress-panel progress-review" aria-labelledby="overview-review-title">
-      <div class="progress-review-heading"><span class="progress-icon" aria-hidden="true">${icon('check')}</span>
-        <h2 id="overview-review-title">${safe(t('overview.reviewSuggestions'))}</h2></div>
-      ${checks.length ? `<ul>${checks.slice(0, 3).map(check => `<li>${safe(t('overview.review.' + check.label.replaceAll(/[^A-Za-z]/g, ''), check.label))}</li>`).join('')}</ul>`
-        : `<p>${safe(t('progress.reviewComplete'))}</p>`}
-      ${!alreadyLinksToReview ? `<a class="progress-link" href="${reviewUrl}">${safe(t('dashboard.reviewOpen'))}${icon('arrowRight')}</a>` : ''}
+  /* Left: who you are and where your document stands. */
+  function renderProfile(state) {
+    const {profile, done, total, score, letterCount} = state;
+    const stat = (value, label) => `<div><strong>${safe(value)}</strong><span>${safe(label)}</span></div>`;
+    return `<section class="kb-card kb-profile" aria-label="${safe(t('kb.profile'))}"${enter(0)}>
+      <div class="kb-portrait"><span class="topbar-avatar kb-avatar" data-account-avatar aria-hidden="true">U</span></div>
+      <div class="kb-stats">
+        ${stat(profile ? `${number(done)}/${number(total)}` : '0', t('kb.statSections'))}
+        ${stat(profile && score ? percentFormat.format(score / 100) : '–', t('kb.statWriting'))}
+        ${stat(number(letterCount), t('kb.statLetters'))}
+      </div>
     </section>`;
   }
 
-  function renderLetters(count, letters) {
-    return `<section class="progress-panel progress-letters" aria-labelledby="progress-letters-title">
-      <div class="progress-letters-header">
-        <h2 id="progress-letters-title">${safe(t('overview.letterCount'))}</h2>
-        <strong aria-label="${safe(number(count) + ' ' + t('overview.letterCount'))}">${safe(number(count))}</strong>
+  function renderDocument(state) {
+    const {profile} = state;
+    if (!profile) {
+      return `<section class="kb-card kb-document"${enter(1)}>
+        <h2 class="kb-name" data-account-name>${safe(t('nav.account'))}</h2>
+        <p class="kb-muted">${safe(t('overview.firstResumeGuide'))}</p>
+        <a class="kp-text-link" href="/resume-guide${ReGenText.locale === 'ms-MY' ? '?lang=ms' : ''}">${safe(t('progress.guideLink'))}</a>
+      </section>`;
+    }
+    const template = profile.template || {};
+    return `<section class="kb-card kb-document" aria-labelledby="kb-document-title"${enter(1)}>
+      <h2 class="kb-name" data-account-name>${safe(t('nav.account'))}</h2>
+      <p class="kb-muted">${template.name ? safe(fill('kp.designName', {name: template.name})) : safe(t('overview.resumeDocument'))}</p>
+      <div class="kb-file">
+        <a class="kb-file-name" id="kb-document-title" href="${resumeUrl(profile.id)}">${icon('template')}<span>${safe(profile.title || t('dashboard.untitled'))}</span></a>
+        <button class="kb-icon-button" type="button" id="open-resume-preview" aria-label="${safe(t('common.preview'))}" title="${safe(t('common.preview'))}" data-price-base="${safe(t('common.preview'))}">${icon('eye')}</button>
+        <button class="kb-icon-button kb-icon-primary" type="button" id="download-resume" aria-label="${safe(t('common.download'))}" title="${safe(t('common.download'))}" data-price-base="${safe(t('common.download'))}">${icon('download')}</button>
       </div>
-      ${letters.length ? `<ul class="progress-letter-list">${letters.map(letter => `
-        <li><a class="overview-recent-item" href="/cover-letters?id=${encodeURIComponent(letter.id)}">
-          <span class="progress-icon">${icon('letter')}</span>
-          <span><strong>${safe(letter.role)}</strong><span>${safe(letter.company)}</span>${savedAt(letter.updated_at)}</span>
-          ${icon('next')}
-        </a></li>`).join('')}</ul>`
-        : count === 0 ? `<p>${safe(t('progress.letterEmpty'))}</p>` : ''}
-      <a class="progress-link" href="/cover-letters${count ? '' : '?new=1'}">${safe(t(count ? 'progress.letterOpen' : 'overview.letterNext'))}${icon('arrowRight')}</a>
+      ${savedAt(profile.updatedAt)}
+      <p class="progress-message" id="progress-download-status" role="status" hidden></p>
+      <div class="kb-quick">
+        <a class="kb-quick-link" href="${resumeUrl(profile.id)}">${icon('edit')}<span>${safe(t('kb.openStudio'))}</span></a>
+        <a class="kb-quick-link" href="/templates">${icon('template')}<span>${safe(t('kb.changeDesign'))}</span></a>
+      </div>
+    </section>`;
+  }
+
+  /* Up next: at most three real steps, shown like a coaching thread. */
+  function renderNext(state) {
+    const {profile, letterCount} = state;
+    const items = [];
+    if (profile) {
+      profile.sections.filter(section => !section.optional && !section.complete).slice(0, 2).forEach(section => {
+        items.push({href: resumeUrl(profile.id, section.id), label: fill('kp.planSection', {section: sectionName(section)}), detail: t('kp.planSectionHelp')});
+      });
+      if (!letterCount && state.resumeReady) items.push({href: '/cover-letters?new=1', label: t('kp.planLetter'), detail: t('kp.planLetterHelp')});
+      if (!state.reviewed && state.resumeReady) items.push({href: resumeUrl(profile.id) + '&review=1', label: t('kp.task.review'), detail: t('kb.reviewHelp')});
+    } else {
+      items.push({href: '/templates', label: t('dashboard.choose'), detail: t('kp.journey.startLede')});
+    }
+    const list = items.slice(0, 3).map((item, index) => `<li><a class="kb-bubble${index % 2 ? ' is-alt' : ''}" href="${item.href}">
+      <strong>${safe(item.label)}</strong><span>${safe(item.detail)}</span></a></li>`).join('');
+    return `<section class="kb-card kb-next" aria-labelledby="kb-next-title"${enter(2)}>
+      <h2 class="kb-title" id="kb-next-title">${icon('sparkles')}<span>${safe(t('kp.plan'))}</span></h2>
+      ${list ? `<ul class="kb-bubbles">${list}</ul>` : `<p class="kb-muted">${safe(t('kb.nothingNext'))}</p>`}
+    </section>`;
+  }
+
+  /* Middle: a dated activity timeline from saved documents (no invented events). */
+  function renderTimeline(state, letters) {
+    const {profile, letterCount} = state;
+    const events = [];
+    if (profile?.updatedAt) events.push({date: profile.updatedAt, icon: 'template', label: t('kb.eventResume'), detail: profile.title || t('dashboard.untitled'), href: resumeUrl(profile.id)});
+    letters.forEach(letter => events.push({date: letter.updated_at, icon: 'letter', label: letter.role || t('letter.new'), detail: letter.company || t('kb.eventLetter'),
+      href: '/cover-letters?id=' + encodeURIComponent(letter.id)}));
+    const dated = events.map(event => ({...event, at: Api.parseDate(event.date)})).filter(event => event.at).sort((a, b) => b.at - a.at).slice(0, 5);
+    const day = new Intl.DateTimeFormat(ReGenText.locale, {timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short'});
+    const columns = dated.map((event, index) => `<li style="--kb-row:${index}"${index === 0 ? ' data-latest="true"' : ''}>
+        <time class="kb-day" datetime="${event.at.toISOString()}">${safe(day.format(event.at))}</time>
+        <a class="kb-event" href="${event.href}">${icon(event.icon)}<span><strong>${safe(event.label)}</strong><small>${safe(event.detail)}</small></span></a>
+      </li>`).join('');
+    const empty = letterCount && !letters.length ? t('kp.lettersLocked') : t('kb.timelineEmpty');
+    return `<section class="kb-card kb-timeline" aria-labelledby="kb-timeline-title"${enter(1)}>
+      <div class="kb-card-head"><h2 class="kb-title" id="kb-timeline-title">${icon('clock')}<span>${safe(t('kb.timeline'))}</span></h2>
+        ${profile ? `<a class="kp-text-link" href="/cover-letters${letterCount ? '' : '?new=1'}">${safe(t(letterCount ? 'kp.seeAll' : 'kp.newLetter'))}</a>` : ''}</div>
+      ${columns ? `<ol class="kb-events" style="--kb-cols:${Math.max(3, dated.length)}">${columns}</ol>` : `<p class="kb-muted kb-empty">${safe(empty)}</p>`}
+    </section>`;
+  }
+
+  /* Right: one gauge for the three things that make a candidate application-ready. */
+  function renderGauge(state) {
+    const {profile, ratio, score, letterCount, value} = state;
+    const parts = [
+      {key: 'resume', share: profile ? ratio : 0, label: t('kb.gaugeResume'), shown: percentFormat.format(profile ? ratio : 0)},
+      {key: 'writing', share: score / 100, label: t('kb.gaugeWriting'), shown: score ? percentFormat.format(score / 100) : t('kb.notChecked')},
+      {key: 'letters', share: letterCount ? 1 : 0, label: t('kb.gaugeLetters'), shown: number(letterCount)},
+    ];
+    const arcs = parts.map((part, index) => `<path class="kb-arc-track" d="M14 96A82 82 0 0 1 178 96" pathLength="300" style="--kb-start:${index * 100 + 3}"/>
+      <path class="kb-arc kb-arc-${part.key}${firstPaint ? ' is-drawing' : ''}" d="M14 96A82 82 0 0 1 178 96" pathLength="300" style="--kb-start:${index * 100 + 3};--kb-length:${(94 * Math.max(0, Math.min(1, part.share))).toFixed(2)}"/>`).join('');
+    const action = nextAction(state);
+    return `<section class="kb-card kb-gauge" aria-labelledby="kb-gauge-title"${enter(2)}>
+      <h2 class="kb-title" id="kb-gauge-title"><span>${safe(t('kb.gauge'))}</span></h2>
+      <div class="kb-dial" role="img" aria-label="${safe(fill('kp.journey.progress', {value: percentFormat.format(value / 100)}))}">
+        <svg viewBox="0 0 192 104" aria-hidden="true">${arcs}</svg>
+        <strong>${safe(percentFormat.format(value / 100))}</strong><span>${safe(t('kb.journey'))}</span>
+      </div>
+      <ul class="kb-legend">${parts.map(part => `<li data-part="${part.key}"><span class="kb-swatch" aria-hidden="true"></span><span>${safe(part.label)}</span><strong>${safe(part.shown)}</strong></li>`).join('')}</ul>
+    </section>
+    <div class="kb-action" id="overview-next-action"${enter(3)}>
+      <a class="btn btn-primary kb-primary" href="${action.href}">${icon(action.name === 'letter' ? 'add' : action.name)}<span>${safe(action.label)}</span></a>
+    </div>`;
+  }
+
+  function task(label, state, meta = '') {
+    const symbol = state === 'done' ? icon('check') : state === 'current' ? '<span class="kp-task-dot"></span>' : '';
+    return `<li class="kp-task" data-state="${state}"><span class="kp-task-mark" aria-hidden="true">${symbol}</span>
+      <span class="kp-task-label">${safe(label)}<span class="sr-only"> · ${safe(t('kp.task.' + state))}</span></span>${meta ? `<span class="kp-task-meta">${safe(meta)}</span>` : ''}</li>`;
+  }
+
+  /* Bottom: the career journey, stage by stage, like a review chart across time. */
+  function renderJourney(state) {
+    const {profile, done, total, resumeReady, reviewed, letterCount, value, stage, complete} = state;
+    const headline = complete ? t('kp.journey.readyTitle') : t(stage === 1 ? 'kp.journey.stage1' : 'kp.journey.stage2');
+    const lede = complete ? t('kp.journey.readyLede') : !profile ? t('kp.journey.startLede')
+      : stage === 1 ? fill('kp.journey.stage1Lede', {left: number(total - done)}) : t('kp.journey.stage2Lede');
+    const milestone = (at, title, detail, reached) => `<li style="--kp-at:${at}%" data-reached="${reached}"><span class="kp-milestone-dot" aria-hidden="true"></span><strong>${safe(title)}</strong><small>${safe(detail)}</small></li>`;
+    const stage1 = [
+      task(t('kp.task.createResume'), profile ? 'done' : 'current'),
+      task(t('kp.task.sections'), resumeReady ? 'done' : profile ? 'current' : 'todo', profile ? `${number(done)}/${number(total)}` : ''),
+      task(t('kp.task.review'), reviewed ? 'done' : resumeReady ? 'current' : 'todo'),
+    ].join('');
+    const stage2 = [
+      task(t('kp.task.firstLetter'), letterCount ? 'done' : resumeReady ? 'current' : 'todo'),
+      task(t('kp.task.tailor'), letterCount > 1 ? 'done' : letterCount ? 'current' : 'todo', letterCount ? fill('kp.task.letterCount', {count: number(letterCount)}) : ''),
+    ].join('');
+    const stageCard = (index, title, tasks, status) => `<article class="kp-stage" data-state="${status}">
+        <header><span class="kp-stage-badge" aria-hidden="true">${status === 'done' ? icon('check') : number(index)}</span>
+          <div><h3>${safe(title)}</h3><small>${safe(t('kp.stageStatus.' + status))}</small></div></header>
+        <ul class="kp-tasks">${tasks}</ul></article>`;
+    return `<section class="kb-card kp-journey" aria-labelledby="kp-journey-title"${enter(3)}>
+      <div class="kp-journey-head">
+        <div class="kp-journey-copy">
+          <p class="kp-journey-stage">${safe(complete ? t('kp.journey.allStages') : fill('kp.journey.stageOf', {stage: number(stage), total: number(2)}))}</p>
+          <h2 id="kp-journey-title">${safe(headline)}</h2>
+          <p class="kp-journey-lede">${safe(lede)}</p>
+        </div>
+      </div>
+      <div class="kp-track" role="progressbar" aria-labelledby="kp-journey-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-valuetext="${safe(fill('kp.journey.progress', {value: percentFormat.format(value / 100)}))}">
+        <div class="kp-track-bar"><span class="${firstPaint ? 'is-drawing' : ''}" style="--kp-journey:${value}%"></span><i class="kp-here" style="--kp-journey:${value}%" aria-hidden="true"></i></div>
+        <ol class="kp-milestones">
+          ${milestone(0, t('kp.milestone.start'), t('kp.milestone.startDetail'), true)}
+          ${milestone(50, t('kp.milestone.resume'), t('kp.milestone.resumeDetail'), resumeReady)}
+          ${milestone(100, t('kp.milestone.apply'), t('kp.milestone.applyDetail'), complete)}
+        </ol>
+      </div>
+      <div class="kp-stages">
+        ${stageCard(1, t('kp.journey.stage1'), stage1, resumeReady ? 'done' : 'current')}
+        ${stageCard(2, t('kp.journey.stage2'), stage2, complete ? 'done' : resumeReady ? 'current' : 'locked')}
+      </div>
+      <p class="kp-journey-more">${icon('sparkles')}<span>${safe(t('kp.journey.more'))}</span></p>
     </section>`;
   }
 
@@ -132,44 +206,31 @@ document.addEventListener('DOMContentLoaded', () => {
     previewRevision = null;
     focusBefore = opener;
     preview.showModal();
-    await PdfPages.render(pdfPages, '/api/pdf/' + encodeURIComponent(id) + '/document', {
-      onRevision: value => { previewRevision = {id, value}; },
-    });
+    await PdfPages.render(pdfPages, '/api/pdf/' + encodeURIComponent(id) + '/document', {onRevision: value => { previewRevision = {id, value}; }});
   }
 
   function renderBoard(profile, count, letters) {
-    const expanded = home.querySelector('.overview-section-details')?.open;
-    const group = home.querySelector('[data-progress-group][aria-pressed="true"]')?.dataset.progressGroup;
     const focused = home.contains(document.activeElement) ? document.activeElement : null;
-    const focusedLink = focused?.getAttribute('href');
-    const focusedPanel = focused?.closest('.progress-panel');
-    const panelHeading = focusedPanel?.getAttribute('aria-labelledby');
-    home.innerHTML = `<div class="overview-board">${renderResume(profile, expanded, group)}${renderReview(profile)}${renderLetters(count, letters)}</div>`;
-    const matchingPanel = panelHeading ? document.getElementById(panelHeading)?.closest('.progress-panel') : home;
-    const replacement = focused?.id ? document.getElementById(focused.id) : focusedLink
-      ? Array.from(matchingPanel?.querySelectorAll('a') || []).find(link => link.getAttribute('href') === focusedLink) : null;
-    replacement?.focus({preventScroll:true});
+    const focusedId = focused?.id, focusedHref = focused?.getAttribute('href');
+    const state = journeyState(profile, count);
+    // Bento board: identity and document | activity timeline | progress gauge and next action; journey across the bottom.
+    home.innerHTML = `<div class="kb-board">
+      <div class="kb-col kb-col-left">${renderProfile(state)}${renderDocument(state)}${renderNext(state)}</div>
+      <div class="kb-col kb-col-main">${renderTimeline(state, letters)}</div>
+      <div class="kb-col kb-col-right">${renderGauge(state)}</div>
+      <div class="kb-wide">${renderJourney(state)}</div>
+    </div>`;
+    window.ZeekeAccountMenu?.refresh?.();
+    firstPaint = false;
+    (focusedId ? document.getElementById(focusedId) : focusedHref ? [...home.querySelectorAll('a')].find(link => link.getAttribute('href') === focusedHref) : null)?.focus({preventScroll: true});
     if (!profile) return;
-    const checklist = home.querySelector('.overview-section-details');
-    const reset = checklist.querySelector('#progress-show-all');
-    const filters = [...home.querySelectorAll('[data-progress-group]')];
-    const selectGroup = groupId => {
-      checklist.open = true;
-      filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.progressGroup === groupId)));
-      checklist.querySelectorAll('[data-group]').forEach(row => { row.hidden = Boolean(groupId && row.dataset.group !== groupId); });
-      reset.hidden = !groupId;
-      checklist.querySelector('summary').focus();
-    };
-    filters.forEach(button => button.addEventListener('click', () => selectGroup(button.dataset.progressGroup)));
-    reset.addEventListener('click', () => selectGroup(''));
     const open = home.querySelector('#open-resume-preview');
     open.addEventListener('click', () => openPreview(profile.id, open));
     home.querySelector('#download-resume').addEventListener('click', async event => {
-      const button = event.currentTarget;
       const status = home.querySelector('#progress-download-status');
       status.hidden = true;
       const expected = previewRevision?.id === profile.id ? previewRevision.value : '';
-      const result = await Api.downloadPdf(button, 'resume.pdf', profile.id, expected);
+      const result = await Api.downloadPdf(event.currentTarget, 'resume.pdf', profile.id, expected);
       if (!result.success && !result.handled) {
         status.textContent = result.message || t('dashboard.unavailable');
         status.hidden = false;
@@ -178,17 +239,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function renderSkeleton() {
+    home.innerHTML = `<div class="kp-board kp-skeleton" aria-hidden="true"><div class="kp-hero"></div><div class="kp-side"><div class="kp-group"></div><div class="kp-group"></div></div></div>
+      <p class="sr-only" role="status">${safe(t('dashboard.loading'))}</p>`;
+  }
+
   function renderError(result) {
     const expired = result.status === 401;
-    home.innerHTML = `<section class="progress-panel progress-start"><h2>${safe(t(expired ? 'dashboard.authExpired' : 'dashboard.unavailable'))}</h2>
-      ${expired ? action('/login', t('common.signIn'), 'arrowRight', true) :
-        `<p>${safe(t('dashboard.loadError'))}</p><button class="btn btn-primary" id="retry-load" type="button">${safe(t('common.retry'))}</button>`}</section>`;
+    home.innerHTML = `<section class="kp-hero kp-hero-start"><h2>${safe(t(expired ? 'dashboard.authExpired' : 'dashboard.unavailable'))}</h2>
+      ${expired ? `<div class="kp-hero-actions"><a class="btn btn-primary kp-primary" href="/login">${safe(t('common.signIn'))}</a></div>` :
+        `<p class="kp-hero-lede">${safe(t('dashboard.loadError'))}</p><div class="kp-hero-actions"><button class="btn btn-primary kp-primary" id="retry-load" type="button">${icon('retry')}<span>${safe(t('common.retry'))}</span></button></div>`}</section>`;
     home.querySelector('#retry-load')?.addEventListener('click', () => loadData(true));
   }
 
   async function loadData(refreshIdentity = false) {
     const id = ++revision;
-    if (!signature) home.setAttribute('aria-busy', 'true');
+    if (!signature) { home.setAttribute('aria-busy', 'true'); if (!home.querySelector('.kp-board')) renderSkeleton(); }
     if (refreshIdentity) {
       const identity = ++identityRevision;
       void Api.getMe().then(user => {

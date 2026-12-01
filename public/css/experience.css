@@ -1,0 +1,1048 @@
+/* Kerjayaku experience layer.
+   Loaded last on candidate pages (workspace and sign-in). It refines type, materials and motion
+   on top of candidate-ui.css without changing layout contracts or document paper styles. */
+
+/* Same-origin page changes cross-fade instead of flashing white (supported browsers only). */
+@view-transition { navigation: auto; }
+
+body.candidate-ui {
+  /* SF Pro on Apple devices, Inter elsewhere so Android and Windows share the same rhythm. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, "Segoe UI Variable Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  --ease-out: cubic-bezier(.22, .8, .24, 1);
+  --ease-spring: cubic-bezier(.32, 1.24, .48, 1);
+  --dur-press: 120ms;
+  --dur-quick: 180ms;
+  --dur-move: 320ms;
+  --hairline: color-mix(in srgb, var(--ui-ink) 11%, transparent);
+  --elev-1: 0 1px 2px rgb(17 17 20 / .05), 0 0 0 1px var(--hairline);
+  --elev-2: 0 1px 2px rgb(17 17 20 / .04), 0 8px 24px rgb(17 17 20 / .07), 0 0 0 1px var(--hairline);
+  --elev-3: 0 2px 6px rgb(17 17 20 / .06), 0 24px 60px rgb(17 17 20 / .16);
+  --tint-good: #0b7a4b;
+  --tint-warn: #8a5a00;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+:root[data-theme="dark"] body.candidate-ui {
+  --hairline: rgb(255 255 255 / .09);
+  --elev-1: 0 0 0 1px var(--hairline);
+  --elev-2: 0 0 0 1px var(--hairline), 0 10px 30px rgb(0 0 0 / .35);
+  --elev-3: 0 0 0 1px var(--hairline), 0 24px 60px rgb(0 0 0 / .55);
+  --tint-good: #5fd39b;
+  --tint-warn: #f0c062;
+}
+body.candidate-ui :is(h1, h2, .dash-page-title, .service-page-head h1, .settings-aside h1, .mochi-room-heading h1) {
+  font-family: var(--font-display);
+}
+
+/* Large titles, as on native apps: confident, tight, never shouting. */
+.candidate-ui :is(.dash-page-title, .service-page-head h1, .settings-aside h1, .mochi-room-heading h1) {
+  font-weight: 700;
+  letter-spacing: -.024em;
+}
+
+/* Materials: translucent chrome over content, with a hairline instead of a heavy border. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:not([data-reduce-effects]) .candidate-ui .mobile-product-nav {
+    background: color-mix(in srgb, var(--ui-chrome-solid) 74%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    backdrop-filter: blur(22px) saturate(1.8);
+  }
+}
+
+/* Press feedback: controls respond on touch-down, before any network work starts. */
+:root:not([data-reduce-effects]) .candidate-ui :is(.btn, .studio-icon, .mobile-product-nav :is(a, button), .workspace-sidebar a, .kp-row) {
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out), filter var(--dur-quick) var(--ease-out);
+}
+:root:not([data-reduce-effects]) .candidate-ui :is(.btn, .mobile-product-nav :is(a, button)):not(:disabled, [aria-disabled="true"]):active {
+  transform: scale(.97);
+}
+
+/* Focus: a soft halo plus a solid ring, visible on any surface. */
+.candidate-ui :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--ui-focus) 16%, transparent);
+}
+body.user-workspace.candidate-ui :is(input, textarea, select):focus {
+  border-color: var(--ui-focus);
+}
+:root:not([data-reduce-effects]) body.candidate-ui :is(input, textarea, select) {
+  transition: border-color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out);
+}
+
+/* Dialogs rise in; on phones they become bottom sheets with a grabber. */
+:root:not([data-reduce-effects]) .candidate-ui dialog[open] {
+  animation: kx-dialog-in var(--dur-move) var(--ease-spring);
+}
+:root:not([data-reduce-effects]) .candidate-ui dialog[open]::backdrop {
+  animation: kx-fade-in var(--dur-quick) var(--ease-out);
+}
+@keyframes kx-dialog-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes kx-fade-in { from { opacity: 0; } }
+@keyframes kx-sheet-in { from { transform: translateY(100%); } }
+
+/* Toasts slide from the edge they live on. */
+:root:not([data-reduce-effects]) .candidate-ui #toast-container > * {
+  animation: kx-dialog-in var(--dur-move) var(--ease-spring);
+}
+
+/* Menus open from their anchor. */
+:root:not([data-reduce-effects]) .candidate-ui :is(.account-menu-panel:not(.hidden), .appearance-panel:not([hidden])) {
+  transform-origin: top right;
+  animation: kx-menu-in var(--dur-quick) var(--ease-out);
+}
+@keyframes kx-menu-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+
+/* Page change: a short cross-fade with the content lifting slightly. Chrome stays put. */
+.candidate-ui .workspace-header { view-transition-name: kx-header; }
+.candidate-ui .workspace-sidebar { view-transition-name: kx-sidebar; }
+.candidate-ui .mobile-product-nav { view-transition-name: kx-tabbar; }
+::view-transition-old(root) { animation: 140ms var(--ease-out, ease-out) both kx-fade-out; }
+::view-transition-new(root) { animation: 260ms cubic-bezier(.22, .8, .24, 1) both kx-page-in; }
+@keyframes kx-fade-out { to { opacity: 0; } }
+@keyframes kx-page-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Content that a script renders after load settles in once, not on every refresh. */
+:root:not([data-reduce-effects]) .candidate-ui [data-kx-enter] {
+  animation: kx-enter 420ms var(--ease-out) both;
+  animation-delay: calc(var(--kx-order, 0) * 50ms);
+}
+@keyframes kx-enter { from { opacity: 0; transform: translateY(10px); } }
+
+@media (max-width: 640px) {
+  .candidate-ui :is(.workspace-signout-dialog, .feedback-dialog) {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  :root:not([data-reduce-effects]) .candidate-ui :is(.workspace-signout-dialog, .feedback-dialog)[open] {
+    animation: kx-sheet-in var(--dur-move) var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .candidate-ui [data-kx-enter], .candidate-ui dialog[open], .candidate-ui dialog[open]::backdrop { animation: none !important; }
+  .candidate-ui :is(.btn, .kp-row):active { transform: none !important; }
+}
+
+/* Surfaces: hairline elevation instead of heavy borders on grouped content. */
+.candidate-ui :is(.service-panel, .service-notification, .settings-card, .account-summary-card) {
+  border-color: transparent;
+  box-shadow: var(--elev-1);
+}
+
+/* Notifications: unread shows a dot in the leading margin, as in native inboxes.
+   The "Mark as read" control remains the non-visual cue. */
+.candidate-ui.service-page .service-notification.is-unread { box-shadow: var(--elev-1); }
+.candidate-ui.service-page .service-notification.is-unread::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 9px;
+  top: 30px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ui-action);
+}
+.candidate-ui.service-page .service-notification { padding-inline-start: 24px; }
+:root:not([data-reduce-effects]) .candidate-ui.service-page .service-notification {
+  transition: opacity var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
+}
+
+/* Empty states read as an invitation, not a box. */
+.candidate-ui :is(.service-empty, .service-panel:only-child) { text-wrap: balance; }
+
+/* Sidebar: selected destination carries a filled capsule; hover is quieter than selection. */
+.candidate-ui .workspace-sidebar a[aria-current="page"] { font-weight: 600; }
+
+/* Mobile tab bar: selected icon gently lifts when chosen. */
+:root:not([data-reduce-effects]) .candidate-ui .mobile-product-nav [aria-current="page"] .ui-icon {
+  animation: kx-tab-pop var(--dur-move) var(--ease-spring);
+}
+@keyframes kx-tab-pop { 40% { transform: translateY(-2px) scale(1.08); } }
+
+/* ---------- Studios ---------- */
+
+/* Write / Preview: a segmented control with a sliding thumb, shown where the studios switch views. */
+@media (max-width: 980px) {
+  body.candidate-ui.studio-workbench .studio-mode-switch {
+    position: relative;
+    align-items: center;
+    gap: 0;
+    padding: 3px;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--ui-ink) 7%, transparent);
+    isolation: isolate;
+  }
+  body.candidate-ui.studio-workbench .studio-mode-switch::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 3px auto 3px 3px;
+    width: calc(50% - 3px);
+    border-radius: 10px;
+    background: var(--ui-panel);
+    box-shadow: 0 1px 3px rgb(17 17 20 / .14), 0 0 0 .5px var(--hairline);
+  }
+  :root[data-theme="dark"] body.candidate-ui.studio-workbench .studio-mode-switch::before {
+    background: rgb(255 255 255 / .17);
+    box-shadow: 0 1px 3px rgb(0 0 0 / .3);
+    transition: transform var(--dur-move) var(--ease-spring);
+  }
+  body.candidate-ui.studio-workbench.cover-letter-page .letter-mode-switch { display: inline-flex; }
+  body.candidate-ui.studio-workbench .studio-mode-switch:has(> :last-child[aria-pressed="true"])::before { transform: translateX(100%); }
+  body.candidate-ui.studio-workbench .studio-mode-switch > .studio-icon {
+    display: inline-flex;
+    width: 46px;
+    min-width: 46px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+    color: var(--ui-muted);
+    box-shadow: none;
+  }
+  body.candidate-ui.studio-workbench .studio-mode-switch > .studio-icon[aria-pressed="true"] { color: var(--ui-ink); }
+}
+@media (max-width: 600px) {
+  /* The letter header is a seven-column grid on phones; the switch takes two columns of the tool row. */
+  .studio-workbench.cover-letter-page .letter-workbench-header .letter-mode-switch { grid-row: 2; grid-column: span 2; justify-self: center; }
+  body.candidate-ui.studio-workbench.cover-letter-page .letter-mode-switch > .studio-icon { display: inline-flex !important; width: 44px; min-width: 44px; }
+}
+
+/* Section rail: a quiet check on sections that already hold content (from saved data). */
+.studio-workbench .step-item[data-filled] .step-bubble { position: relative; }
+.studio-workbench .step-item[data-filled] .step-bubble::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--tint-good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4 10-10'/%3E%3C/svg%3E") center / 8px no-repeat;
+  box-shadow: 0 0 0 2px var(--ui-panel);
+}
+:root:not([data-reduce-effects]) .studio-workbench .step-item[data-filled] .step-bubble::after { animation: kx-badge-in var(--dur-move) var(--ease-spring); }
+@keyframes kx-badge-in { from { transform: scale(0); } }
+.studio-workbench #mobile-section-list [data-filled] > span:first-child { color: var(--tint-good); }
+.studio-workbench .step-item { transition: background-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out); }
+
+/* Save state: the dot breathes while saving and settles with a small pop when saved. */
+:root:not([data-reduce-effects]) .studio-workbench .save-indicator.is-saving .save-dot { animation: kx-breathe 900ms ease-in-out infinite; }
+:root:not([data-reduce-effects]) .studio-workbench .save-indicator.is-saved .save-dot { animation: kx-badge-in 360ms var(--ease-spring); }
+@keyframes kx-breathe { 50% { transform: scale(1.6); opacity: .55; } }
+.studio-workbench .save-dot { width: 7px; height: 7px; }
+
+/* Step changes slide the form in from the direction of travel feel; one short move, no bounce. */
+:root:not([data-reduce-effects]) .studio-workbench #step-content > * { animation: kx-enter 280ms var(--ease-out) both; }
+
+/* Studio surfaces: fields and cards share the hairline system. */
+.studio-workbench :is(.form-card, .entry-card, .writing-guide, .studio-panel) { border-color: var(--hairline); }
+.studio-workbench :is(.studio-command-bar, .workbench-header) { -webkit-font-smoothing: antialiased; }
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-workbench .studio-mode-switch::before { transition: none !important; }
+  .studio-workbench :is(.save-dot, #step-content > *, .step-bubble::after) { animation: none !important; }
+}
+
+/* ---------- Shell: sidebar, header and wordmark ---------- */
+
+/* The wordmark is a signature, not a headline. */
+.candidate-ui .workspace-sidebar .product-wordmark > svg.kerjayaku-lockup { width: 120px; }
+.candidate-ui .workspace-header .product-wordmark > svg.kerjayaku-lockup { width: 108px; }
+.candidate-ui .workbench-header .product-wordmark > svg.kerjayaku-lockup { width: 88px; }
+
+@media (min-width: 981px) {
+  .candidate-ui.user-workspace { --workspace-sidebar-width: 232px; }
+  :root[data-sidebar-compact] .candidate-ui.user-workspace { --workspace-sidebar-width: 68px; }
+  .candidate-ui .workspace-sidebar {
+    gap: var(--space-5);
+    padding: 14px 12px 20px;
+    border-inline-end: 1px solid var(--hairline);
+    background: color-mix(in srgb, var(--ui-chrome-solid) 92%, var(--ui-base));
+  }
+  .candidate-ui .workspace-sidebar-head { min-height: 44px; padding-inline: 4px 0; }
+  .candidate-ui .workspace-sidebar-head .topbar-brand { min-height: 36px; padding-inline-start: 6px; }
+  .candidate-ui .workspace-sidebar-head button { width: 32px; height: 32px; min-height: 32px; border-radius: 8px; color: var(--ui-muted); }
+  .candidate-ui .workspace-sidebar-head button svg { width: 17px; height: 17px; }
+  .candidate-ui .workspace-sidebar .workspace-destinations { gap: var(--space-5); }
+  .candidate-ui .workspace-sidebar section { gap: 2px; }
+  .candidate-ui .workspace-sidebar section h2 { margin: 0 0 4px; padding-inline: 10px; color: var(--ui-muted); font-size: .6875rem; font-weight: 600; letter-spacing: .01em; opacity: .85; }
+  .candidate-ui .workspace-sidebar section a {
+    min-height: 38px;
+    gap: 10px;
+    padding-inline: 10px;
+    border-radius: 9px;
+    color: var(--ui-ink);
+    font-size: .875rem;
+    font-weight: 500;
+  }
+  .candidate-ui .workspace-sidebar section a .ui-icon { width: 18px; height: 18px; color: var(--ui-muted); }
+  .candidate-ui .workspace-sidebar a:is([aria-current="page"], [data-current="true"]) {
+    background: color-mix(in srgb, var(--ui-action) 12%, transparent);
+    color: var(--ui-ink);
+    font-weight: 600;
+  }
+  .candidate-ui .workspace-sidebar a:is([aria-current="page"], [data-current="true"]) .ui-icon { color: var(--ui-action); }
+  .candidate-ui .workspace-header { min-height: 60px; padding-block: 8px; border-bottom-color: var(--hairline); }
+}
+
+/* ---------- Phone: feel like an installed app ---------- */
+@media (max-width: 980px) {
+  .candidate-ui .workspace-header {
+    min-height: 52px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: 6px;
+    border-bottom-color: var(--hairline);
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root:not([data-reduce-effects]) .candidate-ui .workspace-header {
+      position: sticky;
+      top: 0;
+      z-index: var(--layer-header, 100);
+      background: color-mix(in srgb, var(--ui-chrome-solid) 78%, transparent);
+      -webkit-backdrop-filter: blur(20px) saturate(1.8);
+      backdrop-filter: blur(20px) saturate(1.8);
+    }
+  }
+}
+/* No grey flash on tap, no accidental text selection on controls, no double-tap zoom delay. */
+.candidate-ui :is(a, button, label, summary, [role="button"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.candidate-ui :is(button, .btn, nav a) { -webkit-user-select: none; user-select: none; }
+html:has(body.candidate-ui) { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.candidate-ui main { overscroll-behavior-y: contain; }
+
+/* ---------- Studios: editor-grade canvas and toolbar ---------- */
+body.candidate-ui.studio-workbench { --kx-pasteboard: #e8e8eb; }
+:root[data-theme="dark"] body.candidate-ui.studio-workbench { --kx-pasteboard: #0e0e0f; }
+
+/* The page sits on a neutral pasteboard, like a design tool canvas. */
+body.candidate-ui.studio-workbench :is(.studio-preview-scroll, .letter-preview-stage, .preview-stage) { background: var(--kx-pasteboard); }
+body.candidate-ui.studio-workbench :is(.live-proof, .pdf-pages) .pdf-page canvas {
+  border-radius: 2px;
+  box-shadow: 0 0 0 .5px rgb(0 0 0 / .08), 0 2px 4px rgb(0 0 0 / .06), 0 12px 32px rgb(0 0 0 / .14);
+}
+body.candidate-ui.studio-workbench .studio-preview-header { border-bottom-color: var(--hairline); }
+
+/* More room for the page on large screens. */
+@media (min-width: 1280px) {
+  body.candidate-ui.user-workspace.builder-page .builder-layout { grid-template-columns: minmax(0, 1fr) clamp(360px, 34vw, 560px); }
+  body.candidate-ui.user-workspace.builder-page .builder-layout:is(.studio-panel-hidden, :has(.builder-left.is-final)) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Desktop toolbars name their commands; phones keep icons with accessible names. */
+@media (min-width: 1280px) {
+  body.candidate-ui.studio-workbench :is(.studio-commands, #letter-workbench-tools) > .studio-icon:not(.studio-primary) {
+    width: auto;
+    min-width: 0;
+    gap: 6px;
+    padding-inline: 10px 12px;
+  }
+  body.candidate-ui.studio-workbench :is(.studio-commands, #letter-workbench-tools) > .studio-icon > .sr-only,
+  body.candidate-ui.studio-workbench :is(.studio-commands, #letter-workbench-tools) > .studio-primary > .sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: nowrap;
+    font-size: .8125rem;
+    font-weight: 500;
+  }
+  body.candidate-ui.studio-workbench :is(.studio-commands, #letter-workbench-tools) > .studio-primary {
+    width: auto;
+    min-width: 0;
+    gap: 6px;
+    padding-inline: 12px 16px;
+    border-radius: 10px;
+  }
+  body.candidate-ui.studio-workbench :is(.studio-commands, #letter-workbench-tools) > .studio-primary > .sr-only { font-weight: 600; }
+}
+
+/* Editor column: a comfortable measure for forms. */
+body.candidate-ui.studio-workbench #step-content > * { max-width: 760px; }
+
+/* Mochi stays a companion on phones, not a cover over form fields. */
+@media (max-width: 760px) {
+  body.candidate-ui.user-workspace { --mochi-size: 64px; }
+  body.candidate-ui.studio-workbench { --mochi-size: 56px; }
+}
+
+/* Sign-in and sign-up: full-bleed on phones, like a native sign-in screen. */
+.candidate-ui .auth-header .product-wordmark > svg.kerjayaku-lockup { width: 112px; }
+.candidate-ui .auth-card-title { font-family: var(--font-display); font-weight: 700; letter-spacing: -.022em; }
+@media (max-width: 560px) {
+  body.candidate-ui.auth-journey-page .auth-body { padding-inline: 0; }
+  body.candidate-ui.auth-journey-page .auth-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-inline: 20px;
+  }
+  body.candidate-ui.auth-journey-page .auth-card-title { font-size: 2rem; line-height: 1.12; }
+  body.candidate-ui.auth-journey-page .auth-form :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 50px; border-radius: 12px; }
+  body.candidate-ui.auth-journey-page .auth-form :is(button[type="submit"], .btn-primary) { min-height: 52px; border-radius: 14px; font-size: 1.0625rem; }
+}
+
+/* ---------- Page setup: a design inspector ---------- */
+@font-face { font-family: "KX Inter"; src: url("/fonts/Inter-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KX Source"; src: url("/fonts/SourceSans3-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KX Lato"; src: url("/fonts/Lato-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KX Garamond"; src: url("/fonts/EBGaramond-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KX Baskerville"; src: url("/fonts/LibreBaskerville-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "KX Serif"; src: url("/fonts/DejaVuSerif.woff2") format("woff2"); font-display: swap; }
+
+.candidate-ui .live-appearance-dialog {
+  width: min(1180px, calc(100vw - 48px));
+  height: min(820px, 88dvh);
+  border-radius: 22px;
+  box-shadow: var(--elev-3);
+}
+.candidate-ui .live-appearance-dialog .settings-workspace { grid-template-columns: minmax(0, 1.3fr) minmax(340px, 400px); }
+.candidate-ui .live-appearance-dialog .settings-preview { background: var(--kx-pasteboard, #e8e8eb); border-inline-end: 1px solid var(--hairline); }
+:root[data-theme="dark"] .candidate-ui .live-appearance-dialog .settings-preview { background: #0e0e0f; }
+.candidate-ui .live-appearance-dialog .settings-body { padding: 0 0 24px; }
+.candidate-ui .live-appearance-dialog #save-document-settings { width: auto; padding-inline: 14px; border-radius: 10px; }
+
+.setup-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--ui-panel);
+  border-bottom: 1px solid var(--hairline);
+}
+.setup-tabs [role="tab"] {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: 600 .875rem/1 var(--font);
+  cursor: pointer;
+}
+.setup-tabs [role="tab"][aria-selected="true"] { background: color-mix(in srgb, var(--ui-ink) 8%, transparent); color: var(--ui-ink); }
+.setup-tabs [role="tab"][hidden] { display: none; }
+.setup-panel { padding: 4px 16px 0; }
+.setup-group { padding: 16px 0; border-bottom: 1px solid var(--hairline); }
+.setup-group:last-child { border-bottom: 0; }
+.setup-group > h3 { margin: 0 0 12px; color: var(--ui-ink); font: 650 .9375rem/1.3 var(--font-display); letter-spacing: -.005em; }
+.setup-group[hidden] { display: none; }
+.setup-hint { margin: 8px 0 0; color: var(--tint-warn); font-size: .8125rem; }
+.setup-hint:empty { display: none; }
+
+.setup-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.setup-swatch {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12);
+  cursor: pointer;
+}
+.setup-swatch[aria-checked="true"], .setup-swatch-custom.is-selected { box-shadow: 0 0 0 2px var(--ui-panel), 0 0 0 4px var(--ui-ink); }
+.setup-swatch-custom { display: grid; place-items: center; background: conic-gradient(#c0392b, #d4a017, #2e8b57, #1f6fb2, #7b3fa0, #c0392b); overflow: hidden; }
+.setup-swatch-custom input { width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.setup-swatch-custom:focus-within { outline: 2px solid var(--ui-focus); outline-offset: 3px; }
+
+.setup-fonts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.setup-font {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ui-fill);
+  color: var(--ui-ink);
+  text-align: start;
+  cursor: pointer;
+}
+.setup-font[aria-checked="true"] { background: color-mix(in srgb, var(--ui-action) 10%, var(--ui-panel)); box-shadow: inset 0 0 0 1.5px var(--ui-action); }
+.setup-font-sample { flex: 0 0 34px; font-size: 1.5rem; line-height: 1; text-align: center; }
+.setup-font strong { display: block; font-size: .8125rem; font-weight: 600; }
+.setup-font small { display: block; color: var(--ui-muted); font-size: .75rem; }
+.setup-font:first-child { grid-column: 1 / -1; }
+
+.setup-slider { padding: 6px 0 10px; }
+.setup-slider-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.setup-slider-head label { flex: 1; font-size: .875rem; font-weight: 500; }
+.setup-slider-head output { color: var(--ui-ink); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.setup-slider.is-design output { color: var(--ui-muted); font-weight: 500; }
+.setup-reset { min-height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ui-accent); font-size: .75rem; font-weight: 600; cursor: pointer; }
+.setup-slider.is-design .setup-reset { visibility: hidden; }
+.setup-slider input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--ui-action); background: transparent; }
+
+.setup-segment-row { display: grid; gap: 6px; padding: 6px 0 10px; }
+.setup-label { font-size: .875rem; font-weight: 500; }
+.setup-segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--ui-ink) 6%, transparent); }
+.setup-segment [role="radio"] {
+  min-height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: 500 .8125rem/1.1 var(--font);
+  cursor: pointer;
+}
+.setup-segment [role="radio"][aria-checked="true"] { background: var(--ui-panel); color: var(--ui-ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+:root[data-theme="dark"] .setup-segment [role="radio"][aria-checked="true"] { background: rgb(255 255 255 / .14); }
+.setup-panel .document-appearance-grid { display: grid; gap: 10px; }
+.setup-panel details > summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+@media (max-width: 680px) {
+  .candidate-ui .live-appearance-dialog { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .candidate-ui .live-appearance-dialog .settings-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Studio header on phones: title bar, then a full-width view switch ---------- */
+.studio-more-toggle { display: none !important; }
+@media (max-width: 600px) {
+  body.candidate-ui.studio-workbench [data-overflow-item] { display: none !important; }
+  body.candidate-ui.studio-workbench .studio-more-toggle { display: inline-flex !important; }
+  body.candidate-ui.studio-workbench .workbench-header,
+  body.candidate-ui.studio-workbench.cover-letter-page:not([data-keyboard-open="true"]) .letter-workbench-header {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px 4px;
+    padding: max(8px, env(safe-area-inset-top)) 12px 10px 8px;
+  }
+  body.candidate-ui.studio-workbench .workbench-header :is(.workbench-file-actions, .workbench-tools, .studio-commands):not([hidden]) { display: contents !important; }
+  body.candidate-ui.studio-workbench .workbench-header .workbench-identity { grid-area: 1 / 1 / 2 / 2 !important; min-width: 0; gap: 2px; }
+  body.candidate-ui.studio-workbench .workbench-header .studio-identity h1 { font-size: 1.0625rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.candidate-ui.studio-workbench .workbench-header .studio-identity > span { font-size: .75rem; }
+  body.candidate-ui.studio-workbench .workbench-header .studio-more-toggle { grid-area: 1 / 2 / 2 / 3 !important; }
+  body.candidate-ui.studio-workbench .workbench-header :is(#studio-save, #save-letter) {
+    grid-area: 1 / 3 / 2 / 4 !important;
+    width: auto !important;
+    min-width: 44px;
+    height: 40px;
+    padding-inline: 12px;
+    border-radius: 12px;
+  }
+  /* Second row: the view switch fills the width, with Sections or Saved letters beside it. */
+  body.candidate-ui.studio-workbench .workbench-header .studio-mobile-modes { grid-area: 2 / 1 / 3 / -1 !important; display: flex !important; gap: 8px; }
+  body.candidate-ui.studio-workbench .workbench-header .studio-mobile-modes .studio-mode-switch { display: inline-flex !important; flex: 1; }
+  body.candidate-ui.studio-workbench .workbench-header .letter-mode-switch { grid-area: 2 / 1 / 3 / -1 !important; justify-self: stretch; margin-inline-start: 52px; }
+  body.candidate-ui.studio-workbench .workbench-header #letter-library-toggle:not([hidden]) { grid-area: 2 / 1 / 3 / 2 !important; justify-self: start; display: inline-flex !important; }
+  body.candidate-ui.studio-workbench .workbench-header .letter-mode-switch > .studio-icon,
+  body.candidate-ui.studio-workbench .workbench-header .studio-mobile-modes .studio-mode-switch > .studio-icon { flex: 1; width: auto !important; min-width: 0; gap: 6px; }
+  body.candidate-ui.studio-workbench .workbench-header :is(.letter-mode-switch, .studio-mode-switch) > .studio-icon > .sr-only {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: nowrap; font-size: .875rem; font-weight: 600;
+  }
+}
+
+/* The More sheet */
+.studio-more-sheet {
+  width: min(560px, 100%);
+  max-width: none;
+  margin: auto auto 0;
+  padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--ui-panel, #fff);
+  color: var(--ui-ink, #1a1a1a);
+  box-shadow: var(--elev-3);
+}
+.studio-more-sheet::backdrop { background: rgb(0 0 0 / .4); }
+:root:not([data-reduce-effects]) .studio-more-sheet[open] { animation: kx-sheet-in 300ms cubic-bezier(.22, .8, .24, 1); }
+.studio-more-grabber { width: 36px; height: 5px; margin: 2px auto 10px; border-radius: 3px; background: color-mix(in srgb, var(--ui-ink, #000) 20%, transparent); }
+.studio-more-sheet ul { margin: 0; padding: 0; list-style: none; border-radius: 14px; background: var(--ui-fill, #f2f2f4); overflow: hidden; }
+.studio-more-sheet li + li button { box-shadow: inset 52px 1px 0 -51px var(--hairline); }
+.studio-more-sheet li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 500 1rem/1.2 var(--font);
+  text-align: start;
+  cursor: pointer;
+}
+.studio-more-sheet li button:active { background: color-mix(in srgb, var(--ui-ink, #000) 8%, transparent); }
+.studio-more-sheet li button:disabled { opacity: .45; }
+.studio-more-icon { display: grid; place-items: center; width: 24px; color: var(--ui-action, #b42332); }
+.studio-more-icon :is(svg, img) { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.studio-more-label { flex: 1; }
+.studio-more-badge { padding: 2px 8px; border-radius: 999px; background: var(--ui-panel, #fff); color: var(--ui-muted); font-size: .75rem; font-weight: 600; }
+.studio-more-cancel { width: 100%; min-height: 52px; margin-top: 8px; border: 0; border-radius: 14px; background: var(--ui-fill, #f2f2f4); color: var(--ui-action, #b42332); font: 600 1rem/1 var(--font); cursor: pointer; }
+
+/* ---------- AI features: one premium identity ----------
+   A fine gold-to-crimson-to-violet edge marks anything AI writes or suggests, so suggestions are never
+   mistaken for the candidate's own saved text. */
+body.candidate-ui { --ai-edge: linear-gradient(120deg, #d4a24c, #b42332 52%, #6d4fc4); --ai-glow: rgb(180 35 50 / .14); }
+:root[data-theme="dark"] body.candidate-ui { --ai-edge: linear-gradient(120deg, #e6bf72, #ef5a68 52%, #9b82f0); --ai-glow: rgb(239 90 104 / .18); }
+
+body.candidate-ui.studio-workbench .ai-section-assist,
+body.candidate-ui.studio-workbench .ai-section-assist:is([data-ai-section], .letter-ai-tools) {
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: linear-gradient(var(--ui-panel), var(--ui-panel)) padding-box, var(--ai-edge) border-box;
+  box-shadow: 0 6px 22px var(--ai-glow);
+  padding: 0;
+  overflow: hidden;
+}
+body.candidate-ui.studio-workbench .ai-section-assist .ai-section-toolbar {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ui-panel) 94%, #d4a24c);
+}
+body.candidate-ui.studio-workbench .ai-section-assist .ai-section-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ai-edge);
+  color: #fff;
+  box-shadow: 0 2px 8px var(--ai-glow);
+}
+body.candidate-ui.studio-workbench .ai-section-assist .ai-section-icon .ui-icon { width: 17px; height: 17px; }
+body.candidate-ui.studio-workbench .ai-section-heading h3 { font-size: .9375rem; font-weight: 650; letter-spacing: -.005em; }
+body.candidate-ui.studio-workbench .ai-section-assist :is(.ai-token-badge, .ai-token-summary summary) {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ui-fill);
+  color: var(--ui-ink);
+  font-size: .75rem;
+  font-weight: 600;
+}
+body.candidate-ui.studio-workbench .ai-section-assist :is(.ai-desk-actions, .letter-ai-body, .ai-section-status, .ai-section-result) { padding-inline: 16px; }
+body.candidate-ui.studio-workbench .ai-desk-actions { padding-block: 8px; }
+body.candidate-ui.studio-workbench .ai-desk-actions .desk-command { border-radius: 12px; }
+body.candidate-ui.studio-workbench .ai-desk-actions .desk-command:hover:not(:disabled) { background: var(--ui-fill); }
+body.candidate-ui.studio-workbench .ai-desk-actions .desk-command > .ui-icon { color: var(--ui-action); }
+
+/* The one AI action that spends Coin reads as the primary, premium action: the AI crimson-to-violet
+   gradient with white text (both ends keep at least 6:1 contrast), the same in light and dark themes. */
+body.candidate-ui :is(#generate-letter, .assist-generate):not(:disabled, .is-package-locked) {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: linear-gradient(120deg, #b42332, #8a2f78 55%, #5b3fb0) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 6px 18px rgb(140 40 110 / .28) !important;
+  font-weight: 650 !important;
+  text-shadow: 0 1px 1px rgb(0 0 0 / .15);
+}
+body.candidate-ui :is(#generate-letter, .assist-generate):not(:disabled, .is-package-locked):hover { filter: brightness(1.08); }
+body.candidate-ui :is(#generate-letter, .assist-generate):not(:disabled, .is-package-locked) .ui-icon { color: #fff !important; }
+body.candidate-ui :is(#generate-letter, .assist-generate) .token-action-status {
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .22) !important;
+  color: #fff !important;
+  font-size: .6875rem;
+  font-weight: 650;
+  text-shadow: none;
+}
+/* Locked or unavailable: a quiet, clearly inactive control rather than a faded colour. */
+body.candidate-ui :is(#generate-letter, .assist-generate):is(:disabled, .is-package-locked) {
+  border: 1px dashed var(--ui-line) !important;
+  background: transparent !important;
+  color: var(--ui-muted) !important;
+  box-shadow: none !important;
+}
+body.candidate-ui :is(#generate-letter, .assist-generate):is(:disabled, .is-package-locked) .token-action-status { background: var(--ui-fill) !important; color: var(--ui-muted) !important; }
+
+/* A desk with no available action explains itself instead of showing an empty card. */
+body.candidate-ui .ai-desk-unavailable { display: none; margin: 0; padding: 12px 16px 14px; color: var(--ui-muted); font-size: .875rem; line-height: 1.45; }
+body.candidate-ui .ai-section-assist[data-ai-section]:not(:has(.ai-desk-actions > .assist-launcher:not([data-service-hidden="true"], [hidden]), .ai-desk-actions > .ai-refine-row:not([data-service-hidden="true"], [hidden]))) .ai-desk-unavailable { display: block; }
+body.candidate-ui .ai-section-assist[data-ai-section]:not(:has(.ai-desk-actions > .assist-launcher:not([data-service-hidden="true"], [hidden]), .ai-desk-actions > .ai-refine-row:not([data-service-hidden="true"], [hidden]))) .ai-desk-actions { display: none; }
+body.candidate-ui .draft-length > div { border-radius: 11px; }
+body.candidate-ui .draft-length input:checked + span { border-radius: 8px; background: var(--ui-panel); color: var(--ui-ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+
+/* Assist me and suggestion surfaces share the AI edge. */
+body.candidate-ui .assist-dialog { border-radius: 22px; }
+body.candidate-ui .assist-dialog-head { position: relative; background: var(--ui-panel); }
+body.candidate-ui .assist-dialog-head::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--ai-edge); }
+body.candidate-ui .assist-eyebrow { color: var(--ui-action); font-weight: 600; letter-spacing: 0; text-transform: none; }
+body.candidate-ui :is(.ai-suggestion, .ai-section-result) {
+  border-radius: 14px;
+  background: linear-gradient(var(--ui-fill), var(--ui-fill)) padding-box, var(--ai-edge) border-box;
+  border: 1px solid transparent;
+}
+:root:not([data-reduce-effects]) body.candidate-ui .ai-section-assist[aria-busy="true"] .ai-section-icon { animation: kx-ai-think 1.2s ease-in-out infinite; }
+@keyframes kx-ai-think { 50% { transform: scale(.88) rotate(-8deg); filter: brightness(1.2); } }
+@media (prefers-reduced-motion: reduce) { body.candidate-ui .ai-section-assist .ai-section-icon { animation: none !important; } }
+
+/* ---------- Mochi chat: a calm messaging surface ---------- */
+body.candidate-ui .mochi-panel {
+  border: 0;
+  background: var(--ui-base);
+  box-shadow: var(--elev-3);
+}
+@media (min-width: 761px) { body.candidate-ui .mochi-panel { border-radius: 22px; overflow: hidden; } }
+body.candidate-ui .mochi-panel-head {
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ui-chrome-solid) 86%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+body.candidate-ui .mochi-panel-portrait {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--ai-edge);
+}
+body.candidate-ui .mochi-panel-portrait img { width: 100%; height: 100%; border-radius: 50%; background: var(--ui-panel); object-fit: cover; }
+body.candidate-ui .mochi-panel-name h2 { font: 650 1.0625rem/1.2 var(--font-display); }
+body.candidate-ui .mochi-panel :is(.mochi-kicker, [data-mochi-expression]) { color: var(--ui-muted); font-size: .75rem; }
+body.candidate-ui .mochi-panel .mochi-close { width: 36px; height: 36px; border-radius: 50%; }
+body.candidate-ui .mochi-panel .mochi-close:hover { background: var(--ui-fill); }
+
+body.candidate-ui .mochi-history { display: flex; flex-direction: column; gap: 6px; padding: 16px 14px 12px; scroll-behavior: smooth; }
+body.candidate-ui .mochi-turn {
+  max-width: 82%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 20px;
+  font-size: .9375rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body.candidate-ui .mochi-turn-assistant { align-self: flex-start; border-bottom-left-radius: 6px; background: var(--ui-panel); color: var(--ui-ink); box-shadow: var(--elev-1); }
+body.candidate-ui .mochi-turn-user { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--ui-action); color: #fff; }
+body.candidate-ui .mochi-turn + .mochi-turn-user, body.candidate-ui .mochi-turn-user + .mochi-turn-assistant { margin-top: 8px; }
+:root:not([data-reduce-effects]) body.candidate-ui .mochi-turn { animation: kx-bubble-in 260ms var(--ease-spring) both; }
+@keyframes kx-bubble-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+body.candidate-ui .mochi-turn-assistant .mochi-suggestion {
+  display: block;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: linear-gradient(var(--ui-fill), var(--ui-fill)) padding-box, var(--ai-edge) border-box;
+}
+body.candidate-ui .mochi-use-suggestion { margin-top: 8px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ui-ink); color: var(--ui-panel); font-weight: 600; }
+
+body.candidate-ui .mochi-chat-dock {
+  padding: 8px 12px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--ui-chrome-solid) 90%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+body.candidate-ui .mochi-quick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+body.candidate-ui .mochi-quick::-webkit-scrollbar { display: none; }
+body.candidate-ui .mochi-quick button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-panel);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--ui-ink);
+  font-size: .8125rem;
+  font-weight: 500;
+}
+body.candidate-ui .mochi-quick button[aria-pressed="true"] { background: var(--ui-ink); color: var(--ui-panel); box-shadow: none; }
+body.candidate-ui .mochi-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 22px;
+  background: var(--ui-panel);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+body.candidate-ui .mochi-composer:focus-within { box-shadow: inset 0 0 0 1.5px var(--ui-focus); }
+body.candidate-ui .mochi-composer textarea {
+  flex: 1;
+  min-height: 36px;
+  max-height: 140px;
+  padding: 8px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-size: 1rem !important;
+  line-height: 1.35 !important;
+  resize: none;
+}
+body.candidate-ui .mochi-composer button[type="submit"] { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; }
+body.candidate-ui .mochi-composer button[type="submit"] .ui-icon { width: 18px; height: 18px; stroke-width: 2.2; }
+body.candidate-ui .mochi-panel .mochi-fine { margin: 6px 4px 0; color: var(--ui-muted); font-size: .6875rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) { body.candidate-ui .mochi-turn { animation: none !important; } }
+
+/* ---------- Shell: account row in the sidebar, "You" sheet on phones ---------- */
+/* The header keeps the logo, Mochi and notifications. Identity, plan, usage and language
+   sit with the account, the way native productivity apps place them. */
+.candidate-ui .topbar-avatar {
+  display: inline-grid; place-items: center; flex: none; overflow: hidden;
+  border-radius: 50%; background: var(--ui-emphasis); color: var(--ui-ink);
+  font-weight: 650; letter-spacing: .01em; background-size: cover; background-position: center;
+}
+.candidate-ui .topbar-avatar > img { width: 100%; height: 100%; object-fit: cover; }
+.candidate-ui .workspace-account { display: none; }
+
+@media (min-width: 981px) {
+  .candidate-ui .workspace-account { display: block; position: relative; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--hairline, var(--ui-line)); }
+  .candidate-ui .workspace-account-toggle {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--ui-ink); text-align: start; cursor: pointer;
+    transition: background-color 150ms var(--ui-motion-ease, ease);
+  }
+  .candidate-ui .workspace-account-toggle:is(:hover, [aria-expanded="true"]) { background: var(--ui-sidebar-hover); }
+  .candidate-ui .workspace-account-toggle:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+  .candidate-ui .workspace-account-toggle .topbar-avatar { width: 34px; height: 34px; font-size: .8125rem; }
+  .candidate-ui .workspace-account-copy { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+  .candidate-ui .workspace-account-copy :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .candidate-ui .workspace-account-copy strong { font-size: .875rem; font-weight: 600; }
+  .candidate-ui .workspace-account-copy small { font-size: .75rem; color: var(--ui-muted); }
+  .candidate-ui .workspace-account-toggle > .ui-icon { width: 16px; height: 16px; flex: none; color: var(--ui-muted); }
+  :root[data-sidebar-compact] .candidate-ui .workspace-account-toggle { justify-content: center; padding: 8px 0; }
+  :root[data-sidebar-compact] .candidate-ui .workspace-account-toggle > :is(.workspace-account-copy, .ui-icon) { display: none; }
+  /* Compact mode hides navigation labels; the account menu is a popover and keeps its labels. */
+  :root[data-sidebar-compact] .candidate-ui .workspace-sidebar .account-menu-panel a > span { display: block; }
+  :root[data-sidebar-compact] .candidate-ui .workspace-sidebar .account-menu-panel a > .account-item-meta { display: inline; }
+
+  /* Fixed so the menu is never clipped by the scrolling sidebar, including compact mode. */
+  .candidate-ui .workspace-account .account-menu-panel {
+    position: fixed; inset: auto auto 76px 12px; top: auto; right: auto; z-index: 230;
+    /* Elevated above the page: never reaches the header, and its own surface reads as a separate layer. */
+    width: max(280px, calc(var(--workspace-sidebar-width) + 32px)); min-width: 0; max-height: calc(100dvh - 76px - 80px); overflow: auto; overscroll-behavior: contain;
+    padding: 6px; border: 1px solid var(--ui-line); border-radius: 16px;
+    background: var(--ui-panel);
+    box-shadow: 0 0 0 1px rgb(17 17 20 / .03), 0 4px 10px -2px rgb(17 17 20 / .08), 0 24px 56px -12px rgb(17 17 20 / .28);
+    transform-origin: bottom left;
+  }
+  :root[data-sidebar-compact] .candidate-ui .workspace-account .account-menu-panel { inset: auto auto 12px calc(var(--workspace-sidebar-width) + 8px); }
+  :root:not([data-reduce-effects]) .candidate-ui .workspace-account .account-menu-panel:not(.hidden) { animation: kx-account-menu 160ms var(--ui-motion-ease, ease) both; }
+}
+@keyframes kx-account-menu { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+.candidate-ui .account-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.candidate-ui .account-identity .topbar-avatar { width: 40px; height: 40px; font-size: .875rem; }
+.candidate-ui .account-identity-copy { display: grid; min-width: 0; line-height: 1.35; }
+.candidate-ui .account-identity-copy :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candidate-ui .account-identity-copy strong { font-size: 1rem; font-weight: 600; color: var(--ui-ink); }
+.candidate-ui .account-identity-copy small { font-size: .8125rem; color: var(--ui-muted); }
+.candidate-ui .account-menu-panel .account-identity { padding: 10px 10px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--ui-line); }
+.candidate-ui .account-separator { display: block; height: 1px; margin: 4px 8px; background: var(--ui-line); }
+
+.candidate-ui :is(.account-menu-item, .account-sheet-item) {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 10px 10px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--ui-ink);
+  font: inherit; font-size: .875rem; font-weight: 500; text-align: start; text-decoration: none; cursor: pointer;
+}
+.candidate-ui :is(.account-menu-item, .account-sheet-item) > .ui-icon { width: 18px; height: 18px; flex: none; color: var(--ui-muted); }
+.candidate-ui :is(.account-menu-item, .account-sheet-item) > span:not(.account-item-meta, .account-switch) { flex: 1; min-width: 0; }
+.candidate-ui .account-item-meta { margin-inline-start: auto; color: var(--ui-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.candidate-ui :is(.account-menu-item, .account-sheet-item):is(:hover, :focus-visible) { background: var(--ui-sidebar-hover); }
+.candidate-ui :is(.account-menu-item, .account-sheet-item)[aria-current="page"] { font-weight: 600; }
+.candidate-ui :is(.account-menu-item, .account-sheet-item)[aria-current="page"] > .ui-icon { color: var(--ui-action); }
+.candidate-ui .account-menu-panel .account-menu-item.account-signout,
+.candidate-ui .account-sheet .account-signout { color: var(--ui-accent); border-top: 0; margin-top: 0; }
+.candidate-ui .account-signout > .ui-icon { color: inherit; }
+
+/* Mobile tab bar: the last tab is the person, not a generic "More". */
+.candidate-ui .mobile-nav-avatar { width: 24px; height: 24px; font-size: .625rem; }
+.candidate-ui .mobile-product-nav [data-workspace-more]:is([data-current="true"], [aria-expanded="true"]) .mobile-nav-avatar { box-shadow: 0 0 0 2px var(--ui-chrome-solid), 0 0 0 4px var(--ui-action); }
+
+/* Account sheet: inset grouped lists, like a native settings screen. */
+.candidate-ui .account-sheet { display: none; }
+.candidate-ui .account-sheet[open] { display: grid; gap: 16px; align-content: start; background: var(--ui-panel); -webkit-backdrop-filter: none; backdrop-filter: none; padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
+.candidate-ui .account-sheet > header { margin-bottom: 0; }
+.candidate-ui .account-sheet-identity {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px;
+  background: var(--ui-fill); color: var(--ui-ink); text-decoration: none;
+}
+.candidate-ui .account-sheet-identity .account-identity { flex: 1; }
+.candidate-ui .account-sheet-identity .topbar-avatar { width: 48px; height: 48px; font-size: 1rem; }
+.candidate-ui .account-sheet-identity > .ui-icon { width: 18px; height: 18px; color: var(--ui-muted); }
+.candidate-ui .account-sheet-group { display: grid; padding: 4px; border-radius: 16px; background: var(--ui-fill); }
+.candidate-ui .account-sheet-item { min-height: 48px; padding-inline: 12px; font-size: 1rem; }
+.candidate-ui .account-sheet-item:is(:hover, :focus-visible) { background: var(--ui-emphasis); }
+.candidate-ui .account-sheet .account-separator { margin-inline: 12px; }
+
+/* ---------- Studio focus mode: one calm writing column on every device ---------- */
+/* The document column is centred at a reading measure; outline, preview, design commands
+   and Mochi's mascot step back. Save, Exit focus and Mochi chat stay reachable. */
+body.candidate-ui.studio-workbench.studio-focus-mode { --focus-measure: 720px; }
+body.candidate-ui.studio-workbench.studio-focus-mode :is(.workbench-header, .nav-bar) { border-color: transparent; background: var(--ui-base, var(--surface)); }
+body.candidate-ui.studio-workbench.studio-focus-mode #step-content,
+body.candidate-ui.studio-workbench.studio-focus-mode .builder-left .nav-bar {
+  padding-inline: max(var(--workbench-edge, 16px), calc((100% - var(--focus-measure)) / 2));
+}
+body.candidate-ui.studio-workbench.studio-focus-mode #step-content > * { max-width: var(--focus-measure); margin-inline: auto; }
+/* The wide-screen layout reserves a preview column; focus mode gives the whole width back to the writing column. */
+body.candidate-ui.user-workspace.builder-page.studio-workbench.studio-focus-mode .builder-layout,
+body.candidate-ui.user-workspace.builder-page.studio-workbench.studio-focus-mode .builder-left:not(.is-final) { grid-template-columns: minmax(0, 1fr) !important; }
+body.candidate-ui.studio-workbench.studio-focus-mode .builder-layout > :not(.builder-left) { display: none !important; }
+body.candidate-ui.studio-workbench.studio-focus-mode .letter-editor { max-width: var(--focus-measure); margin-inline: auto; }
+body.candidate-ui.studio-workbench.studio-focus-mode :is(.letter-working-preview, .studio-mobile-modes, #change-resume-template, #resume-layout-settings, #preview-open-top, #studio-review, .mochi-header-toggle) { display: none !important; }
+
+/* The pressed toggle names itself so leaving focus is obvious, not hidden in an icon. */
+body.candidate-ui.studio-workbench.studio-focus-mode [data-studio-focus] {
+  width: auto; min-width: 44px; gap: 6px; padding-inline: 10px 14px; border-radius: 10px;
+  background: var(--ui-emphasis); color: var(--ui-ink);
+}
+body.candidate-ui.studio-workbench.studio-focus-mode [data-studio-focus] > .sr-only {
+  position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none;
+  white-space: nowrap; font-size: .875rem; font-weight: 600;
+}
+/* Phones move secondary commands into "More"; leaving focus stays one tap away. */
+@media (max-width: 600px) {
+  /* Phones: Exit focus takes the "More" slot; the commands in More are the ones focus mode sets aside. */
+  body.candidate-ui.studio-workbench.studio-focus-mode .workbench-header .studio-more-toggle { display: none !important; }
+  body.candidate-ui.studio-workbench.studio-focus-mode .workbench-header [data-studio-focus][data-overflow-item] {
+    display: inline-grid !important; place-items: center; grid-row: 1; grid-column: 2; width: 44px; min-width: 44px; padding: 0;
+  }
+  body.candidate-ui.studio-workbench.studio-focus-mode [data-studio-focus] > .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+
+/* Spotlight: the entry or field being edited stays bright; the rest recedes. */
+body.candidate-ui.studio-focus-mode #step-content:has(.entry-card:focus-within) .entry-card:not(:focus-within),
+body.candidate-ui.studio-focus-mode #step-content:has(.form-body:focus-within) :is(.candidate-guidance, .ai-section-assist):not(:focus-within) { opacity: .5; }
+body.candidate-ui.studio-focus-mode #step-content :is(.entry-card, .candidate-guidance, .ai-section-assist) { transition: opacity 200ms var(--ui-motion-ease, ease); }
+body.candidate-ui.studio-focus-mode #step-content :is(.entry-card, .candidate-guidance, .ai-section-assist):hover { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  body.candidate-ui.studio-focus-mode #step-content :is(.entry-card, .candidate-guidance, .ai-section-assist) { transition: none; }
+}
+
+/* ---------- Studio pass: rhythm, review layout, letters ---------- */
+/* One vertical rhythm under the section title: guide, AI desk, then the section's own content. */
+body.candidate-ui.studio-workbench #step-content > .candidate-guidance + .ai-section-assist { margin-block-start: 12px; }
+body.candidate-ui.studio-workbench #step-content > .ai-section-assist + .form-body { margin-block-start: 24px; }
+
+/* Review & export is a two-pane page, not a form: give it the full width and pin it to the top. */
+body.candidate-ui.studio-workbench #step-content > .final-screen { max-width: 1280px; margin-inline: auto; align-content: start; }
+body.candidate-ui.studio-workbench .final-screen .final-layout { margin: 0 auto; align-self: start; }
+
+/* Skills groups are already cards; the section wrapper should not draw a second one around them. */
+body.candidate-ui.studio-workbench .form-body:has(.skill-group) { padding: 0; border: 0; background: transparent; box-shadow: none; }
+body.candidate-ui.studio-workbench .form-body:has(.skill-group) .skill-group + .skill-group { margin-block-start: 12px; }
+
+/* Cover Letter Studio: the Write/Preview switch already names the mode. */
+body.candidate-ui.studio-workbench .letter-editor-active { display: none; }
+body.candidate-ui.studio-workbench .letter-document-status { justify-content: flex-end; }
+/* Preview notices sit inside the pane, never on its edge. */
+body.candidate-ui.studio-workbench .letter-working-preview .studio-preview-status { margin: 0; padding: 12px 16px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.45; }
+
+/* ---------- Account: usage meters, appearance and effects ---------- */
+.candidate-ui :is(.account-menu-item, .account-sheet-item)[data-account-usage] > .ui-icon:last-child { width: 14px; height: 14px; margin-inline-start: 4px; }
+.candidate-ui .account-commands[hidden], .candidate-ui .account-usage[hidden] { display: none !important; }
+.candidate-ui .account-appearance { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; color: var(--ui-ink); font-size: .875rem; font-weight: 500; }
+.candidate-ui .account-appearance > .ui-icon { width: 18px; height: 18px; flex: none; color: var(--ui-muted); }
+.candidate-ui .account-appearance > span { flex: 1; min-width: 0; }
+.candidate-ui .account-segment { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: var(--ui-fill); }
+.candidate-ui .account-segment button {
+  min-width: 44px; min-height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ui-muted); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer;
+  transition: background-color 150ms var(--ui-motion-ease, ease), color 150ms var(--ui-motion-ease, ease);
+}
+.candidate-ui .account-segment button[aria-checked="true"] { background: var(--ui-panel); color: var(--ui-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.candidate-ui .account-segment button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.candidate-ui .account-switch { position: relative; flex: none; width: 34px; height: 20px; margin-inline-start: auto; border-radius: 999px; background: var(--ui-line); transition: background-color 150ms ease; }
+.candidate-ui .account-switch::after { content: ""; position: absolute; inset: 2px auto 2px 2px; width: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform 150ms var(--ui-motion-ease, ease); }
+.candidate-ui .account-effects[aria-checked="true"] .account-switch { background: var(--ui-action); }
+.candidate-ui .account-effects[aria-checked="true"] .account-switch::after { transform: translateX(14px); }
+.candidate-ui .account-sheet .account-appearance { min-height: 48px; padding-inline: 12px; font-size: 1rem; }
+
+.candidate-ui .account-usage { display: grid; gap: 12px; padding: 4px 4px 6px; }
+.candidate-ui .account-usage > header { display: flex; align-items: center; gap: 6px; }
+.candidate-ui .account-usage > header h3 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--ui-ink); }
+.candidate-ui .account-usage-back { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--ui-ink); cursor: pointer; }
+.candidate-ui .account-usage-back:is(:hover, :focus-visible) { background: var(--ui-sidebar-hover); }
+.candidate-ui .account-usage-back .ui-icon { width: 18px; height: 18px; }
+.candidate-ui .account-usage-body { display: grid; gap: 14px; }
+.candidate-ui .account-usage-coins { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--ui-fill); font-size: .8125rem; color: var(--ui-muted); }
+.candidate-ui .account-usage-coins strong { font-size: 1.125rem; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
+.candidate-ui .account-usage-package header { display: grid; gap: 2px; margin-bottom: 8px; padding-inline: 4px; }
+.candidate-ui .account-usage-package h4 { margin: 0; font-size: .875rem; font-weight: 650; color: var(--ui-ink); }
+.candidate-ui .account-usage-package small { font-size: .75rem; color: var(--ui-muted); }
+.candidate-ui .account-usage-package ul { display: grid; gap: 12px; margin: 0; padding: 0 4px; list-style: none; }
+.candidate-ui .account-usage-row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: .8125rem; color: var(--ui-ink); }
+.candidate-ui .account-usage-count { color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.candidate-ui .account-usage-meter { height: 6px; overflow: hidden; border-radius: 999px; background: var(--ui-fill); }
+.candidate-ui .account-usage-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--ui-ink); transition: inline-size 300ms var(--ui-motion-ease, ease); }
+.candidate-ui [data-level="low"] .account-usage-meter > span { background: var(--ui-gold, #c99415); }
+.candidate-ui [data-level="empty"] .account-usage-count { color: var(--ui-accent); font-weight: 600; }
+.candidate-ui .account-usage-note { margin: 0; padding: 4px; font-size: .8125rem; line-height: 1.5; color: var(--ui-muted); }
+.candidate-ui .account-usage-plans { justify-self: start; }
+.candidate-ui .account-usage-link { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 8px; border-top: 1px solid var(--ui-line); color: var(--ui-ink); font-size: .8125rem; font-weight: 500; text-decoration: none; }
+.candidate-ui .account-usage-link .ui-icon { width: 14px; height: 14px; color: var(--ui-muted); }
+.candidate-ui .account-sheet .account-usage { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .candidate-ui :is(.account-usage-meter > span, .account-switch, .account-switch::after, .account-segment button) { transition: none; } }
+
+/* ---------- Icon controls: reorder, close ---------- */
+.candidate-ui .entry-arrange .entry-move,
+.candidate-ui :is(.account-sheet-close, .design-dialog-close) {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0;
+  border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-ink); cursor: pointer;
+}
+.candidate-ui :is(.account-sheet-close, .design-dialog-close) { border-color: transparent; border-radius: 50%; background: var(--ui-fill); }
+.candidate-ui .entry-arrange .entry-move .ui-icon,
+.candidate-ui :is(.account-sheet-close, .design-dialog-close) .ui-icon { width: 18px; height: 18px; }
+.candidate-ui .entry-arrange .entry-move:is(:hover, :focus-visible):not(:disabled),
+.candidate-ui :is(.account-sheet-close, .design-dialog-close):is(:hover, :focus-visible) { background: var(--ui-sidebar-hover); }
+.candidate-ui .entry-arrange .entry-move:disabled { opacity: .4; cursor: default; }
+.candidate-ui .account-appearance { flex-wrap: wrap; row-gap: 8px; }
+.candidate-ui .account-appearance .account-segment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 0 100%; }
+.candidate-ui .account-appearance .account-segment button { min-height: 32px; }
+
+/* ---------- Account popover: layered sections ---------- */
+:root[data-theme="dark"] .candidate-ui .workspace-account .account-menu-panel { background: var(--ui-chrome-solid); box-shadow: 0 0 0 1px rgb(255 255 255 / .06), 0 24px 56px -12px rgb(0 0 0 / .6); }
+/* Usage takes the whole popover: identity steps aside, the header stays pinned while allowances scroll beneath it. */
+.candidate-ui .account-menu-panel:has(.account-usage:not([hidden])) > .account-identity { display: none; }
+.candidate-ui .account-usage { gap: 0; padding: 0; }
+.candidate-ui .account-usage > header {
+  position: sticky; top: -6px; z-index: 2; margin: -6px -6px 0; padding: 10px 10px 10px 6px;
+  border-bottom: 1px solid var(--ui-line); background: inherit; background-color: var(--ui-panel);
+  border-radius: 16px 16px 0 0;
+}
+:root[data-theme="dark"] .candidate-ui .account-usage > header { background-color: var(--ui-chrome-solid); }
+.candidate-ui .account-sheet .account-usage > header { top: 0; margin: 0 0 4px; border-radius: 0; background-color: var(--ui-panel); }
+.candidate-ui .account-usage-body { gap: 0; padding: 12px 8px 4px; }
+.candidate-ui .account-usage-coins { margin-bottom: 12px; border: 1px solid var(--ui-line); background: var(--ui-fill); }
+.candidate-ui .account-usage-package { padding: 14px 4px; border-top: 1px solid var(--ui-line); }
+.candidate-ui .account-usage-package:first-of-type { border-top: 0; padding-top: 4px; }
+.candidate-ui .account-usage-package header { padding-inline: 0; margin-bottom: 12px; }
+.candidate-ui .account-usage-package ul { padding: 0; gap: 14px; }
+.candidate-ui .account-usage-meter { height: 6px; background: color-mix(in srgb, var(--ui-ink) 8%, transparent); }
+.candidate-ui .account-usage-meter > span { background: var(--ui-ink); }
+.candidate-ui [data-level="low"] .account-usage-meter > span { background: #b7861f; }
+.candidate-ui [data-level="empty"] .account-usage-meter > span { background: transparent; }
+.candidate-ui .account-usage-link { margin: 4px -6px -6px; padding: 0 16px; min-height: 48px; border-top: 1px solid var(--ui-line); border-radius: 0 0 16px 16px; }
+.candidate-ui .account-usage-link:hover { background: var(--ui-fill); }
+
+/* ---------- Labels stay on one line: controls wrap as units, never mid-label ---------- */
+@media (max-width: 760px) {
+  .candidate-ui .notification-inbox-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .candidate-ui .notification-inbox-actions .btn { flex: 1 1 auto; flex-direction: row; gap: 6px; min-height: 44px; padding: 0 14px; font-size: .875rem; white-space: nowrap; }
+}
+.candidate-ui .review-toolbar-actions .btn { white-space: nowrap; }
+@media (max-width: 480px) {
+  .candidate-ui .review-toolbar-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); width: 100%; }
+}

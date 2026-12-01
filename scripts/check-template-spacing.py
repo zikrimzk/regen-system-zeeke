@@ -8,6 +8,7 @@ catalog = json.loads((root / 'public/samples/catalog.json').read_text())['templa
 files = [root / 'public/samples' / (t['id'] + '.pdf') for t in catalog]
 samples = set(files)
 photo_samples = {t['id'] for t in catalog if t['photo']}
+dates = {t['id']: t.get('dates', 'right') for t in catalog}
 files += sorted((root / 'tmp/pdfs/options').glob('*.pdf'))
 failures, page_count = [], 0
 
@@ -25,8 +26,17 @@ for path in files:
                 for title, date in [('Operations Specialist', 'Jun 2022 - Present'),
                                     ('Project Coordinator', 'Jul 2020 - May 2022'),
                                     ('Bachelor of Business Administration', 'Sep 2016 - Jun 2020')]:
-                    if not any(title in line['text'] and date in line['text'] for line in text):
-                        failures.append(f"{path.name}: date must share the row with {title}")
+                    placement = dates.get(path.stem, 'right')
+                    lines = [line['text'] for line in text]
+                    start = date.split(' - ')[0]
+                    def placed(i):
+                        if placement == 'below':
+                            return any(date in line for line in lines[i + 1:i + 3])
+                        if placement == 'gutter':
+                            return start in lines[i] and lines[i].find(start) < lines[i].find(title)
+                        return date in lines[i]
+                    if not any(placed(i) for i, line in enumerate(lines) if title in line):
+                        failures.append(f"{path.name}: date is not in its designed place for {title} ({placement})")
             if path.stem == 'long-photo-header' and number == 1 and len(page.images) != 1:
                 failures.append(f"{path.name}: long masthead portrait did not render")
             active = []

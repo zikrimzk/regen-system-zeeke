@@ -586,6 +586,7 @@ body.dashboard-preview-open .mochi-pet.mochi-positioned { visibility: hidden; }
 .mochi-proposal :is(h3,p,dl,dd,details) { margin: 0; }
 .mochi-proposal-destination { color: var(--text-2); font-size: var(--type-small); }
 .mochi-proposal-mode { font-size: var(--type-small); color: var(--primary); font-weight: var(--weight-strong); }
+.mochi-proposal-known { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); font-size: var(--type-small); line-height: 1.45; }
 .mochi-employer-note { color: var(--text-2); font-size: var(--type-small); }
 .mochi-employer-note a { display: flex; align-items: center; width: fit-content; min-height: 44px; color: var(--primary); text-decoration: underline; }
 .mochi-proposal-values {

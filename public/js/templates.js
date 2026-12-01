@@ -222,7 +222,7 @@ window.ReGenTemplates = (() => {
     const dialog = document.createElement('dialog');
     dialog.className = 'design-dialog';
     dialog.setAttribute('aria-labelledby','template-dialog-title');
-    dialog.innerHTML = '<header class="design-dialog-heading"><h1 id="template-dialog-title">Resume designs</h1><button type="button" class="btn btn-secondary" data-close-design>Close</button></header><div class="template-picker"></div><p class="workspace-message" role="status"></p>';
+    dialog.innerHTML = '<header class="design-dialog-heading"><h1 id="template-dialog-title">Resume designs</h1><button type="button" class="studio-icon design-dialog-close" data-close-design aria-label="Close" title="Close">' + ReGenIcons.icon('close') + '</button></header><div class="template-picker"></div><p class="workspace-message" role="status"></p>';
     dialog.querySelector('[data-close-design]').onclick = () => dialog.close();
     let dispose;
     dialog.addEventListener('close', () => {

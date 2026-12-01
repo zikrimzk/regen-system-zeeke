@@ -19,7 +19,7 @@ final class RequestAudit
         $started = microtime(true);
         register_shutdown_function(static function () use ($db,$type,$id,$path,$method,$started): void {
             $status = http_response_code() ?: 200;
-            if ($method === 'GET' && $status < 400 && in_array($path, ['/api/store/prices','/api/store/payments','/api/notifications/count'],true)) return;
+            if ($method === 'GET' && $status < 400 && in_array($path, ['/api/store/prices','/api/store/usage','/api/store/payments','/api/notifications/count'],true)) return;
             if ($status < 400 && in_array($path, ['/api/mochi/status','/api/mochi/comment','/api/mochi/chat'],true)) return;
             $outcome = $status >= 500 ? 'failed' : ($status >= 400 ? 'denied' : 'completed');
             if($type==='guest' && $status>=400){

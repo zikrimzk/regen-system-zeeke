@@ -35,7 +35,7 @@
       button.setAttribute('aria-checked', String(button.dataset.appearanceChoice === preference));
     });
     root.toggleAttribute('data-reduce-effects', reduceEffects);
-    document.querySelector('[data-appearance-effects]')?.setAttribute('aria-checked', String(reduceEffects));
+    document.querySelectorAll('[data-appearance-effects]').forEach(button => button.setAttribute('aria-checked', String(reduceEffects)));
     window.dispatchEvent(new CustomEvent('regen:appearance', { detail: {theme, preference} }));
   }
   function select(value) {
@@ -46,6 +46,16 @@
   }
   apply();
   system.addEventListener('change', apply);
+  // Workspace pages keep appearance in the account menu and sheet, not the header.
+  document.addEventListener('click', event => {
+    const choice = event.target.closest('.account-appearance [data-appearance-choice]');
+    if (choice) select(choice.dataset.appearanceChoice);
+    if (event.target.closest('.account-effects[data-appearance-effects]')) {
+      reduceEffects = !reduceEffects;
+      if (mayRemember()) try { if (reduceEffects) localStorage.setItem(effectsKey, '1'); else localStorage.removeItem(effectsKey); } catch {}
+      apply();
+    }
+  });
   window.addEventListener('storage', event => {
     if (event.key === effectsKey) {
       reduceEffects = mayRemember() && event.newValue === '1';
@@ -70,6 +80,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const header = document.querySelector('.topbar, .auth-header, .admin-topbar, .site-header, .service-header');
     if (!header) return;
+    if (header.matches('.workspace-header') && document.querySelector('.account-appearance')) { apply(); return; }
     const control = document.createElement('div');
     control.className = 'appearance-control';
     const paths = {light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',dark:'<path d="M20.7 13A9 9 0 0 1 11 3.3 9 9 0 1 0 20.7 13Z"/>',system:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'};

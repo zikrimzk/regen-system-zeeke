@@ -42,7 +42,7 @@ $check(str_contains($upcoming, '<h1>Kerja disimpan</h1>') && str_contains($upcom
 $html=$render('dashboard.html',$root);$dom=new DOMDocument();libxml_use_internal_errors(true);$dom->loadHTML($html);libxml_clear_errors();$xpath=new DOMXPath($dom);
 $check($xpath->query('//*[@id="workspace-sidebar-nav"]/section[1]/a')->length===4,'The candidate sidebar includes Overview, both studios and Mochi.');
 $check($xpath->query('//*[@id="workspace-sidebar-nav"]//a[@href="/builder"]')->length===1,'Resume Studio opens the editor directly.');
-$check($xpath->query('//*[@id="account-menu-panel"]/a[@href="/support"]')->length===1,'Support belongs in the account dropdown.');
+$check($xpath->query('//*[@id="account-menu-panel"]//a[@href="/support"]')->length===1,'Support belongs in the account dropdown.');
 $check($xpath->query('//*[@id="account-menu-panel"]/*[@href="/notifications"]')->length===0,'Notification destination is not duplicated in the account dropdown.');
 $check($xpath->query('//a[contains(@class,"workspace-notification-bell")][@href="/notifications"]')->length===1,'Notifications have one shared header bell.');
 $check($xpath->query('//a[contains(@class,"workspace-notification-bell")]//span[@data-notification-count]')->length===1,'Header bell provides an unread-count element.');
@@ -56,7 +56,20 @@ $check(str_contains($studio,'/css/studio.css?v=') && str_contains($studio,'/js/s
 $check(str_contains($studio,'Pratonton draf') && str_contains($studio,'class="studio-icon studio-exit" href="/dashboard"'), 'The localized editor has a dedicated exit.');
 $check(!str_contains($studio,'class="workspace-sidebar"') && !str_contains($studio,'class="mobile-product-nav"'), 'Resume Studio renders without workspace navigation.');
 $check($xpath->query('//*[@id="workspace-sidebar-nav"]//a[@href="/store"]')->length===1, 'K-Store is a workspace destination.');
-$check($xpath->query('//a[@href="/settings" or @href="/token-activity" or @href="/payments" or @href="/store/activity" or @href="/store/payments"]')->length===0, 'Workspace navigation excludes the duplicate settings and store history pages.');
+$check($xpath->query('//*[@id="workspace-sidebar-nav" or contains(@class,"mobile-product-nav")]//a[@href="/settings" or @href="/token-activity" or @href="/payments" or @href="/store/activity" or @href="/store/payments"]')->length===0, 'Workspace navigation excludes the duplicate settings and store history pages.');
+$check($xpath->query('//aside[contains(@class,"workspace-sidebar")]//*[@id="account-menu-toggle"]')->length===1
+    && $xpath->query('//header[contains(@class,"workspace-header")]//*[contains(@class,"account-menu") or @data-token-total]')->length===0,
+    'The account lives at the foot of the sidebar; the header keeps only the logo, Mochi and notifications.');
+$check($xpath->query('//*[@id="account-menu-panel"]//button[@data-account-usage]//*[@data-token-total]')->length===1
+    && $xpath->query('//*[@id="account-menu-panel"]//*[@data-account-usage-view][@hidden]//*[@data-account-usage-body]')->length===1
+    && $xpath->query('//*[@id="account-menu-panel"]//a[@href="/store"]')->length===1
+    && $xpath->query('//*[@id="account-menu-panel"]//*[@data-language-switch]')->length===1
+    && $xpath->query('//*[@id="account-menu-panel"]//*[@data-appearance-choice]')->length===3
+    && $xpath->query('//*[@id="account-menu-panel"]//*[@id="account-menu-logout"]')->length===1,
+    'The account menu offers Manage account, in-place Usage, Explore plans, Language, Appearance and Sign out.');
+$check($xpath->query('//dialog[@id="workspace-more"]//*[@data-account-logout]')->length===1
+    && $xpath->query('//nav[contains(@class,"mobile-product-nav")]//*[@data-workspace-more]//*[@data-account-avatar]')->length===1,
+    'Phones reach the same account commands from the You tab.');
 $store=$render('store.html',$root,'/store?lang=ms');
 $check(str_contains($store,'<h1>K-Store</h1>') && str_contains($store,'href="/store/activity"') && str_contains($store,'href="/store/payments"'), 'K-Store links to both history pages.');
 $check(ReGen\Routes::returnTarget('/settings?lang=ms') === '/profile?lang=ms'

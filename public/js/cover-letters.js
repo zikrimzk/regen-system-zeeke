@@ -132,6 +132,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (allowed && previewDialog.open) fullProof.update(draftPdf(), {immediate, force});
   }
   proofToggle.addEventListener('click', () => {
+    // On narrow screens Write and Proof are segments; tapping the selected one keeps it selected.
+    if (!wide.matches && document.body.classList.contains('letter-proof-mode')) return;
     if (focusToggle.getAttribute('aria-pressed') === 'true') {
       proofOpen = true;
       focusToggle.click();
