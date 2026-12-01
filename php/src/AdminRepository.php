@@ -66,42 +66,6 @@ final class AdminRepository
     }
 
     /** @return array<string, mixed> */
-    public function metrics(): array
-    {
-        $counts = $this->db->query(
-            "SELECT COUNT(*) AS total_users,
-                    SUM(account_status = 'active') AS active_users,
-                    SUM(email_verified_at IS NOT NULL) AS verified_users,
-                    SUM(created_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR) AS new_today
-             FROM users"
-        )->fetch() ?: [];
-        $ai = $this->db->query(
-            'SELECT COALESCE(SUM(request_count), 0) AS used_tokens FROM ai_usage_windows WHERE '.($this->settings()['aiRenewable']?'':'1=1 OR ').'window_started_at > UNIX_TIMESTAMP() - ' . ((int)$this->settings()['aiRenewalHours'] * 3600)
-        )->fetch() ?: [];
-        $sessions = $this->db->query(
-            'SELECT COUNT(*) FROM account_sessions
-             WHERE revoked_at IS NULL AND last_seen_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE'
-        )->fetchColumn();
-        $series = $this->db->query(
-            'SELECT DATE(created_at) AS day, COUNT(*) AS registrations
-             FROM users WHERE created_at >= UTC_DATE() - INTERVAL 13 DAY
-             GROUP BY DATE(created_at) ORDER BY day'
-        )->fetchAll() ?: [];
-        return [
-            'totalUsers' => (int) ($counts['total_users'] ?? 0),
-            'activeUsers' => (int) ($counts['active_users'] ?? 0),
-            'verifiedUsers' => (int) ($counts['verified_users'] ?? 0),
-            'newToday' => (int) ($counts['new_today'] ?? 0),
-            'activeSessions' => (int) $sessions,
-            'aiTokensUsed' => (int) ($ai['used_tokens'] ?? 0),
-            'registrations' => $series,
-            'openTickets' => (int)$this->db->query("SELECT COUNT(*) FROM support_tickets WHERE status NOT IN ('resolved','closed')")->fetchColumn(),
-            'pendingEmails' => (int)$this->db->query("SELECT COUNT(*) FROM email_outbox WHERE status='pending'")->fetchColumn(),
-            'landingViewsToday' => (int)$this->db->query('SELECT page_views FROM landing_daily WHERE day=UTC_DATE()')->fetchColumn(),
-        ];
-    }
-
-    /** @return array{items:list<array<string,mixed>>,total:int} */
     public function users(string $search, int $page, int $limit, string $status = '', string $verification = ''): array
     {
         $offset = ($page - 1) * $limit;

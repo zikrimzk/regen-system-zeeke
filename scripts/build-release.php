@@ -37,12 +37,11 @@ if ($zip->open($temporary, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true)
 // PACKAGE AN ALLOWLIST; NEVER COPY WORKSPACE DATA OR TEST FIXTURES.
 $map = ['public' => '', 'php' => '_app/', 'vendor' => '_app/vendor/', 'database' => '_app/database/'];
 $adminScripts = [
-    'campaigns.js', 'commerce-ui.js', 'interface.js', 'maintenance.js', 'mobile-viewport.js', 'pdf-pages.js',
+    'campaigns.js', 'interface.js', 'maintenance.js', 'mobile-viewport.js',
     'privacy.js', 'realtime.js', 'support-attachments.js', 'theme.js', 'ui.js',
 ];
 $adminStyles = [
-    'appearance.css', 'campaigns.css', 'interface.css', 'main.css', 'maintenance.css', 'payments.css', 'pdf-pages.css',
-    'privacy.css', 'product.css', 'support-attachments.css', 'token-store.css', 'tokens.css',
+    'appearance.css', 'campaigns.css', 'interface.css', 'main.css', 'maintenance.css', 'privacy.css', 'product.css', 'support-attachments.css', 'tokens.css',
 ];
 $names = [];
 $publicFingerprint = hash_init('sha256');
@@ -186,16 +185,16 @@ $zip->addFromString('release.json', json_encode([
 $required = [
     'index.php', '.htaccess', '_app/.htaccess', '_app/bootstrap.php', '_app/vendor/autoload.php', '_app/database/schema.sql',
     '_app/src/DeploymentSurface.php', '_app/src/CampaignService.php', '_app/src/HitPay.php', '_app/src/PaymentOrders.php',
-    'js/campaigns.js', 'css/campaigns.css', 'js/realtime.js', 'js/ui.js', 'js/support-attachments.js', 'css/token-store.css',
+    'js/campaigns.js', 'css/campaigns.css', 'js/realtime.js', 'js/ui.js', 'js/support-attachments.js',
 ];
 if ($surface !== 'candidate') array_push($required,
     '_app/views/admin.html', '_app/views/admin-login.html', 'js/admin.js',
-    'js/admin-insights.js', 'js/admin-control-centre.js', 'js/admin-maintenance.js', 'js/admin-store.js', 'css/admin-control-centre.css',
+    'js/admin-kit.js', 'js/admin-settings.js', 'js/admin-account.js', 'js/admin-sales.js', 'admin-ui/kerjayaku-login.css',
     'admin-ui/bootstrap.min.css', 'admin-ui/ynex.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js',
     'admin-ui/kerjayaku-components.css', 'js/admin-access.js', 'js/admin-activity.js', 'js/admin-users.js', 'js/admin-pricing.js', 'js/admin-promotions.js', 'js/admin-email.js', 'js/admin-product.js', 'js/admin-care.js', 'js/admin-reports.js', '_app/jobs/admin-reset-two-factor.php');
 if ($surface !== 'admin') array_push($required,
     '_app/jobs/process-notifications.php', '_app/views/landing.html', '_app/views/support.html', '_app/views/feedback.html',
-    '_app/views/maintenance.html', '_app/views/store.html', '_app/views/payments.html', '_app/views/mochi.html',
+    '_app/views/maintenance.html', '_app/views/store.html', 'css/token-store.css', '_app/views/payments.html', '_app/views/mochi.html',
     'js/mochi.js', 'js/mochi-avatar.js', 'js/mochi-play.js', 'js/payments.js', 'js/service-centre.js', 'css/workspace-shell.css',
     'js/live-document-preview.js', 'css/k-store.css', 'css/editor-workbench.css', 'manifest.webmanifest', 'sw.js');
 foreach (glob($root . '/database/migrations/*.sql') ?: [] as $migration) {

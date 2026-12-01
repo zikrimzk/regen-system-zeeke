@@ -298,7 +298,7 @@
 }
 @media (max-width: 599.98px) { .k-grid-3 { grid-template-columns: 1fr; } .k-num-input { max-width: none; } }
 .k-stack > .k-subtitle, .k-stack > .k-subtitle + .k-muted { margin: 0; }
-/* Legacy .admin-page input rules (admin-control-centre.css) stretch radios and switches; restore real controls. */
+/* Real radio and switch controls inside the kit. */
 .k-check .form-check-input[type="radio"] { appearance: none; min-height: 0; border: 1px solid var(--kerjayaku-muted); border-radius: 50%; background-color: var(--kerjayaku-surface); background-image: none; }
 .k-check .form-check-input[type="radio"]:checked { border-color: var(--color-action); background-color: var(--color-action); background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23fff'/%3e%3c/svg%3e"); background-position: center; background-repeat: no-repeat; background-size: contain; }
 .k-check.form-switch .form-check-input { min-height: 0; }
@@ -421,3 +421,48 @@ html[data-nav-layout][data-theme-mode="dark"] { --k-chart: #e8566c; --k-heat-rgb
   .k-period-dates > div { flex: 1 1 9rem; }
   .k-period-dates .form-control { min-width: 0; }
 }
+
+/* A11 shell states: loading, toasts and the confirmation dialog (formerly in the old admin.css). */
+.k-loading { min-height: 240px; display: grid; place-content: center; justify-items: center; gap: var(--space-3); color: var(--kerjayaku-muted); font-size: var(--type-small); }
+.k-loading span { width: 24px; height: 24px; border: 2px solid var(--kerjayaku-border); border-top-color: var(--kerjayaku-accent); border-radius: 50%; animation: k-spin .7s linear infinite; }
+.k-loading p { margin: 0; }
+@keyframes k-spin { to { transform: rotate(360deg); } }
+.k-toast-region { position: fixed; inset-block-start: calc(var(--space-12) + var(--space-4)); inset-inline-end: var(--space-5); z-index: 1100; width: min(390px, calc(100% - 32px)); display: grid; gap: var(--space-2); pointer-events: none; }
+.k-toast { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--kerjayaku-border); border-inline-start: 3px solid var(--kerjayaku-muted); border-radius: var(--radius-control); background: var(--kerjayaku-surface); color: var(--kerjayaku-ink); box-shadow: var(--elevation-overlay, 0 12px 32px rgba(0,0,0,.14)); pointer-events: auto; animation: k-toast-in var(--duration-quick, 160ms) ease-out; }
+.k-toast.is-success { border-inline-start-color: var(--success, #087653); }
+.k-toast.is-error { border-inline-start-color: var(--danger, #b42332); }
+.k-toast.is-warning { border-inline-start-color: var(--warn, #805c13); }
+.k-toast-mark { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-control); background: var(--kerjayaku-subtle); font-weight: var(--weight-strong); font-size: var(--type-small); }
+.k-toast.is-success .k-toast-mark { color: var(--success, #087653); }
+.k-toast.is-error .k-toast-mark { color: var(--danger, #b42332); }
+.k-toast.is-warning .k-toast-mark { color: var(--warn, #805c13); }
+.k-toast-copy strong { display: block; font-size: var(--type-small); }
+.k-toast-copy p { margin: 2px 0 0; color: var(--kerjayaku-muted); font-size: var(--type-small); line-height: 1.45; }
+.k-toast-close { width: 32px; height: 32px; margin: -4px -4px 0 0; }
+@keyframes k-toast-in { from { opacity: 0; transform: translateY(-6px); } }
+.k-confirm { width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: var(--radius-dialog); background: var(--kerjayaku-surface); color: var(--kerjayaku-ink); box-shadow: var(--elevation-overlay, 0 24px 64px rgba(0,0,0,.24)); }
+.k-confirm::backdrop { background: var(--color-scrim, rgba(0,0,0,.5)); }
+.k-confirm form { padding: var(--space-5); }
+.k-confirm h2 { margin: 0; font-size: var(--type-dialog, 1.125rem); font-weight: var(--weight-strong); }
+.k-confirm #confirm-message { color: var(--kerjayaku-muted); line-height: 1.55; }
+.k-confirm #confirm-extra:empty, .k-confirm .k-error:empty { display: none; }
+.k-confirm .k-actions { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .k-loading span, .k-toast { animation: none; } }
+@media (max-width: 599.98px) { .k-toast-region { inset-inline: var(--space-4); width: auto; } .k-confirm .k-actions { flex-direction: column-reverse; } .k-confirm .k-actions .btn { width: 100%; } }
+
+/* A11 pages: notifications inbox, package grants, numbered lists. */
+.k-inbox li, .k-grants li { align-items: flex-start; padding-inline: var(--space-5); }
+.k-inbox li.is-unread { background: var(--color-selected); }
+.k-inbox .k-actions, .k-grants .k-actions { flex-wrap: wrap; justify-content: flex-end; }
+.k-ol { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--space-1); }
+.k-benefit { padding-block: var(--space-2); border-block-end: 1px solid var(--kerjayaku-border); }
+.k-benefit:last-child { border-block-end: 0; }
+.k-benefit .k-inline-field { display: flex; gap: var(--space-2); align-items: center; }
+.k-live-note p { margin: 0; }
+@media (max-width: 767.98px) {
+  .k-inbox li, .k-grants li { flex-direction: column; }
+  .k-inbox .k-actions, .k-grants .k-actions { justify-content: flex-start; }
+  .k-benefit { flex-direction: column; align-items: flex-start; }
+}
+/* main.css's dark danger red (#d93848) is 3.7:1 on its own tint; badges need 4.5:1. */
+html[data-nav-layout][data-theme-mode="dark"] .k-badge.is-danger { color: #ff8a94; }

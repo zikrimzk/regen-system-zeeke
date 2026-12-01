@@ -73,9 +73,8 @@ trait InsightActions
                     Http::json(['success'=>true,...$result]);
                 }
             }
-            if ($path==='/api/admin/reports' && $method==='GET') Http::json(['success'=>true,...(new AdminReportRepository($this->db))->summary(AdminReportRepository::period($_GET))]);
             if ($path==='/api/admin/audit/search' && $method==='GET') Http::json(['success'=>true,...(new AdminReportRepository($this->db))->audit($_GET)]);
-            if (preg_match('#^/api/admin/(reports|feedback|audit)/export$#D',$path,$match) && $method==='GET') {
+            if (preg_match('#^/api/admin/(feedback|audit)/export$#D',$path,$match) && $method==='GET') {
                 $period=AdminReportRepository::period($_GET);[$headers,$rows]=(new AdminReportRepository($this->db))->export($match[1],$period);
                 $this->audit->log('admin.report_exported','report',$match[1],['from'=>$period['from'],'to'=>$period['to'],'rows'=>count($rows)]);
                 header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="regen-'.$match[1].'-'.$period['from'].'-'.$period['to'].'.csv"');

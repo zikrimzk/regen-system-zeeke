@@ -228,7 +228,6 @@ final class Application
             $this->controlCentreRoutes($path, $method);
             if ($path === '/api/admin/settings/bootstrap-access' && $method === 'PUT') $this->adminBootstrapAccess();
             if ($path === '/api/admin/me' && $method === 'GET') $this->adminMe();
-            if ($path === '/api/admin/dashboard' && $method === 'GET') $this->adminDashboard();
             if ($path === '/api/admin/users' && $method === 'GET') $this->adminUsers();
             if ($path === '/api/admin/users' && $method === 'POST') $this->adminCreateUserAccount();
             if (preg_match('#^/api/admin/users/(\d+)$#', $path, $matches) && $method === 'PATCH') {

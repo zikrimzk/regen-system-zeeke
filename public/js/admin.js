@@ -111,10 +111,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function toast(title, message = '', type = 'success', duration = 5000) {
     const element = document.createElement('article');
-    element.className = `admin-toast is-${type}`;
-    element.innerHTML = `<span class="toast-mark">${type === 'success' ? '✓' : type === 'error' ? '!' : 'i'}</span><div class="toast-copy"><strong>${safe(title)}</strong>${message ? `<p>${safe(message)}</p>` : ''}</div><button type="button" class="toast-close" aria-label="Dismiss">×</button>`;
+    element.className = `k-toast is-${type}`;
+    if (type === 'error') element.setAttribute('role', 'alert');
+    element.innerHTML = `<span class="k-toast-mark" aria-hidden="true">${type === 'success' ? '✓' : type === 'error' ? '!' : 'i'}</span><div class="k-toast-copy"><strong>${safe(title)}</strong>${message ? `<p>${safe(message)}</p>` : ''}</div><button type="button" class="k-icon-button k-toast-close" aria-label="${safe(ReGenText.get('kit.dismiss', 'Dismiss'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
     const remove = () => element.remove();
-    element.querySelector('.toast-close').addEventListener('click', remove);
+    element.querySelector('.k-toast-close').addEventListener('click', remove);
     toastRegion.appendChild(element);
     if (duration > 0) window.setTimeout(remove, duration);
   }
@@ -132,43 +133,42 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const headings = {
-    pricing:['Pricing','Packages & promotions','Manage packages, individual prices and store presentation.'],
-    store:['Pricing','Packages & promotions','Manage packages, individual prices and store presentation.'],
-    uploads:['Support attachments','System settings','Set private attachment limits for support requests and replies.'],
+    store: ['Sales and store', 'Revenue', 'Package sales, payment history and how the store looks.'],
+    uploads: ['Support attachments', 'Settings', 'How many files people can add to support requests, and how large.'],
     maintenance:['Maintenance','Application access','Schedule downtime and keep users informed.'],
     campaigns:['Announcements', 'Communication & rewards', 'Announcements on the dashboard and in Notifications, with optional Coin rewards and linked offers.'],
-    profile:['My profile','Your administrator account','Manage your identity, password and notification preferences.'],
+    profile: ['My profile', 'Your account', 'Your name, password, notifications, sign-in protection and devices.'],
     templates: ['Resume templates', 'Collection management', 'Curate visibility, recommendations and the designs your users use.'],
     reports: ['Reports', 'Insights', 'Growth, revenue, usage, retention and care for any period, in Malaysia time.'],
     feedback: ['User Feedback', 'User experience', 'Listen to real experiences and keep improvement work visible.'],
-    alerts: ['Notifications', 'Your inbox', 'Review updates for your responsibilities and choose your notification channels.'],
+    alerts: ['Notifications', 'Your inbox', 'Updates for the areas you look after.'],
     analytics: ['Traffic', 'Insights', 'Landing page visitors and how many of them create an account.'],
     features: ['Feature availability', 'Product operations', 'Control visibility, access and scheduled downtime for each feature.'],
     notifications: ['Broadcast', 'User communication', 'Manage email rules, delivery queues and audience broadcasts.'],
     support: ['Support', 'User care', 'Resolve requests with clear ownership and a complete conversation history.'],
-    security: ['Security monitor', 'Application protection', 'Review detected activity and apply temporary network restrictions.'],
+    security: ['Security', 'Protection', 'Issues to follow up, network restrictions and recent security events.'],
     health: ['Health', 'Monitoring', 'Every check that keeps Kerjayaku running, and where to fix what fails.'],
-    recovery: ['Data recovery', 'Document history', 'Create recovery points and restore saved documents.'],
+    recovery: ['Recovery', 'Document history', 'Saved copies of resumes and cover letters, and restoring them.'],
     password: ['My password', 'Personal security', 'Keep your administrator account secure.'],
     overview: ['Overview', 'Today', 'What needs attention now, and how today compares with the last two weeks.'],
     users: ['User accounts', 'Account administration', 'Search accounts, review access state and apply user-specific controls.'],
     ai: ['AI usage', 'Usage policy', 'Set system availability, Coin allowance and renewal frequency.'],
-    system: ['System settings', 'Application policy', 'Manage public access, account features and session limits.'],
+    system: ['System settings', 'Settings', 'App name, sign-up options, device limits and shared access.'],
     mochi: ['Mochi', 'Companion controls', 'Manage how Mochi plays, coaches and appears across Kerjayaku.'],
-    email: ['Mail settings', 'Delivery configuration', 'Set up the mail server and send a delivery test.'],
+    email: ['Mail settings', 'Email', 'The mail server Kerjayaku sends from, and a test send.'],
     emailtemplates: ['Email templates', 'Email', 'The wording of every email people receive, in English and Malay.'],
     broadcasts: ['Broadcasts', 'Email', 'Send one message to many accounts, in Notifications and by email.'],
     deliverylog: ['Delivery log', 'Email', 'What was sent, what failed, and what is waiting.'],
     admins: ['Administrators', 'Privileged access', 'Add administrators, set their role and sign-in protection, and remove access.'],
     roles: ['Roles', 'Privileged access', 'Decide what each delegated administrator can see and change.'],
-    sales: ['Sales and store', 'Revenue', 'Review package sales, payments and how the store looks.'],
+    sales: ['Sales and store', 'Revenue', 'Package sales, payment history and how the store looks.'],
     packages: ['Packages', 'Revenue', 'Set what each package includes, how often limits reset and how long each feature lasts.'],
     featureprices: ['Feature prices', 'Revenue', 'Choose whether each feature needs a package, is free, or can be paid for with Coin.'],
     templateprices: ['Template prices', 'Revenue', 'Make a design free or sell it on its own for Coin.'],
     accesscheck: ['Check access', 'Revenue', 'See exactly what one person can use right now, and why.'],
     promotions: ['Promotions', 'Revenue', 'Codes people enter at checkout, and offers that apply on their own.'],
     schedules: ['Scheduled changes', 'Revenue', 'Change a price at a set time, such as the start or end of a sale.'],
-    operations: ['Session controls', 'Security operations', 'Revoke active user sessions using audited operations.'],
+    operations: ['User sessions', 'Accounts', 'Sign every user out at once, for example after a security incident.'],
     audit: ['Activity log', 'Security records', 'Review recorded administrator and user operations.'],
   };
   function setHeading(view) {
@@ -181,20 +181,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   function stamp() {
     document.getElementById('last-refresh').textContent = `Updated ${new Date().toLocaleTimeString(ReGenText.locale, {timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit'})}`;
   }
-  function status(value) {
-    const normalized = String(value || 'unknown').toLowerCase();
-    const positive = ['active', 'verified', 'accepted', 'ready'].includes(normalized);
-    const negative = ['disabled', 'suspended', 'unverified', 'failed'].includes(normalized);
-    return `<span class="status-pill ${positive ? '' : negative ? 'is-off' : 'is-neutral'}">${safe(normalized)}</span>`;
-  }
   function initials(first, last) {
     return `${String(first || '').charAt(0)}${String(last || '').charAt(0)}`.toUpperCase() || 'U';
   }
   function loading() {
-    root.innerHTML = '<div class="admin-loading"><span></span><p>Loading data</p></div>';
+    root.innerHTML = `<div class="k-loading" role="status"><span aria-hidden="true"></span><p>${safe(ReGenText.get('common.loading', 'Loading'))}</p></div>`;
   }
   function fail(message, reload = false) {
-    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>Data unavailable</h2><p>${safe(message || 'Refresh the page and try again.')}</p></div><button type="button" class="btn btn-secondary btn-small" id="retry-view">${reload?'Reload administration':'Retry'}</button></div></section>`;
+    root.innerHTML = `<section class="card custom-card"><div class="card-body k-empty" role="alert"><p><strong>${safe(ReGenText.get('kit.unavailable', 'This page could not load'))}</strong></p><p class="k-muted">${safe(message || ReGenText.get('kit.tryAgain', 'Refresh the page and try again.'))}</p><div class="k-actions"><button type="button" class="btn btn-secondary" id="retry-view">${safe(ReGenText.get(reload ? 'kit.reload' : 'kit.retry', reload ? 'Reload' : 'Try again'))}</button></div></div></section>`;
     document.getElementById('retry-view')?.addEventListener('click', () => reload ? window.location.reload() : show(activeView));
   }
 
@@ -236,9 +230,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('confirm-submit').textContent = submitLabel;
     document.getElementById('confirm-submit').disabled = false;
     document.getElementById('confirm-submit').className = type === 'danger' ? 'btn btn-danger' : 'btn btn-primary';
-    document.getElementById('confirm-symbol').textContent = type === 'danger' ? '!' : '?';
     document.getElementById('confirm-extra').innerHTML = phrase
-      ? `<label class="admin-field">Type <strong>${safe(phrase)}</strong> to continue<input id="confirm-phrase" autocomplete="off" required data-phrase="${safe(phrase)}"></label>`
+      ? `<div><label class="form-label" for="confirm-phrase">${safe(ReGenText.get('kit.typePhrase', 'Type {phrase} to continue').replace('{phrase}', phrase))}</label><input class="form-control" id="confirm-phrase" autocomplete="off" spellcheck="false" required data-phrase="${safe(phrase)}"></div>`
       : extra;
     confirmDialog.showModal();
     (document.getElementById('confirm-phrase') || document.getElementById('confirm-cancel')).focus();
@@ -250,115 +243,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     confirmForm.reset();
   }
 
-  async function systemControls() {
-    const response = await api('/api/admin/settings/system');
-    if (response.viewGeneration !== viewGeneration || activeView !== "system") return;
-    if (!response.success) return fail(response.message);
-    const settings = response.settings || {};
-    const canManage=capabilities.includes('system.manage');
-    const switches = [
-      ['registration-enabled', 'Password registration', 'Allow new accounts to be created with email and password.', settings.registrationEnabled],
-      ['google-enabled', 'Google sign-in', 'Allow Google sign-in and identity linking.', settings.googleLoginEnabled],
-      ['email-change-enabled', 'Email changes', 'Allow password accounts to change and reverify their email.', settings.profileEmailChangeEnabled],
-      ['self-delete-enabled', 'Account deletion', 'Allow users to permanently delete their own account.', settings.userSelfDeleteEnabled],
-    ];
-    root.innerHTML = `<section class="admin-panel"><form method="post" id="system-settings-form"><div class="settings-block"><div class="panel-title"><div><h2>Application identity</h2><p>The display name is used in public page metadata. The support address is used for contact links.</p></div></div><div class="admin-form-grid"><label class="admin-field">Application name<input id="system-name" maxlength="60" value="${safe(settings.appName)}" required></label><label class="admin-field">Support email<input id="support-email" type="email" maxlength="200" value="${safe(settings.supportEmail)}" placeholder="support@your-domain.com"></label></div></div>
-      <div class="settings-block"><p class="admin-section-label">Feature access</p><div class="control-switches">${switches.map(item => `<label class="switch-row"><span><strong>${item[1]}</strong><small>${item[2]}</small></span><input id="${item[0]}" type="checkbox" ${item[3] ? 'checked' : ''}></label>`).join('')}</div></div>
-      <div class="settings-block"><p class="admin-section-label">Security policy</p><div class="admin-form-grid"><label class="admin-field">Maximum active devices<input id="max-sessions" type="number" min="1" max="20" value="${Number(settings.maxActiveSessions || 5)}" required><small>Older sessions are revoked when this limit is exceeded.</small></label><label class="admin-field">Audit retention (days)<input id="audit-days" type="number" min="30" max="730" value="${Number(settings.auditRetentionDays || 180)}" required><small>Expired entries are removed in bounded batches.</small></label></div></div>
-      <div class="settings-save"><button class="btn btn-primary" id="system-save" type="submit">Save system settings</button></div></form></section>`;
-    root.insertAdjacentHTML('beforeend', `<section class="admin-panel access-readiness"><div class="access-readiness-icon">${icon('admins')}</div><div class="access-readiness-copy"><div class="panel-title"><div><p class="admin-eyebrow">Release readiness</p><h2>Temporary administrator access</h2></div>${status(settings.bootstrapAdminEnabled?'enabled':'disabled')}</div><p>The starter account is intended for initial setup. Use a personal account for traceable day-to-day administration.</p><ol><li>Create a personal super administrator.</li><li>Sign in and complete its password setup.</li><li>Disable shared access to end its existing sessions.</li></ol><button type="button" class="btn btn-secondary" id="bootstrap-access" ${Number(currentAdmin.is_bootstrap)||(!settings.bootstrapAdminEnabled&&currentAdmin.role!=='super_admin')?'disabled':''}>${settings.bootstrapAdminEnabled?'Disable temporary access':'Enable temporary access'}</button>${Number(currentAdmin.is_bootstrap)?'<small>Sign in with a personal super administrator to use this control.</small>':''}</div></section>`);
-    document.getElementById('bootstrap-access').addEventListener('click',()=>openConfirmation({
-      title:settings.bootstrapAdminEnabled?'Disable temporary access?':'Enable temporary access?',
-      message:settings.bootstrapAdminEnabled?'The shared starter account and all its sessions will be disabled. Your personal administrator account will stay signed in.':'The shared starter account will be able to sign in with its setup credentials. Disable it again when setup is complete.',
-      submitLabel:settings.bootstrapAdminEnabled?'Disable shared access':'Enable shared access',
-      onConfirm:async()=>{const result=await api('/api/admin/settings/bootstrap-access',{method:'PUT',body:JSON.stringify({enabled:!settings.bootstrapAdminEnabled})});if(!result.success)throw new Error(result.message);toast('Temporary access updated',result.enabled?'The shared starter account is enabled.':'The shared starter account and its sessions are disabled.');systemControls();},
-    }));
-    document.getElementById('system-settings-form').addEventListener('submit', async event => {
-      event.preventDefault();
-      const button = document.getElementById('system-save');
-      setBusy(button, true, 'Saving');
-      const payload = {
-        appName: document.getElementById('system-name').value, supportEmail: document.getElementById('support-email').value,
-        registrationEnabled: document.getElementById('registration-enabled').checked, googleLoginEnabled: document.getElementById('google-enabled').checked,
-        profileEmailChangeEnabled: document.getElementById('email-change-enabled').checked, userSelfDeleteEnabled: document.getElementById('self-delete-enabled').checked,
-        maxActiveSessions: Number(document.getElementById('max-sessions').value), auditRetentionDays: Number(document.getElementById('audit-days').value),
-      };
-      const result = await api('/api/admin/settings/system', { method: 'PUT', body: JSON.stringify(payload) });
-      setBusy(button, false);
-      if (!result.success) return toast('System settings not saved', result.message || 'Check the values and try again.', 'error');
-      toast('System settings saved', 'The change is recorded in the activity log.');
-    });
-    if(!canManage){
-      root.querySelectorAll('#system-settings-form input, #system-settings-form button, #bootstrap-access').forEach(field=>field.disabled=true);
-      root.querySelector('#system-save').hidden=true;
-    }
-    stamp();
-  }
-
-  async function emailControls() {
-    const response = await api('/api/admin/email');
-    if (response.viewGeneration !== viewGeneration || activeView !== "email") return;
-    if (!response.success) return fail(response.message);
-    const settings = response.status || {};
-    const canManage=capabilities.includes('email.manage');
-    const rows = response.recent || [];
-    root.innerHTML = `<section class="metric-grid email-metrics"><article class="metric-card"><p>Overall status</p><span class="metric-icon">${icon('email')}</span><strong class="metric-word ${settings.configured ? 'is-good' : 'is-bad'}">${settings.configured ? 'Ready' : 'Action required'}</strong><span>${settings.configured ? 'Delivery can be tested.' : 'SMTP configuration is incomplete.'}</span></article><article class="metric-card"><p>Transport</p><span class="metric-icon">${icon('system')}</span><strong class="metric-word">${safe(settings.transport || 'smtp').toUpperCase()}</strong><span>${settings.smtpConfigured ? 'Credentials are present.' : 'Host or credentials are missing.'}</span></article><article class="metric-card"><p>Sender</p><span class="metric-icon">${icon('users')}</span><strong class="metric-word">${safe(settings.fromEmailMasked || 'Not configured')}</strong><span>${settings.appUrlConfigured ? 'Application URL is valid.' : 'Application URL is invalid.'}</span></article></section>
-      ${canManage?`<section class="admin-panel"><div class="panel-title"><div><h2>Delivery test</h2><p>Sends one message to a mailbox you control. Delivery records mask the recipient address.</p></div></div><form method="post" class="admin-toolbar" id="email-test-form"><label class="admin-field">Recipient email<input class="admin-search" id="email-test-address" type="email" autocomplete="email" required></label><button class="btn btn-primary btn-small" id="email-test-button" type="submit">Send test email</button></form></section>`:''}
-      <section class="admin-panel"><div class="panel-title"><div><h2>Recent delivery results</h2><p>“Accepted” means the SMTP server accepted the message; inbox placement is separate.</p></div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Time</th><th>Purpose</th><th>Recipient</th><th>Transport</th><th>Result</th><th>Request ID</th></tr></thead><tbody>${rows.length ? rows.map(item => `<tr><td>${safe(formatDate(item.created_at))}</td><td>${safe(item.purpose)}</td><td>${safe(item.recipient_mask)}</td><td>${safe(item.transport).toUpperCase()}</td><td>${status(item.status)}</td><td><small>${safe(item.request_id || 'Not available')}</small></td></tr>`).join('') : '<tr><td colspan="6">No delivery attempts have been recorded.</td></tr>'}</tbody></table></div></section>`;
-    if(canManage&&settings.smtpConfigurationHint){
-      const hint=document.createElement('p');
-      hint.className='admin-note';
-      hint.textContent=settings.smtpConfigurationHint;
-      root.querySelector('#email-test-form').before(hint);
-    }
-    if(canManage){const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent='Configure email';button.addEventListener('click',modules.emailSettings);root.querySelector('.panel-title').append(button);}
-    document.getElementById('email-test-form')?.addEventListener('submit', async event => {
-      event.preventDefault();
-      const button = document.getElementById('email-test-button');
-      setBusy(button, true, 'Sending');
-      const result = await api('/api/admin/email/test', { method: 'POST', body: JSON.stringify({ email: document.getElementById('email-test-address').value }) });
-      setBusy(button, false);
-      if (!result.success) return toast('Email test failed', result.message || 'Review the SMTP configuration.', 'error', 7000);
-      toast('Test accepted', 'Check the destination inbox and spam folder.');
-      emailControls();
-    });
-    stamp();
-  }
-
-  async function operations() {
-    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>User sessions</h2><p>Use this only when all users must authenticate again, such as after a security incident.</p></div></div><div class="operation-row"><div><strong>Revoke every user session</strong><p>Signs out all tracked user devices. Administrator sessions remain active.</p></div><button type="button" class="btn btn-danger" id="revoke-all">Revoke all sessions</button></div></section>
-      <section class="admin-panel"><div class="panel-title"><div><h2>Execution controls</h2><p>Controls applied to privileged operations.</p></div></div><div class="guarantee-grid"><article><strong>Authorisation</strong><span>Global session revocation requires a super administrator.</span></article><article><strong>Confirmation</strong><span>An exact confirmation phrase is required before execution.</span></article><article><strong>Record</strong><span>The actor, target and affected session count are written to the activity log.</span></article></div></section>`;
-    document.getElementById('revoke-all').addEventListener('click', () => openConfirmation({
-      title: 'Revoke all user sessions?', message: 'Every user will be signed out and must authenticate again. Administrator sessions are not affected.', submitLabel: 'Revoke sessions', phrase: 'SIGN OUT ALL USERS',
-      onConfirm: async () => {
-        const response = await api('/api/admin/operations/revoke-all-sessions', { method: 'POST', body: JSON.stringify({ confirmation: 'SIGN OUT ALL USERS' }) });
-    if (response.viewGeneration !== viewGeneration || activeView !== "operations") return;
-        if (!response.success) throw new Error(response.message || 'Sessions could not be revoked.');
-        toast('All user sessions revoked', `${Number(response.sessionsRevoked || 0)} session(s) were signed out.`, 'warning', 7000);
-      },
-    }));
-    stamp();
-  }
-
   function passwordSetup(required = true, append = false) {
     headings.password = required ? ['Password setup', 'Required security step', 'Replace the temporary password before using administration features.'] : ['My password', 'Personal security', 'Use a unique password to protect your administrator account.'];
     if(!append)setHeading('password');
     document.querySelectorAll('#k-nav [data-view]').forEach(link => { if (required) link.setAttribute('aria-disabled', 'true'); else link.removeAttribute('aria-disabled'); });
-    const passwordMarkup = `<section class="admin-panel"><div class="panel-title"><div><h2>Update your password</h2><p>Use a unique password with at least 10 characters.</p></div></div><form method="post" id="forced-password-form"><div class="admin-form-grid"><label class="admin-field is-wide">Current password<input id="forced-current" type="password" autocomplete="current-password" maxlength="128" required></label><label class="admin-field">New password<input id="forced-new" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><label class="admin-field">Confirm new password<input id="forced-confirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label></div><div class="settings-save"><button class="btn btn-primary" id="forced-save" type="submit">Update password</button></div></form></section>`;
+    const tx = (key, fallback) => ReGenText.get('acct.' + key, fallback);
+    const passwordMarkup = `<section class="card custom-card"><div class="card-header"><h2 class="card-title">${safe(tx('password', 'Password'))}</h2></div><form class="card-body k-stack" method="post" id="forced-password-form" novalidate>
+      <p class="k-muted mb-0">${safe(tx('passwordHelp', 'Use a unique password with at least 10 characters.'))}</p>
+      <div><label class="form-label" for="forced-current">${safe(tx('currentPassword', 'Current password'))}</label><input class="form-control" id="forced-current" type="password" autocomplete="current-password" maxlength="128" required></div>
+      <div class="k-grid-2"><div><label class="form-label" for="forced-new">${safe(tx('newPassword', 'New password'))}</label><input class="form-control" id="forced-new" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></div>
+      <div><label class="form-label" for="forced-confirm">${safe(tx('confirmPassword', 'Confirm new password'))}</label><input class="form-control" id="forced-confirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></div></div>
+      <p class="k-error" role="alert" id="forced-error"></p>
+      <div class="k-actions"><button class="btn btn-primary" id="forced-save" type="submit">${safe(tx('updatePassword', 'Update password'))}</button></div></form></section>`;
     if(append)root.insertAdjacentHTML('beforeend',passwordMarkup);else root.innerHTML=passwordMarkup;
     document.getElementById('forced-password-form').addEventListener('submit', async event => {
       event.preventDefault();
       const button = document.getElementById('forced-save');
-      setBusy(button, true, 'Updating');
+      document.getElementById('forced-error').textContent = '';
+      if (!event.currentTarget.reportValidity()) return;
+      if (document.getElementById('forced-new').value !== document.getElementById('forced-confirm').value) { document.getElementById('forced-error').textContent = tx('passwordMismatch', 'The new passwords do not match.'); return; }
+      setBusy(button, true, tx('updating', 'Updating…'));
       const result = await api('/api/admin/password', { method: 'PUT', body: JSON.stringify({ currentPassword: document.getElementById('forced-current').value, newPassword: document.getElementById('forced-new').value, confirmPassword: document.getElementById('forced-confirm').value }) });
       setBusy(button, false);
-      if (!result.success) return toast('Password not updated', result.message || 'Check the values and try again.', 'error');
+      if (!result.success) { document.getElementById('forced-error').textContent = result.message || tx('passwordFailed', 'Your password was not changed. Check the values and try again.'); return; }
       currentAdmin.must_change_password = 0;
       startAlertUpdates();
       window.ReGenLive?.stop();window.ReGenLive?.start();
       document.querySelectorAll('#k-nav [data-view]').forEach(link => link.removeAttribute('aria-disabled'));
       document.getElementById('admin-banner').innerHTML = '';
-      toast('Password updated', 'Use your new password at the next sign-in.');
+      toast(tx('passwordUpdated', 'Password updated'), tx('passwordUpdatedHelp', 'Use your new password next time you sign in.'));
       show(required?(allowedModules[0]||'pending'):'profile');
     });
   }
@@ -436,13 +349,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     loading();
     const generation = viewGeneration;
     try {
-    if (view === 'pending') { setHeading('pending'); root.innerHTML = '<section class="admin-panel control-empty"><h2>Your account is ready</h2><p>A super administrator needs to assign your module access. You can change your password or sign out using the navigation.</p></section>'; return; }
-    if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
-    const builtIn={system:systemControls,email:emailControls,operations};
-    const render=modules.views[view]||builtIn[view];
+    if (view === 'pending') { setHeading('pending'); root.innerHTML = `<section class="card custom-card"><div class="card-body k-empty"><p><strong>${safe(ReGenText.get('kit.pendingTitle', 'Your account is ready'))}</strong></p><p class="k-muted">${safe(ReGenText.get('kit.pendingText', 'A super administrator needs to give you access to a module. You can still change your password or sign out.'))}</p></div></section>`; return; }
+    if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend',`<section class="card custom-card"><div class="card-header"><h2 class="card-title">${safe(ReGenText.get('acct.password', 'Password'))}</h2></div><div class="card-body"><p class="k-muted mb-0">${safe(ReGenText.get('acct.sharedPassword', 'The shared starter account keeps its setup password. Create a personal administrator account, then turn off shared access in System settings.'))}</p></div></section>`);else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
+    const render=modules.views[view];
     if(typeof render!=='function')return fail('This administration module could not load. Reload to retrieve the current application files.',true);
     await render();
-    if(generation===viewGeneration)window.ReGenAdminCharts.paginateTables(root);
     } catch(error) {
       console.error('Administration view could not render:',view,error);
       if(generation===viewGeneration)fail('This page could not be displayed. Try again, or reload administration if the problem continues.');
@@ -457,25 +368,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     message.textContent = '';
     const phraseInput = document.getElementById('confirm-phrase');
     if (phraseInput && phraseInput.value !== phraseInput.dataset.phrase) {
-      message.textContent = 'Enter the phrase exactly as shown.';
+      message.textContent = ReGenText.get('kit.phraseMismatch', 'Type the phrase exactly as shown.');
       return;
     }
     if (typeof confirmAction !== 'function') return closeConfirmation();
     const action = confirmAction;
-    setBusy(button, true, 'Working');
+    setBusy(button, true, ReGenText.get('kit.working', 'Working…'));
     try {
       await action();
       closeConfirmation(true);
     } catch (error) {
       setBusy(button, false);
-      message.textContent = error.message || 'Try again.';
+      message.textContent = error.message || ReGenText.get('kit.tryAgain', 'Try again.');
     }
   });
 
   document.getElementById('confirm-close').addEventListener('click', closeConfirmation);
   document.getElementById('confirm-cancel').addEventListener('click', closeConfirmation);
   confirmDialog.addEventListener('cancel', event => { event.preventDefault(); closeConfirmation(); });
-  confirmDialog.addEventListener('click', event => { if (event.target === confirmDialog) closeConfirmation(); });
   const railToggle = document.getElementById('admin-nav-collapse');
   function setCompactRail(collapsed) {
     document.body.classList.toggle('k-rail-compact',collapsed);
@@ -569,63 +479,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(activeView!=='recovery'||capabilities.includes('recovery.manage'))return;
     const button=event.target.closest('[data-inspect]');if(button){event.preventDefault();event.stopImmediatePropagation();toast('Read-only access','You can review history. Document restoration requires change access.','warning');}
   },true);
-  const accessSelectors={users:'#new-user',ai:'#ai-settings-form',system:'#system-settings-form,#bootstrap-access',mochi:'#mochi-settings-form,#mochi-account-form',email:'#email-test-form',notifications:'#broadcast-form,#notification-policy,[data-retry]',support:'#ticket-update,#ticket-reopen',security:'[data-block],[data-unblock]',recovery:'#recovery-create,#recovery-policy',campaigns:'[data-create-campaign]'};
-  const syncReadOnly=()=>{
-    const module=activeView==='health'?'operations':['mochi','maintenance','uploads'].includes(activeView)?'system':activeView;
-    const readOnly=allowedModules.includes(module)&&!capabilities.includes(module+'.manage')&&!['overview','reports','analytics','audit'].includes(module);
-    const banner=document.getElementById('admin-read-only');
-    if(banner)banner.hidden=!readOnly;
-    const selectors=accessSelectors[activeView];
-    if(!readOnly||!selectors)return;
-    root.querySelectorAll(selectors).forEach(element=>{if(element.matches('button,input,select,textarea'))element.disabled=true;else element.querySelectorAll('button,input,select,textarea').forEach(control=>control.disabled=true);});
-  };
-  function reflowTables() {
-    for (const table of root.querySelectorAll('.admin-table')) {
-      const headers = table.tHead?.rows.length === 1 ? [...table.tHead.rows[0].cells] : [];
-      if (headers.length < 2 || headers.length > 7 || headers.some(cell => cell.colSpan !== 1)) continue;
-      table.dataset.reflow = '';
-      table.setAttribute('role', 'table');
-      table.tHead.setAttribute('role', 'rowgroup');
-      table.tHead.rows[0].setAttribute('role', 'row');
-      headers.forEach(cell => { cell.scope = 'col'; cell.setAttribute('role', 'columnheader'); });
-      for (const body of table.tBodies) {
-        body.setAttribute('role', 'rowgroup');
-        for (const row of body.rows) {
-          row.setAttribute('role', 'row');
-          if (row.cells.length !== headers.length) continue;
-          [...row.cells].forEach((cell, index) => {
-            if (cell.firstElementChild?.classList.contains('cell-label')) return;
-            cell.setAttribute('role', 'cell');
-            const label = document.createElement('span');
-            label.className = 'cell-label';
-            label.setAttribute('aria-hidden', 'true');
-            label.textContent = headers[index].textContent.trim() || ReGenText.get('admin.actions');
-            const content = document.createElement('div');
-            content.className = 'cell-content';
-            content.append(...cell.childNodes);
-            cell.append(label, content);
-          });
-        }
-      }
-    }
-  }
-  new MutationObserver(() => {
-    syncReadOnly();
-    window.ReGenAdminCharts?.paginateTables(root);
-    reflowTables();
-  }).observe(root,{childList:true,subtree:true});
 
-  let modules={views:{}};
-  try {
-    modules = window.ReGenAdminModules({root,api,safe,status,formatDate,toast,stamp,fail,icon,openConfirmation,show,active:()=>activeView,permissions:()=>allowedModules,can:capability=>capabilities.includes(capability),refreshAlerts:alertChanged,admin:()=>currentAdmin});
-  } catch(error) {
-    console.error('Administration modules could not initialize:',error);
-  }
+  const modules={views:{}};
   try {
     access = window.ReGenAdminAccess({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin});
     Object.assign(modules.views, access.views);
+    const shared={root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp,refreshAlerts:alertChanged};
+    Object.assign(modules.views, window.ReGenAdminSettings(shared).views, window.ReGenAdminAccount(shared).views);
+    const sales = window.ReGenAdminSales(shared);
+    Object.assign(modules.views, sales.views); modules.userPackages = sales.userPackages;
     Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);
-    if (modules.views.pricing) modules.views.sales = modules.views.pricing;
     Object.assign(modules.views, window.ReGenAdminPricing({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminPromotions({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminEmail({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
@@ -662,8 +525,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentAdmin=data.admin;allowedModules=data.permissions||[];capabilities=data.capabilities||[];
     syncModuleNavigation();
     if (!hasView(activeView) && activeView !== 'pending') show(locationView());
-    if(!capabilities.includes('templates.resumes'))document.querySelectorAll('.private-resume-dialog,.template-usage-dialog').forEach(dialog=>dialog.close());
-    syncReadOnly();
   }
   async function applyLiveChange(event){
     if(!currentAdmin||Number(currentAdmin.must_change_password)||!currentAdmin.two_factor_enabled)return;
@@ -675,13 +536,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!changed(related[activeView]||[]))return;
     if(activeView==='support')return modules.refreshSupport();
     if(root.querySelector('form[data-live-dirty="true"]')){
-      if(root.querySelector('.live-update-note'))return;
-      const notice=document.createElement('div');notice.className='live-update-note';notice.innerHTML='<p>New data is available. Your unsaved changes are still here.</p><button class="btn btn-secondary" type="button">Review latest data</button>';
-      notice.querySelector('button').onclick=()=>openConfirmation({title:'Review the latest data?',message:'Unsaved changes on this page will be replaced by the current server values.',submitLabel:'Review latest',type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
+      if(root.querySelector('.k-live-note'))return;
+      const tx=(key,fallback)=>ReGenText.get('kit.'+key,fallback);
+      const notice=document.createElement('div');notice.className='k-callout is-info is-page k-live-note k-row';notice.setAttribute('role','status');notice.innerHTML=`<p>${safe(tx('liveNote','New data is available. Your unsaved changes are still here.'))}</p><button class="btn btn-secondary btn-sm" type="button">${safe(tx('liveReview','Show latest data'))}</button>`;
+      notice.querySelector('button').onclick=()=>openConfirmation({title:tx('liveTitle','Show the latest data?'),message:tx('liveText','Unsaved changes on this page will be replaced by the current values.'),submitLabel:tx('liveReview','Show latest data'),type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
     }
-    const builtIn={system:systemControls,email:emailControls,operations};
-    await(modules.views[activeView]||builtIn[activeView])?.();
-    window.ReGenAdminCharts.paginateTables(root);
+    await modules.views[activeView]?.();
   }
   root.addEventListener('input',event=>{const form=event.target.closest('form');if(form)form.dataset.liveDirty='true';});
   root.addEventListener('change',event=>{const form=event.target.closest('form');if(form)form.dataset.liveDirty='true';});
@@ -699,9 +559,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('admin-name').textContent = `${currentAdmin.first_name} ${currentAdmin.last_name}`;
   document.getElementById('admin-role').textContent = ReGenText.get(currentAdmin.role === 'super_admin' ? 'admin.super' : 'admin.delegated');
   document.getElementById('k-avatar').textContent = initials(currentAdmin.first_name, currentAdmin.last_name);
-  if (Number(currentAdmin.is_bootstrap)) document.getElementById('admin-banner').innerHTML = '<div class="admin-banner">You are using temporary shared access. Create a personal super admin, then disable shared access in System settings before release.</div>';
+  if (Number(currentAdmin.is_bootstrap)) document.getElementById('admin-banner').innerHTML = `<p class="k-callout is-warning is-page" role="status">${safe(ReGenText.get('kit.sharedBanner', 'You are signed in with the shared setup account. Create a personal super administrator, then turn off shared access in System settings before release.'))}</p>`;
   if (Number(currentAdmin.must_change_password)) {
-    document.getElementById('admin-banner').innerHTML = '<div class="admin-banner">Replace the temporary bootstrap password to continue.</div>';
+    document.getElementById('admin-banner').innerHTML = `<p class="k-callout is-warning is-page" role="status">${safe(ReGenText.get('kit.passwordBanner', 'Replace the temporary password to continue.'))}</p>`;
     passwordSetup();
   } else {
     await show(pendingInitialView || locationView());pendingInitialView=null;

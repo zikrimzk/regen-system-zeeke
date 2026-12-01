@@ -1,6 +1,6 @@
 # Admin v3 rebuild plan
 
-Status: approved direction, phase A1 next. Date: 2026-12-01.
+Status: complete. Phases A1–A11 are done; each has a report in this folder. Date: 2026-12-01.
 
 Decisions (2026-12-01): pending candidate work committed first (`c906595`); two-factor sign-in is mandatory for every admin; rollout is phase by phase with a review pause after each; YNEX is held under an Extended licence. The purchased template source in `assets/admin-template/` is git-ignored; only files admin uses are copied into `public/admin-ui/`.
 

@@ -347,6 +347,13 @@ body.k-admin {
 }
 .k-admin .btn-secondary:hover:not(:disabled) { background-color: var(--kerjayaku-subtle) !important; color: var(--kerjayaku-ink) !important; }
 .k-admin .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.k-admin .btn { min-height: 42px; border-radius: var(--radius-control); font-size: var(--type-small); font-weight: var(--weight-strong); box-shadow: none; }
+.k-admin .btn-sm { min-height: 34px; }
+/* Solid brand action colour (main.css gives candidate pages a gradient). */
+.k-admin .btn-primary, .k-admin .btn-primary:focus, .k-admin .btn-primary:active { background: var(--color-action) !important; border-color: var(--color-action) !important; color: #fff !important; box-shadow: none !important; }
+.k-admin .btn-primary:hover:not(:disabled) { background: var(--color-action-hover) !important; border-color: var(--color-action-hover) !important; }
+.k-admin .btn-danger, .k-admin .btn-danger:focus, .k-admin .btn-danger:active { background: var(--danger, #b42332) !important; border-color: var(--danger, #b42332) !important; color: #fff !important; box-shadow: none !important; }
+.k-admin .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger, #b42332) 85%, black) !important; }
 
 /* Bootstrap reboot adjustments for the existing module screens */
 /* Some existing screens put full sentences in the no-wrap count style; let paragraphs wrap. */

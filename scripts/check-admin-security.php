@@ -67,7 +67,7 @@ foreach ([['/api/admin/roles', 'POST'], ['/api/admin/roles/3', 'PUT'], ['/api/ad
     $check(AdminRoutes::requiresStepUp($path, $method), "Step-up required: $method $path");
     $check(AdminRoutes::capabilities($path, $method) !== null, "Route has a permission rule: $method $path");
 }
-foreach ([['/api/admin/users', 'GET'], ['/api/admin/dashboard', 'GET'], ['/api/admin/tickets/4', 'PATCH'], ['/api/admin/roles', 'GET'],
+foreach ([['/api/admin/users', 'GET'], ['/api/admin/insights/overview', 'GET'], ['/api/admin/tickets/4', 'PATCH'], ['/api/admin/roles', 'GET'],
           ['/api/admin/auth/step-up', 'POST'], ['/api/admin/two-factor/enable', 'POST'], ['/api/admin/me', 'GET']] as [$path, $method]) {
     $check(!AdminRoutes::requiresStepUp($path, $method), "No step-up for routine $method $path");
 }

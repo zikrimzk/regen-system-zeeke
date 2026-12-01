@@ -30,7 +30,6 @@ trait ControlCentreActions
                 (new FeaturePolicy($this->db))->save($m[1],Http::jsonBody(),Session::adminId());
                 Http::json(['success'=>true,'feature'=>(new FeaturePolicy($this->db))->all()[$m[1]]]);
             }
-            if($path==='/api/admin/analytics' && $method==='GET')Http::json(['success'=>true,...(new OperationsMonitor($this->db))->analytics()]);
             if($path==='/api/admin/security' && $method==='GET')Http::json(['success'=>true,...(new OperationsMonitor($this->db))->security()]);
             if($path==='/api/admin/security/blocks' && $method==='POST') {
                 (new OperationsMonitor($this->db))->block(Http::jsonBody(),Session::adminId()); $this->audit->log('admin.network_blocked','network',Http::jsonBody()['identityHash']??''); Http::json(['success'=>true]);
@@ -38,13 +37,7 @@ trait ControlCentreActions
             if(preg_match('#^/api/admin/security/blocks/([a-f0-9]{64})$#D',$path,$m) && $method==='DELETE') {
                 (new OperationsMonitor($this->db))->unblock($m[1]); $this->audit->log('admin.network_unblocked','network',$m[1]); Http::json(['success'=>true]);
             }
-            if($path==='/api/admin/operations/health' && $method==='GET')Http::json(['success'=>true,'health'=>(new OperationsMonitor($this->db))->health()]);
-            if($path==='/api/admin/notifications' && $method==='GET')Http::json(['success'=>true,...(new NotificationService($this->db))->status()]);
             if($path==='/api/admin/notifications/policy' && $method==='PUT') { (new NotificationService($this->db))->savePolicy(Http::jsonBody(),Session::adminId()); $this->audit->log('admin.notification_policy_updated'); Http::json(['success'=>true]); }
-            if($path==='/api/admin/notifications/campaigns' && $method==='POST') {
-                RateLimiter::enforce('admin-broadcast',(string)Session::adminId(),5,3600);
-                $id=(new NotificationService($this->db))->campaign(Http::jsonBody(),Session::adminId()); $this->audit->log('admin.broadcast_queued','campaign',$id); Http::json(['success'=>true,'id'=>$id],201);
-            }
             if($path==='/api/admin/notifications/retry' && $method==='POST') {
                 $id=(int)(Http::jsonBody()['id']??0);
                 $q=$this->db->prepare("UPDATE email_outbox SET status='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE id=? AND status='failed'"); $q->execute([$id]);

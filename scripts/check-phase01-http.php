@@ -152,9 +152,9 @@ try {
 
     $payment = (new SchemaReadiness($db))->payments();
     $check($payment['schemaReady'] && !$payment['configured'], 'Synthetic schema should be ready without a live gateway.');
-    $serverHealth = $call('admin', '/api/admin/operations/health')['data']['health'];
-    $check($serverHealth['schema']['ready'] && $serverHealth['payments']['schemaReady']
-        && !$serverHealth['payments']['providerVerified'], 'Admin readiness must distinguish schema from provider verification.');
+    $serverHealth = array_column($call('admin', '/api/admin/monitoring')['data']['checks'], null, 'key');
+    $check($serverHealth['payments']['status'] !== 'failed' && $serverHealth['payments']['values']['configured'] !== true,
+        'Admin readiness must distinguish schema from provider verification.');
 
     // Separate connections overlap while the first request's reservation is held across rendering.
     $pricing = new FeaturePricing($db);

@@ -13,18 +13,11 @@
   <link rel="stylesheet" href="/admin-ui/bootstrap.min.css?v=5.3.2">
   <link rel="stylesheet" href="/admin-ui/ynex.min.css?v=a1">
   <link rel="stylesheet" href="/css/main.css?v=20261105r15">
-  <link rel="stylesheet" href="/css/admin.css?v=20261105r15">
-  <link rel="stylesheet" href="/css/product.css?v=20261105r15">
-  <link rel="stylesheet" href="/css/appearance.css?v=20261105r15">
   <link rel="stylesheet" href="/css/privacy.css?v=20261105r15">
-  <link rel="stylesheet" href="/css/admin-control-centre.css?v=20261105admin1">
   <link rel="stylesheet" href="/css/campaigns.css">
-  <link rel="stylesheet" href="/css/payments.css">
-  <link rel="stylesheet" href="/css/admin-commerce.css">
   <link rel="stylesheet" href="/css/support-attachments.css">
-  <link rel="stylesheet" href="/css/token-store.css">
   <link rel="stylesheet" href="/admin-ui/kerjayaku-admin.css?v=a1">
-  <link rel="stylesheet" href="/admin-ui/kerjayaku-components.css?v=a2">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-components.css?v=a11">
   <script src="/js/privacy.js?v=20261105r15" defer></script>
 </head>
 <body class="admin-page k-admin">
@@ -77,42 +70,32 @@
             <small class="k-refresh" id="last-refresh"></small>
           </header>
           <div id="admin-banner"></div>
-          <div class="read-only-notice" id="admin-read-only" hidden>{{i18n.admin.readOnly}}</div>
-          <nav class="k-subnav" id="k-subnav" aria-label="Module sections" hidden></nav>
-          <div id="admin-view" class="admin-view" aria-live="polite"><div class="admin-loading"><span></span><p>{{i18n.common.loading}}</p></div></div>
+                    <nav class="k-subnav" id="k-subnav" aria-label="Module sections" hidden></nav>
+          <div id="admin-view" class="admin-view"><div class="k-loading" role="status"><span aria-hidden="true"></span><p>{{i18n.common.loading}}</p></div></div>
         </div>
       </main>
     </div>
   </div>
 
-  <div class="toast-region" id="admin-toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div class="k-toast-region" id="admin-toast-region" aria-live="polite"></div>
 
-  <dialog id="admin-confirm" class="admin-confirm" aria-labelledby="confirm-title">
-    <form id="admin-confirm-form" novalidate>
-      <header class="confirm-head">
-        <span class="confirm-symbol" id="confirm-symbol">!</span>
-        <div><p id="confirm-eyebrow">Confirmation required</p><h2 id="confirm-title">Confirm action</h2></div>
-        <button type="button" class="dialog-close" id="confirm-close" aria-label="Close confirmation">×</button>
-      </header>
-      <p class="confirm-message" id="confirm-message"></p>
+  <dialog id="admin-confirm" class="k-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form id="admin-confirm-form" class="k-stack" novalidate>
+      <header class="k-row"><h2 id="confirm-title">{{i18n.kit.confirmTitle}}</h2>
+        <button type="button" class="k-icon-button" id="confirm-close" aria-label="{{i18n.kit.close}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <p class="mb-0" id="confirm-message"></p>
       <div id="confirm-extra"></div>
-      <p class="admin-modal-message" id="confirm-error" role="alert"></p>
-      <footer class="confirm-actions">
-        <button type="button" class="btn btn-secondary" id="confirm-cancel">Cancel</button>
-        <button type="submit" class="btn btn-danger" id="confirm-submit">Confirm</button>
-      </footer>
+      <p class="k-error" id="confirm-error" role="alert"></p>
+      <div class="k-actions">
+        <button type="button" class="btn btn-secondary" id="confirm-cancel">{{i18n.kit.cancel}}</button>
+        <button type="submit" class="btn btn-danger" id="confirm-submit">{{i18n.kit.confirm}}</button>
+      </div>
     </form>
   </dialog>
 
   <script src="/js/campaigns.js"></script>
-  <script src="/js/admin-charts.js"></script>
-  <script src="/js/pdf-pages.js"></script>
-  <script src="/js/admin-insights.js"></script>
-  <script src="/js/admin-maintenance.js"></script>
-  <script src="/js/commerce-ui.js" defer></script><script src="/js/admin-store.js"></script>
   <script src="/js/support-attachments.js"></script>
-  <script src="/js/admin-control-centre.js?v=20261105admin1"></script>
-  <script src="/js/admin-user-packages.js"></script>
+  <script src="/js/admin-kit.js"></script>
   <script src="/js/admin-access.js"></script>
   <script src="/js/admin-activity.js"></script>
   <script src="/js/admin-users.js"></script>
@@ -122,6 +105,9 @@
   <script src="/js/admin-product.js"></script>
   <script src="/js/admin-care.js"></script>
   <script src="/js/admin-reports.js"></script>
+  <script src="/js/admin-settings.js"></script>
+  <script src="/js/admin-account.js"></script>
+  <script src="/js/admin-sales.js"></script>
   <script src="/js/admin.js?v=a1"></script>
   <script src="/js/ui.js?v=20261105r15" defer></script>
   <script src="/js/mobile-viewport.js?v=20261105r15" defer></script>

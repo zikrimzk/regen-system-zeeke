@@ -1,0 +1,39 @@
+/* Admin v3 phase A11: administrator sign-in (replaces the sign-in rules in the old admin.css). */
+.admin-login-page { min-height: 100dvh; margin: 0; background: var(--kerjayaku-stage-base, #21171c); color: var(--kerjayaku-ink); font-family: var(--kerjayaku-font, system-ui, sans-serif); font-size: 1rem; }
+.admin-login-shell { max-width: 1000px; min-height: 100dvh; margin: 0 auto; padding: var(--space-12, 48px) var(--space-6, 24px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: var(--space-12, 48px); }
+.admin-login-context { color: var(--kerjayaku-stage-text, #fff8f3); }
+.admin-login-context h2 { margin: var(--space-6, 24px) 0 var(--space-2, 8px); font-size: 1.75rem; font-weight: 650; line-height: 1.2; }
+.admin-login-context p { max-width: 28rem; margin: 0; color: var(--kerjayaku-stage-muted, #dfcbd0); line-height: 1.6; }
+.admin-login-brand { display: inline-flex; color: var(--kerjayaku-stage-text, #fff8f3); text-decoration: none; }
+.admin-login-brand .product-wordmark { font-size: 1.75rem; }
+.admin-login-brand .product-wordmark span { color: var(--kerjayaku-gold, #f5de9c); }
+.admin-login-brand:focus-visible { outline: 2px solid var(--kerjayaku-gold, #f5de9c); outline-offset: 4px; border-radius: 4px; }
+.admin-login-card { display: flex; flex-direction: column; gap: var(--space-4, 16px); padding: var(--space-8, 32px); border-radius: var(--radius-dialog, 16px); background: var(--kerjayaku-surface, #fff); box-shadow: 0 24px 64px rgba(0, 0, 0, .28); }
+.admin-login-card .language-link { align-self: flex-end; }
+.admin-login-card h1 { margin: 0; font-size: 1.5rem; font-weight: 650; line-height: 1.25; }
+.admin-login-card h1:focus { outline: none; }
+.admin-login-card form { display: grid; gap: var(--space-4, 16px); }
+.admin-login-card form[hidden] { display: none; }
+.admin-login-card label { display: grid; gap: var(--space-1, 4px); font-size: var(--type-small, .875rem); font-weight: 550; }
+.admin-login-card input { min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-control-line, #b7bbc3); border-radius: var(--radius-control, 8px); background: var(--kerjayaku-surface, #fff); color: var(--kerjayaku-ink); font: inherit; font-size: 1rem; }
+.admin-login-card input:focus-visible { outline: 2px solid var(--color-focus, #b42332); outline-offset: 1px; border-color: var(--color-focus, #b42332); }
+.admin-login-card .btn { min-height: 44px; width: 100%; padding: 0 var(--space-4, 16px); border-radius: var(--radius-control, 8px); font: inherit; font-weight: 600; cursor: pointer; }
+.admin-login-card .btn-primary { border: 1px solid var(--color-action, #b42332); background: var(--color-action, #b42332); color: #fff; }
+.admin-login-card .btn-primary:hover:not(:disabled) { background: var(--color-action-hover, #931b28); }
+.admin-login-card .btn-secondary { border: 1px solid var(--kerjayaku-border, #dedee1); background: var(--kerjayaku-surface, #fff); color: var(--kerjayaku-ink); }
+.admin-login-card .btn:disabled { opacity: .65; cursor: progress; }
+.admin-login-card .btn:focus-visible { outline: 2px solid var(--color-focus, #b42332); outline-offset: 2px; }
+.admin-login-help { margin: 0; color: var(--kerjayaku-muted); font-size: var(--type-small, .875rem); line-height: 1.5; }
+.admin-form-error { margin: 0; color: var(--danger, #b42332); font-size: var(--type-small, .875rem); }
+.admin-form-error:empty { display: none; }
+.admin-return { align-self: center; padding: var(--space-2, 8px); color: var(--kerjayaku-muted); font-size: var(--type-small, .875rem); }
+.admin-return:hover { color: var(--kerjayaku-ink); }
+@media (max-width: 799.98px) {
+  .admin-login-shell { max-width: 480px; grid-template-columns: 1fr; gap: var(--space-6, 24px); padding: var(--space-8, 32px) var(--space-4, 16px); align-content: center; }
+  .admin-login-context h2 { margin-top: var(--space-4, 16px); font-size: 1.375rem; }
+  .admin-login-card { padding: var(--space-6, 24px) var(--space-5, 20px); }
+}
+/* interface.css (added to every page) frames the intro; the stage background already does that here. */
+body.admin-login-page .admin-login-context { background: transparent; padding: 0; }
+body.admin-login-page .admin-login-context .product-wordmark { color: var(--kerjayaku-stage-text, #fff8f3); }
+body.admin-login-page .admin-login-context .product-wordmark span { color: var(--kerjayaku-gold, #f5de9c); }

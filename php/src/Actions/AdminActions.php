@@ -209,15 +209,6 @@ trait AdminActions
         ]);
     }
 
-    private function adminDashboard(): never
-    {
-        Http::json([
-            'success' => true,
-            'metrics' => $this->admins->metrics(),
-            'settings' => $this->admins->settings(),
-        ]);
-    }
-
     private function adminUsers(): never
     {
         $search = Sanitizer::cleanText($_GET['search'] ?? '', false, 120);
