@@ -16,6 +16,11 @@ final class AdminRoutes
         ['/reports', 'GET', ['reports.view']],
         ['/reports/export', 'GET', ['reports.export']],
         ['/analytics', 'GET', ['analytics.view']],
+        ['/insights/overview', 'GET', ['overview.view']],
+        ['/insights/traffic', 'GET', ['analytics.view']],
+        ['/insights/(?:growth|revenue|usage|retention|care)', 'GET', ['reports.view']],
+        ['/insights/(?:growth|revenue|usage|retention|care|traffic)/export', 'GET', ['reports.view', 'reports.export']],
+        ['/monitoring', 'GET', ['operations.view']],
         ['/users|/users/\d+(?:/sessions|/bonus|/packages)?', 'GET', ['users.view']],
         ['/users/\d+/export', 'GET POST', ['users.export']],
         ['/users/directory(?:/meta)?|/users/\d+/profile|/segments', 'GET', ['users.view']],
@@ -116,7 +121,7 @@ final class AdminRoutes
         ['/promotions/\d+', 'PUT'],
         ['/maintenance|/settings/(?:system|bootstrap-access)|/email/config|/audit/retention', 'PUT'],
         ['/users/\d+/(?:export|delete)|/operations/revoke-all-sessions|/recovery/\d+/restore|/notifications/campaigns', 'POST'],
-        ['/audit/export|/reports/export|/feedback/export|/users/export', 'GET'],
+        ['/audit/export|/reports/export|/feedback/export|/users/export|/insights/[a-z]+/export', 'GET'],
     ];
     public const STEP_UP_SECONDS = 600;
 

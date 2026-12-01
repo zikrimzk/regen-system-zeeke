@@ -374,3 +374,50 @@ form.is-note textarea { border-style: dashed; border-color: var(--warn, #805c13)
 .k-seg-radio:has(input:checked) { background: var(--color-selected); color: var(--kerjayaku-accent); font-weight: var(--weight-strong); }
 .k-seg-radio:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 @media (max-width: 767.98px) { .k-feedback-list li { flex-direction: column; padding-inline: var(--space-4); } }
+
+/* A10 insights: charts, funnel, retention grid, attention and health lists. One series per chart, so no legend. */
+:root { --k-chart: #a31e36; --k-heat-rgb: 163, 30, 54; }
+html[data-nav-layout][data-theme-mode="dark"] { --k-chart: #e8566c; --k-heat-rgb: 232, 86, 108; }
+.k-chart { margin: 0; }
+.k-chart figcaption { margin-block-end: var(--space-2); font-size: var(--type-small); }
+.k-chart-plot { position: relative; height: 176px; border-radius: var(--radius-control); touch-action: pan-y; }
+.k-chart-plot:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+.k-chart-plot svg { display: block; overflow: visible; }
+.k-chart-grid { stroke: var(--kerjayaku-border); stroke-width: 1; }
+.k-chart-line { fill: none; stroke: var(--k-chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.k-chart-area { fill: var(--k-chart); opacity: .1; }
+.k-chart-dot { fill: var(--k-chart); stroke: var(--kerjayaku-surface); stroke-width: 2; }
+.k-chart-bar { fill: var(--k-chart); }
+.k-chart-bar.is-active { opacity: .75; }
+.k-chart-cross { stroke: var(--kerjayaku-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.k-chart-axis { position: absolute; color: var(--kerjayaku-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.k-chart-axis.is-y { left: 0; width: 38px; text-align: end; }
+.k-chart-axis.is-x { bottom: 0; transform: translateX(-50%); }
+.k-chart-tip { position: absolute; top: -6px; z-index: 2; transform: translate(-50%, -100%); padding: 4px 8px; border: 1px solid var(--kerjayaku-border); border-radius: var(--radius-control); background: var(--kerjayaku-surface); color: var(--kerjayaku-ink); font-size: var(--type-small); white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.08); pointer-events: none; }
+.k-chart .k-details { margin-block-start: var(--space-3); }
+.k-funnel { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.k-funnel li { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr minmax(6rem, auto); align-items: center; gap: var(--space-3); }
+.k-funnel-track { height: 12px; border-radius: 4px; background: var(--kerjayaku-subtle); overflow: hidden; }
+.k-funnel-bar { display: block; height: 100%; border-radius: 4px; background: var(--k-chart); }
+.k-funnel-value { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.k-heat { text-align: center; font-variant-numeric: tabular-nums; background: rgba(var(--k-heat-rgb), calc(var(--k-heat, 0) * .0045)) !important; }
+.k-heat.is-future { color: var(--kerjayaku-muted); background: transparent !important; }
+.k-period { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); }
+.k-period .k-segmented { margin: 0; }
+.k-period-dates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.k-period-dates .form-control { min-width: 10rem; }
+.k-period .k-error:empty { display: none; }
+.k-attention li, .k-checks li { padding-inline: var(--space-5); }
+.k-check-row { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
+.k-check-row > .badge { flex: none; min-width: 5.5rem; justify-content: center; }
+.k-check-row code { word-break: break-all; }
+.k-checks .k-list li { padding-inline: 0; }
+@media (max-width: 599.98px) {
+  .k-funnel li { grid-template-columns: 1fr auto; }
+  .k-funnel-track { grid-column: 1 / -1; grid-row: 2; }
+  .k-check-row { flex-direction: column; gap: var(--space-2); }
+  .k-attention li, .k-checks li { flex-wrap: wrap; }
+  .k-period-dates { width: 100%; }
+  .k-period-dates > div { flex: 1 1 9rem; }
+  .k-period-dates .form-control { min-width: 0; }
+}

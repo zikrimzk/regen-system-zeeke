@@ -23,6 +23,7 @@ final class Application
     use Actions\AdminPricingActions;
     use Actions\AdminPromotionActions;
     use Actions\AdminEmailActions;
+    use Actions\AdminInsightActions;
     use Actions\CommerceActions;
     use Actions\PaymentActions;
 
@@ -218,6 +219,7 @@ final class Application
             $this->adminPricingRoutes($path, $method);
             $this->adminPromotionRoutes($path, $method);
             $this->adminEmailRoutes($path, $method);
+            $this->adminInsightRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);

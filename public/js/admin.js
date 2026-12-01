@@ -139,18 +139,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     campaigns:['Announcements', 'Communication & rewards', 'Announcements on the dashboard and in Notifications, with optional Coin rewards and linked offers.'],
     profile:['My profile','Your administrator account','Manage your identity, password and notification preferences.'],
     templates: ['Resume templates', 'Collection management', 'Curate visibility, recommendations and the designs your users use.'],
-    reports: ['Reports', 'Service quality', 'Understand user satisfaction, support performance and product trends.'],
+    reports: ['Reports', 'Insights', 'Growth, revenue, usage, retention and care for any period, in Malaysia time.'],
     feedback: ['User Feedback', 'User experience', 'Listen to real experiences and keep improvement work visible.'],
     alerts: ['Notifications', 'Your inbox', 'Review updates for your responsibilities and choose your notification channels.'],
-    analytics: ['Traffic analytics', 'Audience and acquisition', 'Measure landing-page traffic and account growth.'],
+    analytics: ['Traffic', 'Insights', 'Landing page visitors and how many of them create an account.'],
     features: ['Feature availability', 'Product operations', 'Control visibility, access and scheduled downtime for each feature.'],
     notifications: ['Broadcast', 'User communication', 'Manage email rules, delivery queues and audience broadcasts.'],
     support: ['Support', 'User care', 'Resolve requests with clear ownership and a complete conversation history.'],
     security: ['Security monitor', 'Application protection', 'Review detected activity and apply temporary network restrictions.'],
-    health: ['Server status', 'Service health', 'Inspect live database, storage and application measurements.'],
+    health: ['Health', 'Monitoring', 'Every check that keeps Kerjayaku running, and where to fix what fails.'],
     recovery: ['Data recovery', 'Document history', 'Create recovery points and restore saved documents.'],
     password: ['My password', 'Personal security', 'Keep your administrator account secure.'],
-    overview: ['Overview', 'Current system totals', 'Account, session and AI usage information.'],
+    overview: ['Overview', 'Today', 'What needs attention now, and how today compares with the last two weeks.'],
     users: ['User accounts', 'Account administration', 'Search accounts, review access state and apply user-specific controls.'],
     ai: ['AI usage', 'Usage policy', 'Set system availability, Coin allowance and renewal frequency.'],
     system: ['System settings', 'Application policy', 'Manage public access, account features and session limits.'],
@@ -248,37 +248,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (confirmDialog.open) confirmDialog.close();
     confirmAction = null;
     confirmForm.reset();
-  }
-
-  async function overview() {
-    const response = await api('/api/admin/dashboard');
-    if (response.viewGeneration !== viewGeneration || activeView !== "overview") return;
-    if (!response.success) return fail(response.message);
-    const metrics = response.metrics || {};
-    const points = metrics.registrations || [];
-    const productViews = [
-      ['features','admin.visibility','system'], ['pricing','admin.pricing','pricing'], ['templates','nav.templates','templates'],
-      ['ai','admin.ai','ai'], ['mochi','admin.mochi','profile'], ['campaigns','admin.campaigns','campaigns'],
-      ['feedback','admin.feedback','feedback'], ['support','nav.support','support'],
-    ].filter(([view]) => hasView(view));
-    const cards = [
-      ['users','Registered users',metrics.totalUsers,'All user accounts'],
-      ['operations','Active sessions',metrics.activeSessions,'Seen in the last 15 minutes'],
-      ['support','Open support requests',metrics.openTickets,'Awaiting resolution'],
-      ['analytics','Landing views today',metrics.landingViewsToday,'Since midnight UTC'],
-    ];
-    root.innerHTML = `<section class="metric-grid overview-metrics">${cards.map(card => `<article class="metric-card"><p>${card[1]}</p><span class="metric-icon">${icon(card[0])}</span><strong>${Number(card[2] || 0).toLocaleString()}</strong><span>${card[3]}</span></article>`).join('')}</section>
-      <section class="admin-panel-grid">
-        <article class="admin-panel"><div class="panel-title"><div><h2>Registrations</h2><p>Accounts created during the last 14 days.</p></div></div>${window.ReGenAdminCharts.line(Array.from({length:14},(_,i)=>{const day=new Date(Date.now()-(13-i)*86400000).toISOString().slice(0,10);return {day,registrations:Number(points.find(p=>p.day===day)?.registrations||0)};}),[{key:'registrations',name:'New accounts'}],'Daily account registrations')}</article>
-        <article class="admin-panel"><div class="panel-title"><div><h2>Account health</h2><p>Current access state across registered accounts.</p></div></div>${window.ReGenAdminCharts.ring([{label:'Active',value:metrics.activeUsers||0},{label:'Restricted',value:Math.max(0,(metrics.totalUsers||0)-(metrics.activeUsers||0))}],'Account access distribution')}<div class="quick-actions"><button type="button" class="quick-action" data-open-view="users">Manage accounts<span>→</span></button></div></article>
-      </section>`;
-    root.insertAdjacentHTML('beforeend',`<section class="admin-panel"><div class="panel-title"><div><h2>Operating snapshot</h2><p>Current account and delivery totals.</p></div></div><dl class="operating-snapshot">${[['Verified accounts',metrics.verifiedUsers],['New in 24 hours',metrics.newToday],['AI allowance credits used',metrics.aiTokensUsed],['Queued email',metrics.pendingEmails]].map(([label,value])=>`<div><dt>${label}</dt><dd>${Number(value||0).toLocaleString()}</dd></div>`).join('')}</dl></section>`);
-    if (productViews.length) root.insertAdjacentHTML('beforeend', `
-      <section class="admin-panel admin-workspace-controls"><h2>${safe(ReGenText.get('admin.candidateWorkspace'))}</h2>
-        <div class="admin-workspace-actions">${productViews.map(([view,label,mark]) => `<button type="button" class="btn btn-secondary" data-open-view="${view}">${icon(mark)} ${safe(ReGenText.get(label))}</button>`).join('')}</div>
-      </section>`);
-    root.querySelectorAll('[data-open-view]').forEach(button => {button.hidden=!hasView(button.dataset.openView);button.addEventListener('click', () => show(button.dataset.openView));});
-    stamp();
   }
 
   async function systemControls() {
@@ -469,7 +438,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
     if (view === 'pending') { setHeading('pending'); root.innerHTML = '<section class="admin-panel control-empty"><h2>Your account is ready</h2><p>A super administrator needs to assign your module access. You can change your password or sign out using the navigation.</p></section>'; return; }
     if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
-    const builtIn={overview,system:systemControls,email:emailControls,operations};
+    const builtIn={system:systemControls,email:emailControls,operations};
     const render=modules.views[view]||builtIn[view];
     if(typeof render!=='function')return fail('This administration module could not load. Reload to retrieve the current application files.',true);
     await render();
@@ -664,6 +633,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const care = window.ReGenAdminCare({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp});
     Object.assign(modules.views, care.views); modules.refreshSupport = care.refresh;
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
+    Object.assign(modules.views, window.ReGenAdminReports({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
   }
@@ -709,7 +679,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const notice=document.createElement('div');notice.className='live-update-note';notice.innerHTML='<p>New data is available. Your unsaved changes are still here.</p><button class="btn btn-secondary" type="button">Review latest data</button>';
       notice.querySelector('button').onclick=()=>openConfirmation({title:'Review the latest data?',message:'Unsaved changes on this page will be replaced by the current server values.',submitLabel:'Review latest',type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
     }
-    const builtIn={overview,system:systemControls,email:emailControls,operations};
+    const builtIn={system:systemControls,email:emailControls,operations};
     await(modules.views[activeView]||builtIn[activeView])?.();
     window.ReGenAdminCharts.paginateTables(root);
   }
@@ -738,6 +708,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (currentAdmin.two_factor_enabled) { startAlertUpdates(); refreshWorkQueues(); }
   }
   window.setInterval(() => {
-      if (activeView === 'overview' && currentAdmin.two_factor_enabled && !window.ReGenLive?.connected && !Number(currentAdmin.must_change_password) && !document.hidden) overview();
+      if (activeView === 'overview' && currentAdmin.two_factor_enabled && !window.ReGenLive?.connected && !Number(currentAdmin.must_change_password) && !document.hidden) modules.views.overview?.();
   }, 30000);
 });

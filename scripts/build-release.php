@@ -192,7 +192,7 @@ if ($surface !== 'candidate') array_push($required,
     '_app/views/admin.html', '_app/views/admin-login.html', 'js/admin.js',
     'js/admin-insights.js', 'js/admin-control-centre.js', 'js/admin-maintenance.js', 'js/admin-store.js', 'css/admin-control-centre.css',
     'admin-ui/bootstrap.min.css', 'admin-ui/ynex.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js',
-    'admin-ui/kerjayaku-components.css', 'js/admin-access.js', 'js/admin-activity.js', 'js/admin-users.js', 'js/admin-pricing.js', 'js/admin-promotions.js', 'js/admin-email.js', 'js/admin-product.js', 'js/admin-care.js', '_app/jobs/admin-reset-two-factor.php');
+    'admin-ui/kerjayaku-components.css', 'js/admin-access.js', 'js/admin-activity.js', 'js/admin-users.js', 'js/admin-pricing.js', 'js/admin-promotions.js', 'js/admin-email.js', 'js/admin-product.js', 'js/admin-care.js', 'js/admin-reports.js', '_app/jobs/admin-reset-two-factor.php');
 if ($surface !== 'admin') array_push($required,
     '_app/jobs/process-notifications.php', '_app/views/landing.html', '_app/views/support.html', '_app/views/feedback.html',
     '_app/views/maintenance.html', '_app/views/store.html', '_app/views/payments.html', '_app/views/mochi.html',

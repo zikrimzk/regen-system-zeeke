@@ -78,19 +78,6 @@ window.ReGenAdminModules = context => {
     return element;
   }
 
-  async function analytics() {
-    const data=await load('analytics','/api/admin/analytics'); if(!data)return;
-    const dayMap=new Map(data.days.map(day=>[day.day,day]));
-    const registrationMap=new Map(data.registrations.map(day=>[day.day,Number(day.count)]));
-    const days=Array.from({length:30},(_,index)=>{const date=new Date();date.setUTCDate(date.getUTCDate()-29+index);const key=date.toISOString().slice(0,10);return {day:key,page_views:0,visitors:0,...dayMap.get(key)};});
-    const max=Math.max(1,...days.map(d=>Number(d.page_views)));
-    const registrations=data.registrations.reduce((sum,d)=>sum+Number(d.count),0);
-    root.innerHTML=`<div class="metric-grid">${metric('Landing page views',number(data.totals.views),'Last 30 UTC calendar days')}${metric('Daily visitor estimates',number(data.totals.dailyVisitors),'Sum of each day’s distinct network and browser estimates')}${metric('Registrations',number(registrations),'New accounts in the same period')}</div>`+
-      panel('Landing traffic','Daily views and estimated visitors. Focus a point to inspect its value.',window.ReGenAdminCharts.line(days,[{key:'page_views',name:'Page views'},{key:'visitors',name:'Visitor estimates'}],'Landing traffic over 30 days'))+
-      note('Counts begin when this update is installed. Known bots and HEAD requests are excluded. Visitor estimates use a daily rotating keyed hash; no tracking cookie or raw network address is stored. Repeat visits across different days count again. Offline cached landing views are not counted.')+
-      panel('Daily breakdown','All dates are UTC.',table(['Date','Page views','Visitor estimates','Registrations'],[...days].reverse().map(d=>`<tr><td>${safe(d.day)}</td><td>${number(d.page_views)}</td><td>${number(d.visitors)}</td><td>${number(registrationMap.get(d.day))}</td></tr>`).join('')));
-  }
-
   async function security() {
     const data=await load('security','/api/admin/security');if(!data)return;
     root.innerHTML=`<div class="metric-grid">${metric('Recorded security events',number(data.counts.reduce((n,r)=>n+Number(r.count),0)),'Last 24 hours')}${metric('Temporary network blocks',number(data.blocks.length),'Currently active')}${metric('Monitoring scope','Application','Authentication, request guards and permissions')}</div>`+
@@ -100,19 +87,6 @@ window.ReGenAdminModules = context => {
     insights.mountIncidents(data.incidents || []);
     root.querySelectorAll('[data-unblock]').forEach(button=>button.onclick=()=>openConfirmation({title:'Remove this restriction?',message:'Requests from this network will be permitted again.',submitLabel:'Remove restriction',type:'standard',onConfirm:async()=>{const result=await api('/api/admin/security/blocks/'+button.dataset.unblock,{method:'DELETE',body:'{}'});if(!result.success)throw new Error(result.message);security();}}));
     root.querySelectorAll('[data-block]').forEach(button=>button.onclick=()=>dialog('Restrict a network',note('This may affect multiple people using the same network. Your current network cannot be blocked.')+`<div class="admin-form-grid">${field('Reason','<input name="reason" maxlength="300" required>',true)}${field('Duration (hours)','<input name="hours" type="number" min="1" max="168" value="1" required>',true)}</div>`,async(form,close)=>{if(await submit(form,'/api/admin/security/blocks','POST',{identityHash:button.dataset.block,reason:form.elements.reason.value,hours:Number(form.elements.hours.value)},'Network restricted')){close();security();}},'Apply restriction'));
-  }
-
-  async function health() {
-    const data=await load('health','/api/admin/operations/health');if(!data)return;const h=data.health;
-    root.innerHTML=`<div class="control-health-banner"><span class="health-light"></span><div><strong>Application responding</strong><p>Live checks completed ${safe(formatDate(h.checkedAt))}</p></div><button class="btn btn-secondary" id="health-refresh">Refresh status</button></div><div class="metric-grid">${metric('Database latency',h.database.latencyMs+' ms','Measured from this application request')}${metric('Available disk space',bytes(h.storage.freeBytes),'Filesystem containing application storage')}${metric('Open support requests',number(h.counts.openTickets),'Open, in progress or waiting for the user')}</div>`+
-      `<div class="admin-panel-grid">${panel('Runtime','Observed application process values.',`<dl class="control-facts"><div><dt>PHP runtime</dt><dd>${safe(h.runtime.php)}</dd></div><div><dt>Request memory</dt><dd>${bytes(h.runtime.memoryBytes)}</dd></div><div><dt>Peak request memory</dt><dd>${bytes(h.runtime.peakMemoryBytes)}</dd></div><div><dt>PHP memory limit</dt><dd>${safe(h.runtime.memoryLimit)}</dd></div><div><dt>Host load average</dt><dd>${h.runtime.loadAverage?h.runtime.loadAverage.map(v=>Number(v).toFixed(2)).join(' / '):'Not exposed by this host'}</dd></div></dl>`)}${panel('Data and delivery','Current service totals.',`<dl class="control-facts"><div><dt>Database size</dt><dd>${bytes(h.database.bytes)}</dd></div><div><dt>Storage writable</dt><dd>${h.storage.writable?'Yes':'No'}</dd></div><div><dt>Emails awaiting processing</dt><dd>${number(h.counts.pendingMail)}</dd></div><div><dt>Email exceptions</dt><dd>${number(h.counts.failedMail)}</dd></div><div><dt>Recovery points</dt><dd>${number(h.counts.recoveryPoints)}</dd></div><div><dt>Mail worker last run</dt><dd>${h.mail?safe(formatDate(h.mail.updated_at)):'No completed run'}</dd></div></dl>`)}</div>`+note('This status screen reports live application checks. CPU utilisation, historical uptime, hardware health and host-level incidents are available through the hosting provider.');
-    if (h.schema && h.payments) {
-      const missing = h.schema.missing.concat(h.payments.missing);
-      root.insertAdjacentHTML('beforeend', panel('Schema and payments', 'Read-only checks of this installation.',
-        `<dl class="control-facts"><div><dt>Application schema</dt><dd>${h.schema.ready ? 'Ready' : 'Needs attention'}</dd></div><div><dt>Payment schema</dt><dd>${h.payments.schemaReady ? 'Ready' : 'Needs attention'}</dd></div><div><dt>HitPay configuration</dt><dd>${h.payments.configured === null ? 'Managed on the candidate deployment' : h.payments.configured ? safe(h.payments.mode) : 'Unavailable'}</dd></div><div><dt>Provider and callback</dt><dd>Awaiting environment verification</dd></div></dl>` +
-        (missing.length ? `<details><summary>Missing schema requirements</summary><ul>${missing.map(item => `<li>${safe(item)}</li>`).join('')}</ul></details>` : '')));
-    }
-    root.querySelector('#health-refresh').onclick=health;
   }
 
   async function recovery() {
@@ -148,5 +122,5 @@ window.ReGenAdminModules = context => {
   const adminCopy = key => safe(adminText(key));
 
   const insights=window.ReGenAdminInsights({...context,dialog,submit,panel,table,field,note,metric});
-  return {userPackages:(panel,user)=>window.ReGenAdminUserPackages({...context,api,safe,dialog,submit,field})(panel,user),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),analytics,security,health,recovery,...insights.views,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings};
+  return {userPackages:(panel,user)=>window.ReGenAdminUserPackages({...context,api,safe,dialog,submit,field})(panel,user),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),security,recovery,...insights.views,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings};
 };
