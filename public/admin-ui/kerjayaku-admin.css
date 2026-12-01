@@ -128,12 +128,14 @@ body.k-admin {
   min-width: 0;
 }
 
-.k-sidebar .k-sidebar-scroll {
+/* YNEX offsets its menu by 3.72rem on desktop for a fixed header; the Kerjayaku sidebar header is in flow. */
+.k-admin .app-sidebar .main-sidebar.k-sidebar-scroll {
+  margin: 0;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-block: var(--space-3);
+  padding-block: var(--space-2) var(--space-3);
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, .2) transparent;
 }
