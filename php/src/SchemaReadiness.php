@@ -5,13 +5,15 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–028. */
+/** Read-only schema postconditions for migrations 002–032. */
 final class SchemaReadiness
 {
     private const CORE = [
         'users' => 'email_verified_at account_status ai_token_limit',
         'user_identities' => 'provider provider_subject user_id',
-        'admins' => 'role status must_change_password is_bootstrap',
+        'admins' => 'role status must_change_password is_bootstrap role_id totp_secret totp_enabled_at totp_last_step failed_logins locked_until allowed_networks',
+        'admin_roles' => 'slug capabilities built_in version', 'admin_recovery_codes' => 'code_hash used_at',
+        'admin_sessions' => 'key_hash revoked_at last_seen_at',
         'account_sessions' => 'session_hash revoked_at history_hidden_at',
         'ai_usage_reservations' => 'bonus_cost operation',
         'cover_letters' => 'user_id resume_id recipient_address letter_date',
@@ -27,7 +29,7 @@ final class SchemaReadiness
         'package_entitlements' => 'included_uses template_tiers enabled',
         'mochi_profiles' => 'user_id preferences',
         'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => '', 'email_delivery_logs' => '',
-        'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => '',
+        'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => 'effect',
         'feature_controls' => '', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
         'email_outbox' => '', 'notification_campaigns' => '', 'recovery_snapshots' => '', 'password_reset_tokens' => '',
         'document_generations' => '', 'landing_daily' => '', 'landing_visitors' => '', 'security_blocks' => '',

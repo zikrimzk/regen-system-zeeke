@@ -52,7 +52,7 @@ final class Navigation
             'security' => ['admin.security', 'security', 'security'],
             'health' => ['admin.health', 'health', 'operations'],
             'recovery' => ['admin.recovery', 'recovery', 'recovery'],
-            'admins' => ['admin.admins', 'admins', 'admins'],
+            'access' => ['admin.access', 'admins', ['admins'=>['admin.admins','admins'], 'roles'=>['admin.roles','admins']]],
             'audit' => ['admin.audit', 'audit', 'audit'],
             'profile' => ['nav.profile', 'profile', null],
         ],

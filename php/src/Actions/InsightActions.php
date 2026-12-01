@@ -106,7 +106,11 @@ trait InsightActions
             if (preg_match('#^/api/admin/admins/(\d+)/permissions$#D',$path,$match)) {
                 $this->requireSuperAdmin();$id=(int)$match[1];$access=new AdminAccess($this->db);$target=$this->admins->findById($id);
                 if (!$target) Http::json(['success'=>false,'message'=>'Administrator not found.'],404);
-                if ($method==='GET') Http::json(['success'=>true,'modules'=>AdminAccess::MODULES,'catalogue'=>AdminAccess::catalogue(),'capabilities'=>$access->capabilities($target),'assignment'=>$access->assignment($id)]);
+                if ($method==='GET') {
+                    $rows=$this->db->prepare('SELECT module,effect FROM admin_permissions WHERE admin_id=?');$rows->execute([$id]);$overrides=['grant'=>[],'deny'=>[]];
+                    foreach($rows->fetchAll() as $row)$overrides[$row['effect']==='deny'?'deny':'grant'][]=$row['module'];
+                    Http::json(['success'=>true,'modules'=>AdminAccess::MODULES,'catalogue'=>AdminAccess::catalogue(),'capabilities'=>$access->capabilities($target),'assignment'=>$access->assignment($id),'roleId'=>$target['role_id']??null,'grants'=>$overrides['grant'],'denies'=>$overrides['deny']]);
+                }
                 if ($method==='PUT') {
                     $body=Http::jsonBody();$current=$this->admins->findByEmail((string)($_SESSION['adminEmail']??''));
                     RateLimiter::enforce('admin-access-reauth',(string)Session::adminId(),8,900);

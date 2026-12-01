@@ -163,24 +163,42 @@ trait AdminActions
         $email = mb_strtolower(Sanitizer::cleanText($body['email'] ?? '', false, 200));
         $password = (string) ($body['password'] ?? '');
         $admin = $this->admins->findByEmail($email);
+        $generic = 'Invalid admin email or password.';
+        if ($admin !== null && \ReGen\Admin\TwoFactorService::locked($admin)) {
+            $this->audit->log('admin.login_blocked', 'admin', (int) $admin['id'], ['reason' => 'locked'], 'guest', null);
+            Http::json(['success' => false, 'message' => 'Too many attempts. Wait 15 minutes, then try again.'], 429);
+        }
+        // Unknown emails still pay the hashing cost so response time does not reveal which emails exist.
+        if ($admin === null) password_verify($password, '$2y$10$m5pu4er57baHlAiNpTxCAuCGxRuOcY0X9fZpee4.sHxccuanTmtqa');
         if ($admin === null || !$this->admins->verifyPassword($password, $admin)) {
-            $this->audit->log('admin.login_failed', 'admin_account', null, ['emailHash' => hash('sha256', $email)]);
-            Http::json(['success' => false, 'message' => 'Invalid admin email or password.'], 401);
+            if ($admin !== null) $this->twoFactor()->recordFailure((int) $admin['id'], (int) ($admin['failed_logins'] ?? 0));
+            $this->audit->log('admin.login_failed', 'admin_account', $admin['id'] ?? null, ['emailHash' => hash('sha256', $email)]);
+            Http::json(['success' => false, 'message' => $generic], 401);
         }
         if (($admin['status'] ?? '') !== 'active' || ((bool) ($admin['is_bootstrap'] ?? false) && !$this->admins->settings()['bootstrapAdminEnabled'])) {
             Http::json(['success' => false, 'message' => 'This admin account is disabled.'], 403);
         }
-        Session::establishAdmin($admin);
-        $this->admins->recordLogin((int) $admin['id']);
-        $this->audit->log('admin.login_success', 'admin', (int) $admin['id']);
-        Http::json(['success' => true, 'csrfToken' => Session::csrfToken()]);
+        if (!\ReGen\Admin\AdminSessions::networkAllowed($admin['allowed_networks'] ?? null, RateLimiter::clientIdentity())) {
+            $this->audit->log('admin.login_blocked', 'admin', (int) $admin['id'], ['reason' => 'network'], 'guest', null);
+            Http::json(['success' => false, 'message' => 'This account cannot sign in from your current network. Contact a super administrator.'], 403);
+        }
+        if ($this->twoFactor()->enabled($admin)) {
+            Session::setAdminPending((int) $admin['id']);
+            Http::json(['success' => true, 'twoFactor' => 'challenge']);
+        }
+        // No authenticator yet: the session is limited to password and two-factor setup until it is enabled.
+        $this->startAdminSession($admin);
+        Http::json(['success' => true, 'twoFactor' => 'setup', 'csrfToken' => Session::csrfToken()]);
     }
 
     private function adminMe(): never
     {
+        $me = $this->admins->findById(Session::adminId());
+        $me['two_factor_enabled'] = !empty($me['totp_enabled_at']);
+        unset($me['totp_enabled_at']);
         Http::json([
             'success' => true,
-            'admin' => $this->admins->findById(Session::adminId()),
+            'admin' => $me,
             'permissions' => (new \ReGen\AdminAccess($this->db))->permissions($this->admins->findById(Session::adminId())),
             'capabilities' => (new \ReGen\AdminAccess($this->db))->capabilities($this->admins->findById(Session::adminId())),
             'csrfToken' => Session::csrfToken(),
@@ -391,6 +409,7 @@ trait AdminActions
         if ((bool) ($before['is_bootstrap'] ?? false)) Http::json(['success' => false, 'message' => 'Manage temporary access in System settings.'], 422);
         try { $this->admins->updateAdminStatus($adminId, $status); }
         catch (\DomainException $error) { Http::json(['success'=>false,'message'=>$error->getMessage()],422); }
+        if ($status === 'disabled') (new \ReGen\Admin\AdminSessions($this->db))->revokeAll($adminId, 'account_disabled');
         $this->audit->log('admin.status_updated', 'admin', $adminId, ['before' => ['status' => $before['status']], 'after' => ['status' => $status]]);
         Http::json(['success' => true]);
     }
@@ -408,7 +427,8 @@ trait AdminActions
             Http::json(['success' => false, 'message' => 'New passwords must match and contain 10 to 128 characters.'], 422);
         }
         $this->admins->changeOwnPassword(Session::adminId(), $password);
-        $this->audit->log('admin.password_changed', 'admin', Session::adminId());
+        $ended = (new \ReGen\Admin\AdminSessions($this->db))->revokeAll(Session::adminId(), 'password_changed', Session::adminSessionKey());
+        $this->audit->log('admin.password_changed', 'admin', Session::adminId(), ['otherSessionsEnded' => $ended]);
         Http::json(['success' => true]);
     }
 

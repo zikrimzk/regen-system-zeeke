@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let capabilities = [];
   let latestAlertId = null;
   let viewGeneration = 0;
+  let access = null;
   const pendingReads = new Map();
 
   const root = document.getElementById('admin-view');
@@ -98,6 +99,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.location.replace('/admin/login');
         return { success: false, message: 'Your session has ended.' };
       }
+      // Consequential actions need a recent authenticator code: ask once, then retry the same request.
+      if (response.status === 428 && data.code === 'ADMIN_STEP_UP_REQUIRED' && access && !options.stepUpRetried) {
+        if (await access.stepUp()) return request(url, { ...options, stepUpRetried: true });
+        return { success: false, cancelled: true, message: 'Not confirmed. Nothing was changed.', httpStatus: 428 };
+      }
+      // Background requests during two-factor setup are refused by the server; the setup screen stays in place.
+      if (response.status === 428 && data.code === 'ADMIN_TWO_FACTOR_SETUP_REQUIRED') return { success: false, message: data.message, httpStatus: 428 };
       return { ...data, viewGeneration: requestGeneration, httpStatus: response.status };
     } catch {
       if (connection) connection.textContent = 'Disconnected';
@@ -154,7 +162,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     system: ['System settings', 'Application policy', 'Manage public access, account features and session limits.'],
     mochi: ['Mochi', 'Companion controls', 'Manage how Mochi plays, coaches and appears across Kerjayaku.'],
     email: ['Test Email', 'Delivery configuration', 'Review SMTP readiness and recent delivery results.'],
-    admins: ['Administrators', 'Privileged access', 'Create administrators, review roles and disable access.'],
+    admins: ['Administrators', 'Privileged access', 'Add administrators, set their role and sign-in protection, and remove access.'],
+    roles: ['Roles', 'Privileged access', 'Decide what each delegated administrator can see and change.'],
     operations: ['Session controls', 'Security operations', 'Revoke active user sessions using audited operations.'],
     audit: ['Activity log', 'Security records', 'Review recorded administrator and user operations.'],
   };
@@ -240,7 +249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     drawerForm.reset();
   }
 
-  function openConfirmation({ title, message, submitLabel = 'Confirm', type = 'danger', phrase = '', onConfirm }) {
+  function openConfirmation({ title, message, submitLabel = 'Confirm', type = 'danger', phrase = '', extra = '', onConfirm }) {
     confirmAction = onConfirm;
     document.getElementById('confirm-title').textContent = title;
     document.getElementById('confirm-message').textContent = message;
@@ -251,7 +260,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('confirm-symbol').textContent = type === 'danger' ? '!' : '?';
     document.getElementById('confirm-extra').innerHTML = phrase
       ? `<label class="admin-field">Type <strong>${safe(phrase)}</strong> to continue<input id="confirm-phrase" autocomplete="off" required data-phrase="${safe(phrase)}"></label>`
-      : '';
+      : extra;
     confirmDialog.showModal();
     (document.getElementById('confirm-phrase') || document.getElementById('confirm-cancel')).focus();
   }
@@ -664,38 +673,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     stamp();
   }
 
-  async function adminList() {
-    const response = await api('/api/admin/admins');
-    if (response.viewGeneration !== viewGeneration || activeView !== "admins") return;
-    if (!response.success) return fail(response.message);
-    const admins = response.admins || [];
-    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>Administrator accounts</h2><p>Only super administrators can create or disable administrator access.</p></div><div class="panel-title-actions"><button type="button" class="btn btn-primary btn-small" id="new-admin">Add administrator</button></div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Administrator</th><th>Role</th><th>Access</th><th>Last sign-in</th><th>Created</th><th></th></tr></thead><tbody>${admins.map(admin => `<tr><td><strong>${safe(admin.first_name)} ${safe(admin.last_name)}</strong><small>${safe(admin.email)}</small></td><td>${safe(String(admin.role).replace('_', ' '))}</td><td>${status(admin.status)}</td><td>${safe(formatDate(admin.last_login_at))}</td><td>${safe(formatDate(admin.created_at))}</td><td>${admin.role === 'admin' ? `<button type="button" class="table-action edit-permissions" data-id="${admin.id}" data-name="${safe(admin.first_name)} ${safe(admin.last_name)}">Module access</button>` : ''}${Number(admin.id) !== Number(currentAdmin.id) ? `<button type="button" class="table-action toggle-admin" data-id="${admin.id}" data-name="${safe(admin.first_name)} ${safe(admin.last_name)}" data-status="${admin.status === 'active' ? 'disabled' : 'active'}">${admin.status === 'active' ? 'Disable' : 'Enable'}</button>` : '<span class="admin-result-count">Current account</span>'}</td></tr>`).join('')}</tbody></table></div></section>`;
-    document.getElementById('new-admin').addEventListener('click', newAdmin);
-    root.querySelectorAll('.edit-permissions').forEach(button => button.addEventListener('click', () => modules.permissions(Number(button.dataset.id), button.dataset.name))); 
-    document.querySelectorAll('.toggle-admin').forEach(button => button.addEventListener('click', () => {
-      const enabling = button.dataset.status === 'active';
-      openConfirmation({
-        title: `${enabling ? 'Enable' : 'Disable'} administrator?`,
-        message: `${button.dataset.name} will ${enabling ? 'regain' : 'lose'} access to the administration portal.`,
-        submitLabel: enabling ? 'Enable access' : 'Disable access', type: enabling ? 'standard' : 'danger',
-        onConfirm: async () => {
-          const result = await api(`/api/admin/admins/${button.dataset.id}/status`, { method: 'PATCH', body: JSON.stringify({ status: button.dataset.status }) });
-          if (!result.success) throw new Error(result.message || 'Administrator access could not be changed.');
-          toast(`Administrator ${enabling ? 'enabled' : 'disabled'}`, `${button.dataset.name}'s access was updated.`);
-          adminList();
-        },
-      });
-    }));
-    stamp();
-  }
-
-  function newAdmin() {
-    openDrawer({
-      mode: 'admin', eyebrow: 'Privileged access', title: 'Add administrator', saveLabel: 'Create administrator',
-      body: `<div class="admin-note">The administrator must replace the temporary password at first sign-in. Delegated administrators start with no module permissions; assign access after creating the account.</div><div class="drawer-section"><p class="admin-section-label">Identity and access</p><div class="admin-form-grid"><label class="admin-field">First name<input id="new-first" maxlength="100" autocomplete="off" required></label><label class="admin-field">Last name<input id="new-last" maxlength="100" autocomplete="off" required></label><label class="admin-field is-wide">Email<input id="new-email" type="email" maxlength="200" autocomplete="off" required></label><label class="admin-field">Temporary password<input id="new-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><small>Use at least 10 characters and share it through a secure channel.</small></label><label class="admin-field">Role<select id="new-role"><option value="admin">Administrator</option><option value="super_admin">Super administrator</option></select><small>Super administrators can manage other administrators and revoke all user sessions.</small></label></div></div>`,
-    });
-  }
-
   async function audit() {
     const response = await api('/api/admin/audit?limit=150');
     if (response.viewGeneration !== viewGeneration || activeView !== "audit") return;
@@ -771,6 +748,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function show(view, remember = false) {
     if (!currentAdmin) { pendingInitialView = view; return; }
     if (Number(currentAdmin.must_change_password)) return;
+    if (!currentAdmin.two_factor_enabled) { viewGeneration++; return access?.enrol(); }
     if (view === 'password') view = 'profile';
     if (view && Object.keys(navigation[view]?.members ?? {}).length) {
       view = allowedMembers(view)[0];
@@ -797,8 +775,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const generation = viewGeneration;
     try {
     if (view === 'pending') { setHeading('pending'); root.innerHTML = '<section class="admin-panel control-empty"><h2>Your account is ready</h2><p>A super administrator needs to assign your module access. You can change your password or sign out using the navigation.</p></section>'; return; }
-    if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);}return;}
-    const builtIn={overview,users:userList,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,admins:adminList,operations,audit};
+    if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
+    const builtIn={overview,users:userList,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,operations,audit};
     const render=modules.views[view]||builtIn[view];
     if(typeof render!=='function')return fail('This administration module could not load. Reload to retrieve the current application files.',true);
     await render();
@@ -1018,6 +996,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch(error) {
     console.error('Administration modules could not initialize:',error);
   }
+  try {
+    access = window.ReGenAdminAccess({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin});
+    Object.assign(modules.views, access.views);
+  } catch(error) {
+    console.error('Administrator access module could not initialize:',error);
+  }
   document.getElementById('admin-alerts-button')?.addEventListener('click',()=>show('alerts', true));
   window.addEventListener('popstate', () => {
     if (sidebar.classList.contains('is-open')) closeMobileNav();
@@ -1048,7 +1032,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     syncReadOnly();
   }
   async function applyLiveChange(event){
-    if(!currentAdmin||Number(currentAdmin.must_change_password))return;
+    if(!currentAdmin||Number(currentAdmin.must_change_password)||!currentAdmin.two_factor_enabled)return;
     const topics=event?.detail?.topics||[];const changed=names=>!topics.length||topics.some(topic=>names.includes(topic));
     if(changed(['support','feedback']))refreshWorkQueues();
     if(changed(['alerts']))refreshAlerts();
@@ -1061,7 +1045,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const notice=document.createElement('div');notice.className='live-update-note';notice.innerHTML='<p>New data is available. Your unsaved changes are still here.</p><button class="btn btn-secondary" type="button">Review latest data</button>';
       notice.querySelector('button').onclick=()=>openConfirmation({title:'Review the latest data?',message:'Unsaved changes on this page will be replaced by the current server values.',submitLabel:'Review latest',type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
     }
-    const builtIn={overview,users:userList,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,admins:adminList,operations,audit};
+    const builtIn={overview,users:userList,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,operations,audit};
     await(modules.views[activeView]||builtIn[activeView])?.();
     window.ReGenAdminCharts.paginateTables(root);
   }
@@ -1087,9 +1071,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     passwordSetup();
   } else {
     await show(pendingInitialView || locationView());pendingInitialView=null;
-    startAlertUpdates();refreshWorkQueues();
+    if (currentAdmin.two_factor_enabled) { startAlertUpdates(); refreshWorkQueues(); }
   }
   window.setInterval(() => {
-      if (activeView === 'overview' && !window.ReGenLive?.connected && !Number(currentAdmin.must_change_password) && !document.hidden) overview();
+      if (activeView === 'overview' && currentAdmin.two_factor_enabled && !window.ReGenLive?.connected && !Number(currentAdmin.must_change_password) && !document.hidden) overview();
   }, 30000);
 });

@@ -17,6 +17,7 @@ final class Application
     use Actions\InsightActions;
     use Actions\AdminWorkspaceActions;
     use Actions\LiveActions;
+    use Actions\AdminSecurityActions;
     use Actions\CommerceActions;
     use Actions\PaymentActions;
 
@@ -177,9 +178,13 @@ final class Application
         if ($path === '/api/admin/auth/login' && $method === 'POST') {
             $this->adminLogin();
         }
+        if ($path === '/api/admin/auth/two-factor' && $method === 'POST') {
+            $this->adminTwoFactorChallenge();
+        }
         if ($path === '/api/admin/auth/logout' && $method === 'POST') {
             $this->requireAdmin();
             $this->audit->log('admin.logout');
+            (new \ReGen\Admin\AdminSessions($this->db))->end(Session::adminSessionKey());
             Session::destroy();
             Http::json(['success' => true]);
         }
@@ -200,6 +205,8 @@ final class Application
                 $this->audit->log('security.admin_permission_denied', 'route', $path);
                 Http::json(['success'=>false, 'message'=>'Your administrator account does not have access to this module.'], 403);
             }
+            $this->adminSecurityGate($activeAdmin, $path, $method);
+            $this->adminSecurityRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);
@@ -682,8 +689,14 @@ final class Application
         if ($this->activeAdmin !== null) return $this->activeAdmin;
         if (!Session::adminAuthenticated()) return null;
         $admin = $this->admins->findById(Session::adminId());
+        // Admin v3 A2: the session must still be recorded server-side, come from the same browser
+        // and from an allowed network. Any failure ends it.
         if ($admin === null || ($admin['status'] ?? '') !== 'active'
-            || ((bool) ($admin['is_bootstrap'] ?? false) && !$this->admins->settings()['bootstrapAdminEnabled'])) {
+            || ((bool) ($admin['is_bootstrap'] ?? false) && !$this->admins->settings()['bootstrapAdminEnabled'])
+            || Session::adminSessionKey() === '' || !Session::adminAgentMatches()
+            || !\ReGen\Admin\AdminSessions::networkAllowed($admin['allowed_networks'] ?? null, RateLimiter::clientIdentity())
+            || !(new \ReGen\Admin\AdminSessions($this->db))->active((int) $admin['id'], Session::adminSessionKey())) {
+            if ($admin !== null) $this->audit->log('security.admin_session_rejected', 'admin', (int) $admin['id'], [], 'system', null);
             Session::destroy();
             return null;
         }

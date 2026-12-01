@@ -47,7 +47,7 @@ final class Routes
 
     private const PUBLIC_AUTH_POSTS = [
         '/api/auth/login', '/api/auth/register', '/api/auth/google', '/api/auth/email-verification/verify',
-        '/api/auth/email-verification/resend', '/api/auth/password-reset', '/api/admin/auth/login',
+        '/api/auth/email-verification/resend', '/api/auth/password-reset', '/api/admin/auth/login', '/api/admin/auth/two-factor',
     ];
 
     private const REALTIME = [

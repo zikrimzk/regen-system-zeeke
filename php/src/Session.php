@@ -33,6 +33,10 @@ final class Session
     private const DEFAULT_ABSOLUTE_TTL = 86400;
     private const GOOGLE_LINK_TTL = 600;
     private const ROTATE_INTERVAL = 900;
+    /** Admin sessions: 30 minutes idle, 12 hours absolute, 5 minutes to enter the sign-in code. */
+    public const ADMIN_IDLE_TTL = 1800;
+    public const ADMIN_ABSOLUTE_TTL = 43200;
+    private const ADMIN_PENDING_TTL = 300;
 
     public static function start(?PDO $db = null): void
     {
@@ -96,8 +100,12 @@ final class Session
     {
         session_regenerate_id(true);
         $now = time();
-        unset($_SESSION['userId'], $_SESSION['userEmail'], $_SESSION['userName'], $_SESSION['rememberMe']);
+        unset($_SESSION['userId'], $_SESSION['userEmail'], $_SESSION['userName'], $_SESSION['rememberMe'], $_SESSION['adminPending']);
         $_SESSION['adminId'] = (int) ($admin['id'] ?? 0);
+        // Stable across ID rotation; its hash identifies the admin_sessions row that can be revoked.
+        $_SESSION['adminSessionKey'] = bin2hex(random_bytes(32));
+        $_SESSION['adminAgentHash'] = self::adminAgentFingerprint();
+        $_SESSION['adminStepUpAt'] = $now;
         $_SESSION['adminEmail'] = (string) ($admin['email'] ?? '');
         $_SESSION['adminName'] = trim(
             (string) ($admin['first_name'] ?? '') . ' ' . (string) ($admin['last_name'] ?? '')
@@ -106,7 +114,64 @@ final class Session
         $_SESSION['lastActivityAt'] = $now;
         $_SESSION['lastRotationAt'] = $now;
         $_SESSION['csrfToken'] = bin2hex(random_bytes(32));
-        self::persistCookie($now + min(self::DEFAULT_ABSOLUTE_TTL, (int) Config::get('session.ttl', self::DEFAULT_ABSOLUTE_TTL)));
+        self::persistCookie($now + self::adminAbsoluteTtl());
+    }
+
+    private static function adminAbsoluteTtl(): int
+    {
+        return min(self::ADMIN_ABSOLUTE_TTL, (int) Config::get('session.ttl', self::DEFAULT_ABSOLUTE_TTL));
+    }
+
+    public static function adminSessionKey(): string
+    {
+        return (string) ($_SESSION['adminSessionKey'] ?? '');
+    }
+
+    /**
+     * The browser family and operating system must match the sign-in, so a copied cookie used from another
+     * kind of browser or device is rejected. Version numbers are ignored so browser updates do not sign admins out.
+     */
+    public static function adminAgentMatches(): bool
+    {
+        return hash_equals((string) ($_SESSION['adminAgentHash'] ?? ''), self::adminAgentFingerprint());
+    }
+
+    private static function adminAgentFingerprint(): string
+    {
+        return hash('sha256', Admin\AdminSessions::device((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
+    }
+
+    /** Password accepted; the authenticator code is still required before the admin session starts. */
+    public static function setAdminPending(int $adminId): void
+    {
+        session_regenerate_id(true);
+        unset($_SESSION['adminId'], $_SESSION['userId']);
+        $_SESSION['adminPending'] = ['id' => $adminId, 'until' => time() + self::ADMIN_PENDING_TTL, 'attempts' => 0];
+    }
+
+    public static function adminPendingId(): ?int
+    {
+        $pending = $_SESSION['adminPending'] ?? null;
+        if (!is_array($pending) || ($pending['until'] ?? 0) < time() || ($pending['attempts'] ?? 0) >= 5) {
+            unset($_SESSION['adminPending']);
+            return null;
+        }
+        return (int) $pending['id'];
+    }
+
+    public static function countAdminPendingAttempt(): void
+    {
+        if (isset($_SESSION['adminPending'])) $_SESSION['adminPending']['attempts'] = (int) ($_SESSION['adminPending']['attempts'] ?? 0) + 1;
+    }
+
+    public static function markAdminStepUp(): void
+    {
+        $_SESSION['adminStepUpAt'] = time();
+    }
+
+    public static function adminStepUpFresh(int $seconds): bool
+    {
+        return (int) ($_SESSION['adminStepUpAt'] ?? 0) >= time() - $seconds;
     }
 
     /** @param array<string, mixed> $user */
@@ -269,9 +334,9 @@ final class Session
         $userSession = self::authenticated();
         $remember = $userSession && ($_SESSION['rememberMe'] ?? false) === true;
         $absoluteTtl = $remember ? self::USER_TTL
-            : min(self::DEFAULT_ABSOLUTE_TTL, (int) Config::get('session.ttl', self::DEFAULT_ABSOLUTE_TTL));
+            : ($userSession ? min(self::DEFAULT_ABSOLUTE_TTL, (int) Config::get('session.ttl', self::DEFAULT_ABSOLUTE_TTL)) : self::adminAbsoluteTtl());
         $idleTtl = $userSession ? ($remember ? $absoluteTtl : min($absoluteTtl, (int) Config::get('session.candidate_idle_ttl', self::USER_IDLE_TTL)))
-            : min($absoluteTtl, (int) Config::get('session.idle_ttl', 7200));
+            : min($absoluteTtl, self::ADMIN_IDLE_TTL, (int) Config::get('session.idle_ttl', 7200));
         $loginAt = (int) ($_SESSION['loginAt'] ?? 0);
         $lastActivityAt = (int) ($_SESSION['lastActivityAt'] ?? $now);
 

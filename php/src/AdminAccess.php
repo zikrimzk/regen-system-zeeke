@@ -38,9 +38,21 @@ final class AdminAccess
         $query->execute([(int)$admin['id']]);
         $expiry = $query->fetchColumn();
         if ($expiry && strtotime($expiry.' UTC') <= time()) return [];
-        $q = $this->db->prepare('SELECT module FROM admin_permissions WHERE admin_id = ?');
+        // Effective access = role permissions + per-admin grants - per-admin removals (admin v3, phase A2).
+        $roleId = $admin['role_id'] ?? null;
+        if (!array_key_exists('role_id', $admin)) {
+            $lookup = $this->db->prepare('SELECT role_id FROM admins WHERE id = ?');
+            $lookup->execute([(int) $admin['id']]);
+            $roleId = $lookup->fetchColumn() ?: null;
+        }
+        $capabilities = $roleId ? (new Admin\RoleService($this->db))->capabilities((int) $roleId) : [];
+        $q = $this->db->prepare('SELECT module, effect FROM admin_permissions WHERE admin_id = ?');
         $q->execute([(int) $admin['id']]);
-        return array_values(array_intersect(self::catalogue(), $q->fetchAll(PDO::FETCH_COLUMN)));
+        $denied = [];
+        foreach ($q->fetchAll() as $row) {
+            if (($row['effect'] ?? 'grant') === 'deny') $denied[] = $row['module']; else $capabilities[] = $row['module'];
+        }
+        return Admin\PermissionRegistry::effective(array_values(array_intersect(self::catalogue(), array_diff($capabilities, $denied))));
     }
 
     public function allows(array $admin, string $path, string $method): bool

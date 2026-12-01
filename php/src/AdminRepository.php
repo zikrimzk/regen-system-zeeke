@@ -44,8 +44,8 @@ final class AdminRepository
     public function findById(int $id): ?array
     {
         $statement = $this->db->prepare(
-            'SELECT id, first_name, last_name, email, role, status, must_change_password, is_bootstrap,
-                    last_login_at, created_at FROM admins WHERE id = ? LIMIT 1'
+            'SELECT id, first_name, last_name, email, role, role_id, status, must_change_password, is_bootstrap,
+                    totp_enabled_at, allowed_networks, last_login_at, created_at FROM admins WHERE id = ? LIMIT 1'
         );
         $statement->execute([$id]);
         $row = $statement->fetch();
@@ -286,8 +286,11 @@ final class AdminRepository
     public function admins(): array
     {
         return $this->db->query(
-            'SELECT id, first_name, last_name, email, role, status, must_change_password, is_bootstrap,
-                    last_login_at, created_at FROM admins ORDER BY created_at'
+            'SELECT a.id, a.first_name, a.last_name, a.email, a.role, a.role_id, r.name AS role_name, a.status, a.must_change_password,
+                    a.is_bootstrap, a.totp_enabled_at IS NOT NULL AS two_factor, a.locked_until, a.allowed_networks, a.last_login_at, a.created_at,
+                    x.purpose AS access_purpose, x.expires_at AS access_expires_at
+             FROM admins a LEFT JOIN admin_roles r ON r.id = a.role_id LEFT JOIN admin_access_assignments x ON x.admin_id = a.id
+             ORDER BY a.created_at'
         )->fetchAll() ?: [];
     }
 

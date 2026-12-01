@@ -349,6 +349,8 @@ body.k-admin {
 .k-admin .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* Bootstrap reboot adjustments for the existing module screens */
+/* Some existing screens put full sentences in the no-wrap count style; let paragraphs wrap. */
+.k-admin p.admin-result-count { white-space: normal; }
 .k-admin .admin-view h2, .k-admin .admin-view h3 { color: var(--kerjayaku-ink); }
 .k-admin .admin-view label { display: revert; }
 .k-admin .admin-view table { caption-side: top; }

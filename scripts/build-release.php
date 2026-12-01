@@ -120,6 +120,10 @@ if ($surface !== 'admin') {
     if (!$zip->addFile($root . '/scripts/process-notifications.php', '_app/jobs/process-notifications.php')) throw new RuntimeException('Missing notification worker.');
     $names[] = '_app/jobs/process-notifications.php';
 }
+if ($surface !== 'candidate') {
+    if (!$zip->addFile($root . '/scripts/admin-reset-two-factor.php', '_app/jobs/admin-reset-two-factor.php')) throw new RuntimeException('Missing admin recovery script.');
+    $names[] = '_app/jobs/admin-reset-two-factor.php';
+}
 $zip->addFromString('storage/.htaccess', "Require all denied\n");
 // OVERRIDE COMPOSER'S SOURCE PATHS AFTER FLATTENING THE RELEASE.
 $autoloadMap = "<?php\ndeclare(strict_types=1);\nreturn [\n";
@@ -187,7 +191,8 @@ $required = [
 if ($surface !== 'candidate') array_push($required,
     '_app/views/admin.html', '_app/views/admin-login.html', 'js/admin.js', 'js/admin-templates.js', 'js/admin-campaigns.js',
     'js/admin-insights.js', 'js/admin-control-centre.js', 'js/admin-maintenance.js', 'js/admin-store.js', 'css/admin-control-centre.css',
-    'admin-ui/bootstrap.min.css', 'admin-ui/ynex.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js');
+    'admin-ui/bootstrap.min.css', 'admin-ui/ynex.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js',
+    'admin-ui/kerjayaku-components.css', 'js/admin-access.js', '_app/jobs/admin-reset-two-factor.php');
 if ($surface !== 'admin') array_push($required,
     '_app/jobs/process-notifications.php', '_app/views/landing.html', '_app/views/support.html', '_app/views/feedback.html',
     '_app/views/maintenance.html', '_app/views/store.html', '_app/views/payments.html', '_app/views/mochi.html',

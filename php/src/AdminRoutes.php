@@ -8,8 +8,8 @@ final class AdminRoutes
 {
     private const RULES = [
         // [path pattern below /api/admin, HTTP methods, required capabilities]
-        ['/me|/alerts|/preferences|/work-queues', 'GET', []],
-        ['/alerts/read|/auth/logout|/session/active', 'POST', []],
+        ['/me|/alerts|/preferences|/work-queues|/account/sessions', 'GET', []],
+        ['/alerts/read|/auth/logout|/session/active|/auth/step-up|/two-factor/setup|/two-factor/enable|/two-factor/recovery-codes|/account/sessions/\d+/revoke|/account/sessions/revoke-others', 'POST', []],
         ['/alerts(?:/\d+)?', 'DELETE', []],
         ['/password|/profile|/preferences', 'PUT', []],
         ['/dashboard', 'GET', ['overview.view']],
@@ -61,7 +61,11 @@ final class AdminRoutes
         ['/recovery/policy', 'PUT', ['recovery.manage']],
         ['/audit|/audit/search', 'GET', ['audit.view']],
         ['/audit/export', 'GET', ['audit.export']],
-        ['/admins(?:/\d+/permissions)?', 'GET', ['admins.view']],
+        ['/admins(?:/\d+/permissions)?|/admins/\d+/sessions|/roles|/permissions', 'GET', ['admins.view']],
+        ['/roles', 'POST', ['admins.manage']],
+        ['/roles/\d+', 'PUT DELETE', ['admins.manage']],
+        ['/admins/\d+/(?:access|networks)', 'PUT', ['admins.manage']],
+        ['/admins/\d+/(?:two-factor/reset|sessions/revoke)', 'POST', ['admins.manage']],
         ['/admins', 'POST', ['admins.manage']],
         ['/admins/\d+/permissions', 'PUT', ['admins.manage']],
         ['/admins/\d+/status', 'PATCH', ['admins.manage']],
@@ -69,6 +73,32 @@ final class AdminRoutes
         ['/pricing/[a-z_]+|/store/policy|/store/packages/\d+', 'PUT', ['pricing.manage']],
         ['/store/packages(?:/\d+/grant)?', 'POST', ['pricing.manage']],
     ];
+
+    /**
+     * Actions that need the administrator's authenticator code within the last 10 minutes.
+     * [path pattern below /api/admin, methods]
+     */
+    private const STEP_UP = [
+        ['/admins|/roles', 'POST'],
+        ['/admins/\d+/(?:access|networks|permissions)|/roles/\d+', 'PUT'],
+        ['/roles/\d+', 'DELETE'],
+        ['/admins/\d+/status', 'PATCH'],
+        ['/admins/\d+/(?:two-factor/reset|sessions/revoke)|/two-factor/recovery-codes', 'POST'],
+        ['/pricing/[a-z_]+|/store/policy|/store/packages/\d+', 'PUT'],
+        ['/store/packages(?:/\d+/grant)?|/users/\d+/packages(?:/\d+/(?:adjust|replace|revoke))?', 'POST'],
+        ['/maintenance|/settings/(?:system|bootstrap-access)|/email/config', 'PUT'],
+        ['/users/\d+/(?:export|delete)|/operations/revoke-all-sessions|/recovery/\d+/restore|/notifications/campaigns', 'POST'],
+        ['/audit/export|/reports/export|/feedback/export', 'GET'],
+    ];
+    public const STEP_UP_SECONDS = 600;
+
+    public static function requiresStepUp(string $path, string $method): bool
+    {
+        foreach (self::STEP_UP as [$pattern, $methods]) {
+            if (in_array($method, explode(' ', $methods), true) && preg_match('#^/api/admin(?:' . $pattern . ')$#D', $path)) return true;
+        }
+        return false;
+    }
 
     public static function capabilities(string $path, ?string $method = null): ?array
     {

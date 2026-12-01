@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/css/product.css?v=20261105r15">
   <link rel="stylesheet" href="/css/appearance.css?v=20261105r15">
   <link rel="stylesheet" href="/css/privacy.css?v=20261105r15">
+  <link rel="stylesheet" href="/admin-ui/kerjayaku-components.css?v=a2">
   <script src="/js/privacy.js?v=20261105r15" defer></script>
 </head>
 <body class="admin-login-page">
@@ -17,17 +18,24 @@
     <section class="admin-login-context"><div><a class="admin-login-brand" href="{{CANDIDATE_ORIGIN}}/" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a><h2>{{i18n.admin.brand}}</h2><p>{{i18n.admin.loginContext}}</p></div></section>
     <section class="admin-login-card">
       {{LANGUAGE_LINK}}
-      <h1>{{i18n.admin.signIn}}</h1>
+      <h1 id="admin-login-title" tabindex="-1" data-code-title="{{i18n.admin.codeTitle}}">{{i18n.admin.signIn}}</h1>
       <form method="post" id="admin-login-form">
         <label>{{i18n.auth.email}}<input id="admin-email" type="email" maxlength="200" autocomplete="username" required autofocus></label>
         <label>{{i18n.auth.password}}<input id="admin-password" type="password" maxlength="128" autocomplete="current-password" required></label>
         <div class="admin-form-error" id="admin-login-error" role="alert"></div>
         <button class="btn btn-primary" type="submit">{{i18n.common.signIn}}</button>
       </form>
+      <form method="post" id="admin-code-form" hidden novalidate>
+        <p class="admin-login-help">{{i18n.admin.codeHelp}}</p>
+        <label>{{i18n.admin.codeLabel}}<input id="admin-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="11" required></label>
+        <div class="admin-form-error" id="admin-code-error" role="alert"></div>
+        <button class="btn btn-primary" type="submit">{{i18n.admin.verify}}</button>
+        <button class="btn btn-secondary" type="button" id="admin-code-back">{{i18n.admin.useDifferentAccount}}</button>
+      </form>
       <a href="{{CANDIDATE_ORIGIN}}/login" class="admin-return">{{i18n.admin.candidateLogin}}</a>
     </section>
   </main>
-  <script src="/js/admin-login.js?v=20261105r15"></script>
+  <script src="/js/admin-login.js?v=a2"></script>
   <script src="/js/ui.js?v=20261105r15" defer></script>
   <script src="/js/mobile-viewport.js?v=20261105r15" defer></script>
 </body>
