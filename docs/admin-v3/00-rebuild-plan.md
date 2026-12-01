@@ -1,6 +1,8 @@
 # Admin v3 rebuild plan
 
-Status: proposal, awaiting approval. Date: 2026-12-01.
+Status: approved direction, phase A1 next. Date: 2026-12-01.
+
+Decisions (2026-12-01): pending candidate work committed first (`c906595`); two-factor sign-in is mandatory for every admin; rollout is phase by phase with a review pause after each; YNEX is held under an Extended licence. The purchased template source in `assets/admin-template/` is git-ignored; only files admin uses are copied into `public/admin-ui/`.
 
 ## 1. What exists today
 
@@ -104,7 +106,7 @@ Each phase ships end to end (DB, API, UI, permissions, logs, tests, UI QA) and k
 
 ## 9. Risks
 
-- **Template licence.** ThemeForest standard licence covers one end product. Kerjayaku with paid users may need the extended licence; confirm which one was bought.
+- **Template licence.** Extended licence confirmed by the owner.
 - **Template size.** The full template is 130 MB; only the needed files are copied, and the demo HTML stays out of `public/`.
 - **Two admins during transition.** Old and new pages share APIs; both must check the same permissions.
 - **Pricing migration.** New entitlement fields are additive; current grants keep their behavior.
