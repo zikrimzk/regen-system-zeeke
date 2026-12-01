@@ -1,13 +1,6 @@
 window.ReGenAdminModules = context => {
   const {root, api, safe, status, formatDate, toast, stamp, fail, openConfirmation} = context;
   let generation = 0;
-  let ticketPage = 1;
-  let ticketStatus = 'awaiting_staff';
-  let ticketSearch = '';
-  let currentTicket = null;
-  let currentMessagePage=1;
-  const ticketDrafts=new Map();
-  const threadHtml=messages=>messages.map(m=>`<article class="ticket-message ${Number(m.internal_note)?'is-internal':m.author_type==='admin'?'is-staff':''}"><header><strong>${Number(m.internal_note)?'Internal note':m.author_type==='admin'?'Support team':'User'}</strong><time>${safe(formatDate(m.created_at))}</time></header><p>${safe(m.body)}</p>${window.ReGenAttachments?.render(m.attachments)||''}</article>`).join('');
   const number = value => Number(value || 0).toLocaleString();
   const bytes = value => value == null ? 'Unavailable' : new Intl.NumberFormat('en', {maximumFractionDigits:1}).format(Number(value)/1024/1024) + ' MB';
   const field = (label, input, wide = false) => `<label class="admin-field${wide?' is-wide':''}">${label}${input}</label>`;
@@ -98,48 +91,6 @@ window.ReGenAdminModules = context => {
       panel('Daily breakdown','All dates are UTC.',table(['Date','Page views','Visitor estimates','Registrations'],[...days].reverse().map(d=>`<tr><td>${safe(d.day)}</td><td>${number(d.page_views)}</td><td>${number(d.visitors)}</td><td>${number(registrationMap.get(d.day))}</td></tr>`).join('')));
   }
 
-  async function support() {
-    const data=await load('support',`/api/admin/tickets?page=${ticketPage}&status=${encodeURIComponent(ticketStatus)}&search=${encodeURIComponent(ticketSearch)}`);if(!data)return;
-    currentTicket=null;
-    root.innerHTML=panel('Support queue','Review requests, coordinate ownership and reply to users.',`<form method="post" class="admin-toolbar" id="ticket-filters"><input class="admin-search" name="search" aria-label="Search tickets" placeholder="Subject, email or ticket number" value="${safe(ticketSearch)}"><select name="status" aria-label="Ticket status"><option value="">All statuses</option><option value="awaiting_staff"${ticketStatus==='awaiting_staff'?' selected':''}>Awaiting staff</option>${options(['open','in_progress','waiting_user','resolved','closed'],ticketStatus)}</select><button class="btn btn-secondary" type="submit">Filter tickets</button><span class="admin-result-count">${number(data.total)} tickets</span></form>`+table(['Ticket','User','Priority','Status','Updated',''],data.items.map(t=>`<tr><td><strong>#${t.id} ${safe(t.subject)}</strong><small>${safe(t.category.replaceAll('_',' '))}</small></td><td>${safe(t.first_name)} ${safe(t.last_name)}<small>${safe(t.email)}</small></td><td>${status(t.priority)}</td><td>${status(t.status)}</td><td>${safe(formatDate(t.updated_at))}</td><td><button class="table-action" data-ticket="${t.id}">Open ticket</button></td></tr>`).join(''))+`<div class="admin-pagination"><button class="btn btn-secondary" id="tickets-prev" ${ticketPage<=1?'disabled':''}>Previous</button><span>Page ${ticketPage} of ${Math.max(1,Math.ceil(data.total/25))}</span><button class="btn btn-secondary" id="tickets-next" ${ticketPage*25>=data.total?'disabled':''}>Next</button></div>`);
-    if(context.can('support.manage')){const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.textContent='Support settings';button.onclick=insights.supportSettings;root.querySelector('.panel-title').append(button);}
-    root.querySelector('#ticket-filters').onsubmit=event=>{event.preventDefault();ticketSearch=event.currentTarget.elements.search.value;ticketStatus=event.currentTarget.elements.status.value;ticketPage=1;support();};
-    root.querySelector('#tickets-prev').onclick=()=>{ticketPage--;support();};root.querySelector('#tickets-next').onclick=()=>{ticketPage++;support();};
-    root.querySelectorAll('[data-ticket]').forEach(button=>button.onclick=()=>ticketDetail(Number(button.dataset.ticket)));
-  }
-  async function ticketDetail(id,messagePage=1,live=false) {
-    const existing=root.querySelector('#ticket-update');
-    const same=currentTicket?.id==id;
-    const focused=existing?.contains(document.activeElement)&&document.activeElement?.name==='body';
-    const scroll=window.scrollY;
-
-    const data=await load('support','/api/admin/tickets/'+id+'?messagePage='+messagePage);if(!data)return;
-    if(same&&existing?.elements.body)ticketDrafts.set(id,{body:existing.elements.body.value,internalNote:existing.elements.internalNote.checked});
-    if(live&&existing?.dataset.metadataDirty==='true'&&data.ticket.status!=='closed'){
-      root.querySelector('.ticket-thread').innerHTML=threadHtml(data.messages);
-      let update=root.querySelector('[data-ticket-changed]');
-      if(!update){update=document.createElement('div');update.dataset.ticketChanged='true';update.className='live-update-note';existing.before(update);}
-      update.innerHTML=`<p>Conversation updated. Current status: ${safe(data.ticket.status.replaceAll('_',' '))}. Review the latest request details before saving your changes.</p><button type="button" class="btn btn-secondary">Review current details</button>`;
-      existing.querySelector('[type="submit"]').disabled=true;
-      update.querySelector('button').onclick=()=>{existing.dataset.metadataDirty='false';ticketDetail(id,messagePage,true);};return;
-    }
-    currentTicket=data.ticket;currentMessagePage=messagePage;
-    const ticket=data.ticket;
-    root.innerHTML=`<div class="control-detail-head"><button class="btn btn-secondary" id="back-tickets">← Support queue</button><span class="admin-result-count">Ticket #${ticket.id} · Opened ${safe(formatDate(ticket.created_at))}</span></div><div class="ticket-layout">`+
-      panel(safe(ticket.subject),safe(ticket.first_name+' '+ticket.last_name+' · '+ticket.email),`<div class="ticket-thread">${threadHtml(data.messages)}</div>`)+
-      (ticket.status==='closed'?panel('Request closed','This conversation is read-only. Reopen it before replying, adding notes or changing ticket details.','<button type="button" class="btn btn-secondary" id="ticket-reopen">Reopen request</button>'):panel('Manage ticket','Internal notes are visible only to support administrators.',`<form method="post" id="ticket-update"><div class="admin-form-grid">${field('Status',`<select name="status">${options(['open','in_progress','waiting_user','resolved','closed'],ticket.status)}</select>`,true)}${field('Priority',`<select name="priority">${options(['low','normal','high','urgent'],ticket.priority)}</select>`,true)}${field('Assigned to',`<select name="assignedAdminId"><option value="">Unassigned</option>${data.assignees.map(a=>`<option value="${a.id}"${Number(a.id)===Number(ticket.assigned_admin_id)?' selected':''}>${safe(a.first_name+' '+a.last_name)}</option>`).join('')}</select>`,true)}${field('Reply or note','<textarea name="body" rows="7" maxlength="10000" placeholder="Write an update"></textarea>',true)}<label class="control-check"><input name="internalNote" type="checkbox"> Internal note only</label></div><div class="settings-save"><button class="btn btn-primary" type="submit">Save ticket update</button></div></form>`))+`</div>`;
-    root.insertAdjacentHTML('beforeend',insights.supportContext(data));
-    root.querySelector('[data-account-audit]')?.addEventListener('click',()=>insights.accountAudit(data.ticket.user_id));
-    insights.mountReplies();
-    const reply=root.querySelector('#ticket-update');
-    if(reply){const draft=ticketDrafts.get(id);if(draft){reply.elements.body.value=draft.body;reply.elements.internalNote.checked=draft.internalNote;}reply.addEventListener('change',event=>{if(event.target.matches('select'))reply.dataset.metadataDirty='true';});if(live&&focused){reply.elements.body.focus({preventScroll:true});window.scrollTo({top:scroll,behavior:'instant'});}}
-
-    root.querySelector('#ticket-reopen')?.addEventListener('click',()=>openConfirmation({title:'Reopen request #'+id+'?',message:'The user and support team will be able to reply again.',submitLabel:'Reopen request',type:'standard',onConfirm:async()=>{const result=await api('/api/admin/tickets/'+id+'/reopen',{method:'POST',body:JSON.stringify({version:Number(ticket.version)})});if(!result.success)throw new Error(result.message);ticketDetail(id);}}));
-    const paging=data.messagePagination;if(paging?.pages>1){const nav=document.createElement('nav');nav.className='admin-pagination';nav.innerHTML=`<button class="btn btn-secondary" data-older ${paging.page>=paging.pages?'disabled':''}>Older messages</button><span>Page ${paging.page} of ${paging.pages}</span><button class="btn btn-secondary" data-newer ${paging.page<=1?'disabled':''}>Newer messages</button>`;root.querySelector('.ticket-thread').after(nav);nav.querySelector('[data-older]').onclick=()=>ticketDetail(id,paging.page+1);nav.querySelector('[data-newer]').onclick=()=>ticketDetail(id,paging.page-1);}
-    root.querySelector('#back-tickets').onclick=support;
-    if(root.querySelector('#ticket-update'))root.querySelector('#ticket-update').onsubmit=event=>{event.preventDefault();const form=event.currentTarget;const body=Object.fromEntries(new FormData(form));body.internalNote=form.elements.internalNote.checked;body.assignedAdminId=body.assignedAdminId?Number(body.assignedAdminId):null;body.version=Number(currentTicket.version);submit(form,'/api/admin/tickets/'+id,'PATCH',body,'Ticket updated',()=>{ticketDrafts.delete(id);root.querySelector('#ticket-update')?.reset();ticketDetail(id);});};
-  }
-
   async function security() {
     const data=await load('security','/api/admin/security');if(!data)return;
     root.innerHTML=`<div class="metric-grid">${metric('Recorded security events',number(data.counts.reduce((n,r)=>n+Number(r.count),0)),'Last 24 hours')}${metric('Temporary network blocks',number(data.blocks.length),'Currently active')}${metric('Monitoring scope','Application','Authentication, request guards and permissions')}</div>`+
@@ -197,5 +148,5 @@ window.ReGenAdminModules = context => {
   const adminCopy = key => safe(adminText(key));
 
   const insights=window.ReGenAdminInsights({...context,dialog,submit,panel,table,field,note,metric});
-  return {userPackages:(panel,user)=>window.ReGenAdminUserPackages({...context,api,safe,dialog,submit,field})(panel,user),refreshSupport:()=>currentTicket?ticketDetail(Number(currentTicket.id),currentMessagePage,true):support(),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),analytics,support,security,health,recovery,...insights.views,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings};
+  return {userPackages:(panel,user)=>window.ReGenAdminUserPackages({...context,api,safe,dialog,submit,field})(panel,user),views:{...window.ReGenAdminCommerce({...context,dialog,submit,panel,table,field,note}),analytics,security,health,recovery,...insights.views,...window.ReGenAdminMaintenance({...context,field,note})},permissions:insights.permissions,emailSettings:insights.emailSettings};
 };

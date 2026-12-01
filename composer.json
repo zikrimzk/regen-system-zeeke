@@ -41,6 +41,7 @@
             "@php scripts/check-promotions.php",
             "@php scripts/check-email.php",
             "@php scripts/check-product-controls.php",
+            "@php scripts/check-care.php",
       "@php scripts/check-site.php",
       "@php scripts/check-templates.php",
       "@php scripts/check-writing.php",

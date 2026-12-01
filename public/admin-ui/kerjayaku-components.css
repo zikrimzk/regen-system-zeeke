@@ -352,3 +352,25 @@
 .k-segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .k-toolbar > .k-segmented { flex: 0 1 auto; min-width: 0; }
 #admin-view > .k-toolbar { min-width: 0; }
+
+/* A9 care: support conversation and feedback triage */
+.k-care-layout { display: grid; gap: var(--space-4); align-items: start; }
+@media (min-width: 1200px) { .k-care-layout { grid-template-columns: minmax(0, 1fr) 22rem; } .k-care-layout > aside { position: sticky; top: var(--space-4); } }
+.k-thread { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.k-message { padding: var(--space-3) var(--space-4); border: 1px solid var(--kerjayaku-border); border-radius: var(--radius-control); background: var(--kerjayaku-surface); }
+.k-message.is-staff { background: var(--kerjayaku-subtle); }
+.k-message.is-note { border: 1px dashed var(--warn, #805c13); border-inline-start-width: 4px; border-inline-start-style: solid; background: var(--kerjayaku-subtle); }
+.k-message .k-row { margin-block-end: var(--space-1); }
+.k-message-body { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+form.is-note textarea { border-style: dashed; border-color: var(--warn, #805c13); }
+.k-reply-row { padding: var(--space-3); border: 1px solid var(--kerjayaku-border); border-radius: var(--radius-control); }
+.k-reply-row legend { float: none; }
+.k-feedback-list li { align-items: flex-start; padding-inline: var(--space-5); }
+.k-stars { color: var(--warn, #805c13); letter-spacing: .05em; }
+.k-quote { margin: 0; padding: var(--space-3) var(--space-4); border-inline-start: 3px solid var(--kerjayaku-border); background: var(--kerjayaku-subtle); white-space: pre-line; overflow-wrap: anywhere; }
+.k-gap-1 { gap: var(--space-1); }
+.k-seg-radio { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 38px; padding: 0 var(--space-3); border-radius: calc(var(--radius-control) - 2px); cursor: pointer; font-size: var(--type-small); font-weight: var(--weight-medium); color: var(--kerjayaku-muted); }
+.k-seg-radio input { position: absolute; opacity: 0; pointer-events: none; }
+.k-seg-radio:has(input:checked) { background: var(--color-selected); color: var(--kerjayaku-accent); font-weight: var(--weight-strong); }
+.k-seg-radio:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+@media (max-width: 767.98px) { .k-feedback-list li { flex-direction: column; padding-inline: var(--space-4); } }

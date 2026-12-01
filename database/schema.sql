@@ -294,7 +294,10 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   version INT NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  first_response_at DATETIME NULL,
+  resolved_at DATETIME NULL,
   INDEX idx_support_queue (status, updated_at),
+  INDEX idx_support_assignee (assigned_admin_id, status),
   INDEX idx_support_user (user_id, updated_at),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (assigned_admin_id) REFERENCES admins(id) ON DELETE SET NULL

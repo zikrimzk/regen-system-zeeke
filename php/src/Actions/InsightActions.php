@@ -46,15 +46,14 @@ trait InsightActions
                 RateLimiter::enforce('feedback-submit',(string)Session::userId(),5,3600);
                 Http::json(['success'=>true,...(new FeedbackRepository($this->db))->submit(Session::userId(),Http::jsonBody())],201);
             }
-            if ($path==='/api/admin/feedback' && $method==='GET') Http::json(['success'=>true,...(new FeedbackRepository($this->db))->listing((string)($_GET['status']??''),(int)($_GET['page']??1),AdminReportRepository::period($_GET))]);
+            if ($path==='/api/admin/feedback' && $method==='GET') Http::json(['success'=>true,...(new FeedbackRepository($this->db))->listing((string)($_GET['status']??''),(int)($_GET['page']??1),AdminReportRepository::period($_GET),$_GET)]);
             if (preg_match('#^/api/admin/feedback/(\d+)/reviews$#D',$path,$match) && $method==='GET') Http::json(['success'=>true,'items'=>(new FeedbackRepository($this->db))->reviews((int)$match[1])]);
             if ($path==='/api/admin/feedback/summary' && $method==='GET') {
                 $data=(new AdminReportRepository($this->db))->summary(AdminReportRepository::period($_GET));
                 Http::json(['success'=>true,...array_intersect_key($data,array_flip(['period','satisfaction','ratings','areas','trend']))]);
             }
             if ($path==='/api/admin/feedback/policy' && $method==='PUT') {
-                (new FeedbackRepository($this->db))->savePolicy(Http::jsonBody(),Session::adminId());
-                $this->audit->log('admin.feedback_policy_updated','settings','feedback',Http::jsonBody());Http::json(['success'=>true]);
+                (new FeedbackRepository($this->db))->savePolicy(Http::jsonBody(),Session::adminId());Http::json(['success'=>true]);
             }
             if (preg_match('#^/api/admin/feedback/(\d+)$#D',$path,$match) && $method==='PATCH') {
                 (new FeedbackRepository($this->db))->review((int)$match[1],Http::jsonBody(),Session::adminId());Http::json(['success'=>true]);

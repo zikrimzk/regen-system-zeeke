@@ -61,6 +61,8 @@ trait ControlCentreActions
             }
             if(in_array($path,['/api/admin/tickets','/api/support/tickets'],true)) {
                 $support=new SupportRepository($this->db);
+                // A9: the new queue (with response targets) when a queue is requested; the older list otherwise.
+                if($method==='GET'&&$admin&&isset($_GET['queue']))Http::json(['success'=>true,...$support->queue($_GET,Session::adminId(),max(1,(int)($_GET['page']??1))),'assignees'=>$support->assignees()]);
                 if($method==='GET')Http::json(['success'=>true,...$support->listing($admin?null:Session::userId(),(string)($_GET['status']??''),Sanitizer::cleanText($_GET['search']??'',false,100),max(1,(int)($_GET['page']??1))),...($admin?['assignees'=>$support->assignees()]:[])]);
                 if(!$admin && $method==='POST') {
                     RateLimiter::enforce('support-create',(string)Session::userId(),5,3600); $id=$support->create(Session::userId(),$this->supportBody(),$_FILES['attachments']??[]); Http::json(['success'=>true,'id'=>$id],201);

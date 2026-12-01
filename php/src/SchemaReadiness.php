@@ -5,7 +5,7 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–038. */
+/** Read-only schema postconditions for migrations 002–039. */
 final class SchemaReadiness
 {
     private const CORE = [
@@ -18,7 +18,7 @@ final class SchemaReadiness
         'ai_usage_reservations' => 'bonus_cost operation',
         'cover_letters' => 'user_id resume_id recipient_address letter_date',
         'resumes' => 'user_id resume_data',
-        'support_tickets' => 'client_context',
+        'support_tickets' => 'client_context first_response_at resolved_at',
         'notification_preferences' => 'consent_updated_at',
         'user_notifications' => 'removed_at',
         'admin_notifications' => 'removed_at',

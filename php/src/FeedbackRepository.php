@@ -26,8 +26,12 @@ final class FeedbackRepository
             throw new \DomainException('Choose availability, a reward from 0 to 1,000 tokens and a reward limit from 0 to 100 responses per account.');
         }
         $policy = ['enabled' => $body['enabled'], 'downloadPrompt' => $body['downloadPrompt'], 'reward' => $reward, 'rewardLimit' => $limit];
+        $before = $this->policy();
         $this->db->prepare("INSERT INTO operations_settings (setting_key,payload,updated_by) VALUES ('feedback_policy',?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_by=VALUES(updated_by),updated_at=UTC_TIMESTAMP()")
             ->execute([json_encode($policy, JSON_THROW_ON_ERROR), $adminId]);
+        // A9: only what changed, before and after.
+        $changed = array_keys(array_filter($policy, static fn($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH));
+        (new AuditLogger($this->db))->log('admin.feedback_policy_updated', 'settings', 'feedback', ['before' => array_intersect_key($before, array_flip($changed)), 'after' => array_intersect_key($policy, array_flip($changed))], 'admin', $adminId);
     }
 
     public function eligibility(int $userId): array
@@ -87,25 +91,32 @@ final class FeedbackRepository
         }
     }
 
-    public function listing(string $status = '', int $page = 1, ?array $period = null): array
+    public function listing(string $status = '', int $page = 1, ?array $period = null, array $filters = []): array
     {
         $conditions=[];$params=[];
         if(in_array($status,self::STATUSES,true)){$conditions[]='f.status=?';$params[]=$status;}
+        // A9: triage filters.
+        if(in_array($filters['area']??'',self::AREAS,true)){$conditions[]='f.area=?';$params[]=$filters['area'];}
+        $band=['low'=>'f.rating<=2','mid'=>'f.rating=3','high'=>'f.rating>=4'][$filters['rating']??'']??null;
+        if($band)$conditions[]=$band;
+        $search=Sanitizer::cleanText($filters['search']??'',false,100);
+        if($search!==''){$like='%'.addcslashes($search,'%_\\').'%';$conditions[]="(f.comment LIKE ? OR u.email LIKE ? OR CONCAT(u.first_name,' ',u.last_name) LIKE ?)";array_push($params,$like,$like,$like);}
         if($period){$conditions[]='f.created_at>=? AND f.created_at<?';$params[]=$period['start'];$params[]=$period['end'];}
         $where=$conditions?' WHERE '.implode(' AND ',$conditions):'';
-        $query = $this->db->prepare('SELECT COUNT(*) FROM user_feedback f'.$where);
+        $query = $this->db->prepare('SELECT COUNT(*) FROM user_feedback f JOIN users u ON u.id=f.user_id'.$where);
         $query->execute($params);
         $total = (int)$query->fetchColumn();
         $query = $this->db->prepare('SELECT f.*,u.first_name,u.last_name,u.email FROM user_feedback f JOIN users u ON u.id=f.user_id'.$where.' ORDER BY f.id DESC LIMIT 25 OFFSET '.(max(0,min(10000,$page-1))*25));
         $query->execute($params);
-        return ['items' => $query->fetchAll(), 'total' => $total, 'policy' => $this->policy()];
+        $counts=array_map('intval',$this->db->query('SELECT status, COUNT(*) FROM user_feedback GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR));
+        return ['items' => $query->fetchAll(), 'total' => $total, 'policy' => $this->policy(), 'counts' => array_merge(array_fill_keys(self::STATUSES,0),$counts)];
     }
 
     public function review(int $id, array $body, int $adminId): void
     {
         $status = (string)($body['status'] ?? '');
         if (!in_array($status, self::STATUSES, true)) throw new \DomainException('Choose a feedback review status.');
-        $note=Sanitizer::cleanText($body['note']??'',true,5000);
+        $note=MessageText::clean($body['note']??'',5000);
         $this->db->beginTransaction();
         try {
             $query = $this->db->prepare('UPDATE user_feedback SET status=?,admin_note=?,version=version+1,updated_at=UTC_TIMESTAMP() WHERE id=? AND version=?');
@@ -119,6 +130,6 @@ final class FeedbackRepository
 
     public function reviews(int $id): array
     {
-        $query=$this->db->prepare('SELECT id,admin_id,status,note,created_at FROM feedback_reviews WHERE feedback_id=? ORDER BY id');$query->execute([$id]);return $query->fetchAll();
+        $query=$this->db->prepare("SELECT r.id,r.admin_id,r.status,r.note,r.created_at,CONCAT(a.first_name,' ',a.last_name) AS admin_name FROM feedback_reviews r LEFT JOIN admins a ON a.id=r.admin_id WHERE r.feedback_id=? ORDER BY r.id");$query->execute([$id]);return $query->fetchAll();
     }
 }
