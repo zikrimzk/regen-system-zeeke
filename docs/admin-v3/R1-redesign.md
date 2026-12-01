@@ -94,6 +94,30 @@ controls, tables, states and task surfaces, but its layout is the module's own.
 | 360/390px signed in | UNVERIFIED: the browser pane's phone emulation also swaps the user agent, and admin sessions are bound to the user agent, so the server ends the session (correct behaviour). The 599px, 575px and 379px rules (single-column filters, stacked dialog buttons, one figure per row) have not been seen signed in. Check them on a real phone |
 | Automated contrast audit | PASS for text: an in-page script checked every visible text element on Overview, Packages, Support, Users (dark) and the same plus Security (light). It found no failures below 4.5:1 (3:1 for large text). The only flags were header and shortcut elements on `color-mix()` backgrounds, which the script could not read; screenshots show they are fine. Non-text contrast (switch tracks over 3:1) was chosen by calculation and not measured |
 
+## R2 refinement (same date)
+
+Feedback: the admin felt chunky, full-page forms were unwanted, the maintenance page did not match, and emails
+used the old design.
+
+- **Density and type.** Tokens moved to `public/css/k-tokens.css` (shared with system pages). Interface text is
+  14px (16px on touch screens), page titles 22px semibold, controls 36px, buttons 34px, radius 8/12/14px. Palette
+  moved to cleaner neutrals (`#f5f5f6` canvas, `#1c1a1e` ink); dark mode is graphite with wine kept to the rail.
+- **Components.** Quieter fields with a soft focus glow, native-style switches, 28px segmented controls, smaller
+  badges, tables without a grey header band and ink-coloured record names, native-style menus (highlighted row),
+  spring toasts, and a 56px translucent header with a slimmer 15.5rem rail.
+- **Modals instead of full pages.** `sheet()` now opens every task as a centred modal sized to it: compact (440px),
+  dialog (580px), large (760px) and xl (1080px, editors with a live preview). Cards inside a modal are flattened into
+  sections. A single form's closing actions are pinned to the modal's bottom edge. The modal closes with a short
+  animation, and a backdrop click closes it only when nothing is unsaved. On phones it rises as a bottom sheet.
+- **Maintenance page.** It was rebuilt on the system tokens: correct lockup colours (the old `appearance.css` rule
+  painted the whole logo crimson), a wine stage with the brand mark, a status chip, the expected return time, and
+  English and Malay copy through interface keys.
+- **Email.** `EmailTemplate::html()` was redesigned: the hosted Kerjayaku logo (`/img/brand-wordmark.png` on
+  `APP_URL`, with a typeset fallback), a white card with a crimson top edge, 24px title, a 10px-radius button with a
+  copy-the-link fallback, a rounded details panel and a quiet footer. The admin template preview inlines the same
+  logo, because its sandboxed frame cannot load remote images.
+- **Release.** `css/k-tokens.css` is added to the admin-surface style allow-list.
+
 ## Remaining work (next phases)
 - Per-module composition passes. Each module still uses its A2–A11 layout. The next passes should redesign them one
   module at a time, in this order: Users and profile, Support, Pricing, Email, System settings, Security and Health,

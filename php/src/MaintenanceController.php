@@ -42,12 +42,13 @@ final class MaintenanceController
         if ($date) {
             $time = new \DateTimeImmutable($date, new \DateTimeZone('UTC'));
             $local = $time->setTimezone(new \DateTimeZone('Asia/Kuala_Lumpur'));
+            $label = InterfaceText::text($state['estimatedAt'] ? 'maint.estimated' : 'maint.scheduled');
             $estimate = InterfaceText::language() === 'ms'
-                ? ($state['estimatedAt'] ? 'Anggaran kembali ' : 'Dijadual kembali ') . $local->format('j/n/Y, g:i a') . ' waktu Malaysia'
-                : ($state['estimatedAt'] ? 'Estimated return ' : 'Scheduled return ') . $local->format('j M Y, g:i a') . ' MYT';
+                ? $label . ' ' . $local->format('j/n/Y, g:i a') . ' waktu Malaysia'
+                : $label . ' ' . $local->format('j M Y, g:i a') . ' MYT';
         }
         PageRenderer::render($root, 'maintenance.html', [
-            '<html lang="en">' => '<html lang="' . self::localised($state)['language'] . '">',
+            '<html lang="en" data-k-system>' => '<html lang="' . self::localised($state)['language'] . '" data-k-system>',
             '{{MAINTENANCE_TITLE}}' => $safe(self::localised($state)['title']),
             '{{MAINTENANCE_MESSAGE}}' => $safe(self::localised($state)['message']),
             '{{MAINTENANCE_RETURN}}' => $safe($returnTo),

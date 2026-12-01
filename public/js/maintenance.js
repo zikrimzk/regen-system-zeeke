@@ -1,13 +1,14 @@
 document.addEventListener('DOMContentLoaded',()=>{
   const preview=document.body.dataset.preview==='true';let timer;
-  const date=value=>new Date(value.replace(' ','T')+'Z').toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'})+' MYT';
+  const malayPage=document.documentElement.lang.startsWith('ms');
+  const date=value=>new Date(value.replace(' ','T')+'Z').toLocaleString(malayPage?'ms-MY':'en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'})+(malayPage?' waktu Malaysia':' MYT');
   const render=state=>{
     // A8: Malay wording when the page is in Malay and it has been written.
-    const malay=document.documentElement.lang.startsWith('ms')&&state.titleMs&&state.messageMs;
+    const malay=malayPage&&state.titleMs&&state.messageMs;
     document.getElementById('maintenance-title').textContent=malay?state.titleMs:state.title;
     document.getElementById('maintenance-message').textContent=malay?state.messageMs:state.message;
-    const estimate=document.getElementById('maintenance-estimate');estimate.hidden=!state.estimatedAt&&!state.endsAt;
-    estimate.textContent=(state.estimatedAt?'Estimated return: ':state.endsAt?'Scheduled return: ':'')+((state.estimatedAt||state.endsAt)?date(state.estimatedAt||state.endsAt):'');
+    const estimate=document.getElementById('maintenance-estimate');const when=state.estimatedAt||state.endsAt;estimate.hidden=!when;
+    if(when)estimate.querySelector('span').textContent=(state.estimatedAt?document.body.dataset.estimated:document.body.dataset.scheduled)+' '+date(when);
     if (!state.active && !preview) {
       const destination = document.body.dataset.returnTo || '/dashboard';
       const returnPath = destination.split('?')[0];

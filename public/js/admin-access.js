@@ -20,44 +20,49 @@ window.ReGenAdminAccess = context => {
     catch { button?.focus(); toast(t('copyFailed'), '', 'warning'); }
   };
 
-  /* Task surface for every module. The presentation follows the size of the task, never a side drawer:
-     compact  -> a small centred dialog (confirmations, a code, one value);
-     dialog   -> a centred dialog for short forms, previews and record summaries;
-     page     -> a full-window page with a Back button for long forms and rich records. Browser Back closes it.
-     Focus returns to the opener on close, and unsaved edits are never discarded silently. */
-  const FIELD_LIMIT = 7;
+  /* Modal for every module task, sized to the task (never a side drawer or a separate page):
+     compact -> 440px for confirmations, a code or one value;
+     dialog  -> 580px for short forms and record summaries;
+     large   -> 760px for long forms, tables and tabs;
+     xl      -> 1080px for editors with a live preview.
+     The header and the form's closing actions stay pinned while the content scrolls. Focus returns to the opener,
+     and unsaved edits are never discarded silently (Escape, the close button and Cancel ask first). */
+  const FIELD_LIMIT = 6;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function sheet(title, body, {wide = false, compact = false, guard = true} = {}) {
     const opener = document.activeElement;
-    const context = document.getElementById('view-title')?.textContent || '';
     const dialog = el(`<dialog class="k-sheet" aria-labelledby="k-sheet-title">
       <header class="k-sheet-head">
-        <button type="button" class="k-sheet-back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>${safe(ReGenText.get('shell.back', 'Back'))}</span></button>
-        <div class="k-sheet-title"><span class="k-sheet-context" aria-hidden="true"></span><h2 id="k-sheet-title" tabindex="-1">${safe(title)}</h2></div>
+        <div class="k-sheet-title"><h2 id="k-sheet-title" tabindex="-1">${safe(title)}</h2></div>
         <button type="button" class="k-icon-button" data-close aria-label="${safe(t('close'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
       <div class="k-sheet-body"></div></dialog>`);
-    dialog.querySelector('.k-sheet-body').append(...(typeof body === 'string' ? [el(`<div>${body}</div>`)] : [body]));
     const bodyRoot = dialog.querySelector('.k-sheet-body');
+    bodyRoot.append(...(typeof body === 'string' ? [el(`<div>${body}</div>`)] : [body]));
     const fields = bodyRoot.querySelectorAll('input:not([type=hidden]), select, textarea').length;
-    const rich = bodyRoot.querySelector('.k-tabs, table, .card, .k-email-editor, iframe, .k-thread');
-    const mode = compact ? 'compact' : (wide || fields > FIELD_LIMIT || rich) ? 'page' : 'dialog';
+    const editor = bodyRoot.querySelector('.k-email-editor, iframe');
+    const rich = bodyRoot.querySelector('.k-tabs, table, .card, .k-thread, .k-matrix');
+    const mode = compact ? 'compact' : editor ? 'xl' : (wide || fields > FIELD_LIMIT || rich) ? 'large' : 'dialog';
     dialog.classList.add('is-' + mode);
-    if (mode === 'page') dialog.querySelector('.k-sheet-context').textContent = context;
+    // Pin the form's closing actions to the modal's bottom edge when the content can scroll.
+    // Only when the modal holds a single form: with several, each keeps its own actions in place.
+    const forms = bodyRoot.querySelectorAll('form');
+    if (mode !== 'compact' && forms.length === 1) {
+      const form = forms[0];
+      const actions = form && [...form.children].reverse().find(child => child.classList.contains('k-actions'));
+      if (actions && !actions.closest('.k-sticky-actions')) actions.classList.add('k-sticky-actions');
+    }
     document.body.append(dialog);
-    // Unsaved edits are never discarded silently: Escape, Back, the close button and Cancel ask first.
     let dirty = false;
     dialog.addEventListener('input', event => { if (!event.target.closest('.k-discard')) dirty = true; });
     dialog.addEventListener('change', event => { if (!event.target.closest('.k-discard')) dirty = true; });
-    // A page gets its own history entry so the browser's Back button leaves it like any other page.
-    let historyEntry = false;
-    if (mode === 'page') { history.pushState({...(history.state || {}), kSheet: true}, ''); historyEntry = true; }
-    const onPop = () => {
-      if (!historyEntry || !dialog.open) return;
-      historyEntry = false;
-      if (dirty && guard) { history.pushState({...(history.state || {}), kSheet: true}, ''); historyEntry = true; requestClose(); }
-      else dialog.close();
+    let closing = false;
+    const close = () => {
+      if (closing || !dialog.open) return;
+      closing = true;
+      if (reduceMotion.matches) return dialog.close();
+      dialog.classList.add('is-closing');
+      setTimeout(() => dialog.close(), 130);
     };
-    window.addEventListener('popstate', onPop);
-    const close = () => { dialog.close(); };
     const requestClose = () => {
       if (!dirty || !guard) return close();
       if (dialog.querySelector('.k-discard')) return dialog.querySelector('.k-discard [data-keep]').focus();
@@ -69,18 +74,14 @@ window.ReGenAdminAccess = context => {
       bar.querySelector('[data-keep]').focus();
     };
     dialog.addEventListener('cancel', event => { event.preventDefault(); requestClose(); });
-    dialog.addEventListener('close', () => {
-      window.removeEventListener('popstate', onPop);
-      // Closed by Save, Cancel or the close button: remove the page's history entry without re-rendering.
-      if (historyEntry) { historyEntry = false; window.__kSheetSilentPop = true; history.back(); }
-      dialog.remove();
-      opener?.focus?.({preventScroll: true});
-    });
+    dialog.addEventListener('close', () => { dialog.remove(); opener?.focus?.({preventScroll: true}); });
     dialog.querySelector('[data-close]').onclick = requestClose;
-    dialog.querySelector('[data-back]').onclick = requestClose;
+    // A click on the dimmed backdrop closes only when nothing is unsaved; the close button is always available.
+    dialog.addEventListener('mousedown', event => { dialog.dataset.downOnBackdrop = String(event.target === dialog); });
+    dialog.addEventListener('click', event => { if (event.target === dialog && dialog.dataset.downOnBackdrop === 'true' && !dirty) close(); });
     dialog.showModal();
     dialog.querySelector('#k-sheet-title').focus();
-    return {dialog, close, requestClose, body: dialog.querySelector('.k-sheet-body')};
+    return {dialog, close, requestClose, body: bodyRoot};
   }
 
   /* Step-up: one shared prompt for every request that needs a fresh authenticator code. */

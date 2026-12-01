@@ -27,7 +27,12 @@ trait AdminEmailActions
                 if ($action === 'preview' && $method === 'POST') {
                     $body = Http::jsonBody();
                     $fields = isset($body['fields']) && is_array($body['fields']) ? $templates->validate($key, $body['fields']) : null;
-                    Http::json(['success' => true, ...$this->emailVerification->useTemplates($templates)->preview($key, $locale, $fields)]);
+                    $preview = $this->emailVerification->useTemplates($templates)->preview($key, $locale, $fields);
+                    // The sandboxed preview frame cannot load remote images, so it shows this server's copy of the same logo inline.
+                    $root = dirname(__DIR__, 3);
+                    $logo = @file_get_contents(is_file($root . '/public/img/brand-wordmark.png') ? $root . '/public/img/brand-wordmark.png' : $root . '/img/brand-wordmark.png');
+                    if ($logo !== false) $preview['html'] = preg_replace('#src="https?://[^"/]+/img/brand-wordmark\.png"#', 'src="data:image/png;base64,' . base64_encode($logo) . '"', $preview['html']) ?? $preview['html'];
+                    Http::json(['success' => true, ...$preview]);
                 }
                 if ($action === 'test' && $method === 'POST') {
                     RateLimiter::enforce('admin-email-template-test', (string) $actor, 5, 600);

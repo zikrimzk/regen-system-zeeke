@@ -567,9 +567,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { shellUI = window.ReGenAdminShellUI({show, pages: commandPages, actions: commandActions, icon, safe}); }
   catch (error) { console.error('Administration menus could not initialize:', error); }
   window.addEventListener('popstate', () => {
-    // A task page handles its own Back; leaving it does not reload the page underneath.
-    if (window.__kSheetSilentPop) { window.__kSheetSilentPop = false; return; }
-    if (document.querySelector('dialog.k-sheet.is-page[open]')) return;
     if (sidebar.classList.contains('is-open')) closeMobileNav();
     show(locationView());
   });

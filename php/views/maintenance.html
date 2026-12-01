@@ -1,2 +1,22 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Taking care of Kerjayaku</title><link rel="icon" href="/favicon.svg"><script src="/js/theme.js"></script><link rel="stylesheet" href="/css/main.css"><link rel="stylesheet" href="/css/appearance.css"><link rel="stylesheet" href="/css/maintenance.css"><script src="/js/maintenance.js" defer></script></head>
-<body class="maintenance-page" data-return-to="{{MAINTENANCE_RETURN}}" data-preview="{{MAINTENANCE_PREVIEW}}"><header class="auth-header"><a href="/" class="brand-signature" aria-label="Kerjayaku home">{{PRODUCT_WORDMARK}}</a></header><main class="maintenance-main"><div class="maintenance-symbol" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="18"/><path d="M24 13v12l8 5M9 9l3 3M36 36l3 3"/></svg></div><p class="maintenance-eyebrow" id="maintenance-state">Taking care of your workspace</p><h1 id="maintenance-title">{{MAINTENANCE_TITLE}}</h1><p class="maintenance-copy" id="maintenance-message">{{MAINTENANCE_MESSAGE}}</p><p class="maintenance-estimate" id="maintenance-estimate"{{MAINTENANCE_ESTIMATE_STATE}}>{{MAINTENANCE_ESTIMATE}}</p><div class="maintenance-status"><span></span><p id="maintenance-progress" role="status">We’ll check automatically and bring you back when Kerjayaku is ready.</p></div><a class="btn btn-secondary" href="/">Back to Kerjayaku home</a><p class="maintenance-preview-label" hidden>Administrator preview · your access remains available.</p></main><footer class="maintenance-footer">Your saved work stays in your account.</footer></body></html>
+<!doctype html><html lang="en" data-k-system><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f6"><title>{{i18n.maint.pageTitle}} | Kerjayaku</title><link rel="icon" href="/favicon.svg"><script src="/js/theme.js"></script><link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/css/main.css"><link rel="stylesheet" href="/css/k-tokens.css?v=r7"><link rel="stylesheet" href="/css/maintenance.css?v=r7"><script src="/js/maintenance.js?v=r7" defer></script></head>
+<body class="maintenance-page" data-return-to="{{MAINTENANCE_RETURN}}" data-preview="{{MAINTENANCE_PREVIEW}}" data-estimated="{{i18n.maint.estimated}}" data-scheduled="{{i18n.maint.scheduled}}">
+<header class="sys-top"><a href="/" class="sys-brand" aria-label="{{i18n.maint.home_label}}">{{PRODUCT_WORDMARK}}</a></header>
+<main class="sys-main">
+  <article class="sys-card" aria-labelledby="maintenance-title">
+    <div class="sys-stage" aria-hidden="true">
+      <span class="sys-ring"></span><span class="sys-ring is-late"></span>
+      <svg class="sys-mark" viewBox="0 0 280 264" focusable="false"><use href="/img/kerjayaku-brand.svg#mark"></use></svg>
+    </div>
+    <div class="sys-copy">
+      <p class="sys-state" id="maintenance-state"><span aria-hidden="true"></span>{{i18n.maint.state}}</p>
+      <h1 id="maintenance-title">{{MAINTENANCE_TITLE}}</h1>
+      <p class="sys-message" id="maintenance-message">{{MAINTENANCE_MESSAGE}}</p>
+      <p class="sys-estimate" id="maintenance-estimate"{{MAINTENANCE_ESTIMATE_STATE}}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>{{MAINTENANCE_ESTIMATE}}</span></p>
+      <p class="sys-progress" id="maintenance-progress" role="status">{{i18n.maint.checking}}</p>
+      <a class="sys-button" href="/">{{i18n.maint.home}}</a>
+      <p class="sys-preview maintenance-preview-label" hidden>{{i18n.maint.preview}}</p>
+    </div>
+  </article>
+</main>
+<footer class="sys-foot">{{i18n.maint.saved}}</footer>
+</body></html>

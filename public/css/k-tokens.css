@@ -1,0 +1,246 @@
+/* Kerjayaku system tokens (admin, admin sign-in and system pages such as maintenance).
+   One semantic palette, two intentionally designed themes. Brand sources: crimson action, gold highlight, wine stage.
+   Components read only --k-* tokens; legacy --kerjayaku-* / --color-* / Bootstrap names are mapped onto them below.
+   Scope: pages that opt in with data-admin-shell (admin) or data-k-system (system pages). */
+
+:root:is([data-admin-shell], [data-k-system]) {
+  /* Typography: an app-density scale. 14px for interface text, 16px for touch input so phones never zoom. */
+  --k-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --k-font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
+  --k-text-meta: 0.75rem;        /* 12px timestamps, axis labels, badges */
+  --k-text-small: 0.8125rem;     /* 13px secondary text, table metadata */
+  --k-text-secondary: 0.875rem;  /* 14px interface text, labels, nav, tables */
+  --k-text-body: 0.875rem;       /* 14px controls and body in the admin */
+  --k-text-reading: 0.9375rem;   /* 15px longer reading text */
+  --k-text-card: 0.9375rem;      /* 15px card titles */
+  --k-text-section: 1.0625rem;   /* 17px dialog titles, section headings */
+  --k-text-page: 1.375rem;       /* 22px page titles */
+  --k-text-figure: 1.75rem;      /* 28px key numbers */
+  --k-weight-regular: 400;
+  --k-weight-medium: 500;
+  --k-weight-strong: 600;
+  --k-weight-heavy: 650;
+  --k-leading-tight: 1.25;
+  --k-leading-body: 1.5;
+  --k-tracking-title: -0.016em;
+  --k-tracking-figure: -0.025em;
+
+  /* Space (4/8 scale) */
+  --k-1: 4px; --k-2: 8px; --k-3: 12px; --k-4: 16px; --k-5: 20px; --k-6: 24px; --k-8: 32px; --k-10: 40px; --k-12: 48px; --k-16: 64px;
+
+  /* Shape and size */
+  --k-radius-xs: 5px;
+  --k-radius-control: 8px;
+  --k-radius-panel: 12px;
+  --k-radius-dialog: 14px;
+  --k-radius-pill: 999px;
+  --k-control: 36px;
+  --k-control-sm: 30px;
+  --k-target: 40px;
+  --k-rail: 15.5rem;
+  --k-rail-compact: 4.25rem;
+  --k-header: 56px;
+  --k-content-max: 1360px;
+  --k-form-max: 760px;
+
+  /* Motion */
+  --k-ease: cubic-bezier(.25, .8, .25, 1);
+  --k-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --k-spring: cubic-bezier(.34, 1.3, .64, 1);
+  --k-quick: 120ms;
+  --k-standard: 200ms;
+  --k-slow: 300ms;
+
+  /* Layers */
+  --k-layer-header: 100;
+  --k-layer-rail: 110;
+  --k-layer-mobile-nav: 130;
+  --k-layer-menu: 220;
+  --k-layer-toast: 1100;
+
+  /* ---------- Light theme ---------- */
+  color-scheme: light;
+  --k-canvas: #f5f5f6;
+  --k-surface: #ffffff;
+  --k-surface-2: #fafafb;
+  --k-subtle: #f0eff2;
+  --k-hover: #f5f4f7;
+  --k-line: #e6e4e8;
+  --k-line-strong: #d6d3d9;
+  --k-control-line: #d2cfd6;
+  --k-ink: #1c1a1e;
+  --k-ink-2: #3d3a40;
+  --k-muted: #67636b;
+  --k-icon: #807b84;
+  --k-switch-off: #a39fa7;
+
+  --k-accent: #b42332;
+  --k-accent-hover: #9c1d2b;
+  --k-accent-pressed: #861824;
+  --k-accent-ink: #a31e36;
+  --k-accent-soft: #fbf0f1;
+  --k-accent-line: #f1cdd2;
+  --k-on-accent: #ffffff;
+  --k-gold: #f5de9c;
+  --k-gold-ink: #7a5a12;
+  --k-gold-soft: #fcf6e4;
+
+  --k-success: #0a7350; --k-success-soft: #e8f5ef;
+  --k-warning: #7d5a12; --k-warning-soft: #fcf4de;
+  --k-danger: #b42332;  --k-danger-soft: #fdf0f1;
+  --k-info: #4b4850;    --k-info-soft: #f0eff2;
+
+  --k-focus: #b42332;
+  --k-focus-ring: 0 0 0 4px rgba(180, 35, 50, .16);
+  --k-scrim: rgba(28, 26, 30, .32);
+  --k-selection: rgba(180, 35, 50, .14);
+
+  --k-shadow-1: 0 1px 2px rgba(28, 26, 30, .04);
+  --k-shadow-2: 0 1px 2px rgba(28, 26, 30, .04), 0 8px 24px -12px rgba(28, 26, 30, .12);
+  --k-shadow-menu: 0 0 0 1px rgba(28, 26, 30, .06), 0 12px 32px -8px rgba(28, 26, 30, .2), 0 2px 6px rgba(28, 26, 30, .05);
+  --k-shadow-overlay: 0 0 0 1px rgba(28, 26, 30, .06), 0 28px 70px -18px rgba(28, 26, 30, .35), 0 4px 12px rgba(28, 26, 30, .06);
+  --k-sheen: none;
+  --k-ambient: radial-gradient(1000px 360px at 0% -10%, rgba(180, 35, 50, .035), transparent 70%);
+
+  /* Rail: the wine stage in both themes, so the brand frame stays constant. */
+  --k-rail-bg: #1b1418;
+  --k-rail-glow: radial-gradient(240px 200px at 15% 0%, rgba(120, 34, 52, .5), transparent 75%);
+  --k-rail-line: rgba(255, 240, 245, .07);
+  --k-rail-ink: #fff8f3;
+  --k-rail-muted: #cbbcc2;
+  --k-rail-faint: #9a8a91;
+  --k-rail-hover: rgba(255, 240, 245, .055);
+  --k-rail-active: rgba(255, 240, 245, .09);
+
+  /* Data visualisation (crimson primary, gold secondary). */
+  --k-chart-1: #b42332;
+  --k-chart-1-soft: rgba(180, 35, 50, .12);
+  --k-chart-2: #c99a2e;
+  --k-chart-grid: #ecebee;
+  --k-chart-track: #f3f2f5;
+}
+
+:root:is([data-admin-shell], [data-k-system])[data-theme="dark"] {
+  color-scheme: dark;
+  --k-canvas: #121013;
+  --k-surface: #1b191d;
+  --k-surface-2: #18161a;
+  --k-subtle: #262328;
+  --k-hover: #222024;
+  --k-line: #2d2a30;
+  --k-line-strong: #3d393f;
+  --k-control-line: #47424a;
+  --k-ink: #f4f2f5;
+  --k-ink-2: #d9d5db;
+  --k-muted: #a8a3ab;
+  --k-icon: #938e96;
+  --k-switch-off: #5e5862;
+
+  --k-accent: #d63a4b;
+  --k-accent-hover: #e34d5d;
+  --k-accent-pressed: #c22f40;
+  --k-accent-ink: #ff9eaa;
+  --k-accent-soft: rgba(214, 58, 75, .14);
+  --k-accent-line: rgba(255, 158, 170, .28);
+  --k-on-accent: #ffffff;
+  --k-gold: #f6dea1;
+  --k-gold-ink: #f3d68a;
+  --k-gold-soft: rgba(246, 222, 161, .1);
+
+  --k-success: #6dd4a1; --k-success-soft: rgba(72, 187, 120, .14);
+  --k-warning: #f1cb70; --k-warning-soft: rgba(245, 200, 96, .12);
+  --k-danger: #ff8a94;  --k-danger-soft: rgba(214, 58, 75, .16);
+  --k-info: #d4cfd6;    --k-info-soft: rgba(255, 255, 255, .06);
+
+  --k-focus: #f5c860;
+  --k-focus-ring: 0 0 0 4px rgba(245, 200, 96, .22);
+  --k-scrim: rgba(0, 0, 0, .55);
+  --k-selection: rgba(214, 58, 75, .3);
+
+  --k-shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
+  --k-shadow-2: inset 0 1px 0 rgba(255, 255, 255, .03), 0 10px 28px -14px rgba(0, 0, 0, .7);
+  --k-shadow-menu: 0 0 0 1px rgba(255, 255, 255, .07), 0 18px 44px -10px rgba(0, 0, 0, .75);
+  --k-shadow-overlay: 0 0 0 1px rgba(255, 255, 255, .08), 0 36px 90px -20px rgba(0, 0, 0, .85);
+  --k-sheen: linear-gradient(180deg, rgba(255, 255, 255, .02), rgba(255, 255, 255, 0) 120px);
+  --k-ambient: radial-gradient(900px 420px at 0% -10%, rgba(120, 34, 52, .22), transparent 65%);
+
+  --k-rail-bg: #0e0c0e;
+  --k-rail-glow: radial-gradient(260px 220px at 10% 0%, rgba(120, 34, 52, .34), transparent 75%);
+  --k-rail-line: rgba(255, 255, 255, .06);
+
+  --k-chart-1: #ef5468;
+  --k-chart-1-soft: rgba(239, 84, 104, .18);
+  --k-chart-2: #f3cd72;
+  --k-chart-grid: #29262b;
+  --k-chart-track: #222024;
+}
+
+/* Legacy names used across module markup and shared candidate CSS, mapped onto the system. */
+:root:is([data-admin-shell], [data-k-system]), :root:is([data-admin-shell], [data-k-system])[data-theme="dark"] {
+  --kerjayaku-font: var(--k-font);
+  --kerjayaku-canvas: var(--k-canvas);
+  --kerjayaku-surface: var(--k-surface);
+  --kerjayaku-subtle: var(--k-subtle);
+  --kerjayaku-ink: var(--k-ink);
+  --kerjayaku-muted: var(--k-muted);
+  --kerjayaku-border: var(--k-line);
+  --kerjayaku-border-strong: var(--k-line-strong);
+  --kerjayaku-accent: var(--k-accent-ink);
+  --kerjayaku-action: var(--k-accent);
+  --kerjayaku-gold: var(--k-gold);
+  --kerjayaku-stage-text: var(--k-rail-ink);
+  --kerjayaku-stage-muted: var(--k-rail-muted);
+  --color-canvas: var(--k-canvas);
+  --color-panel: var(--k-surface);
+  --color-subtle: var(--k-subtle);
+  --color-raised: var(--k-subtle);
+  --color-ink: var(--k-ink);
+  --color-muted: var(--k-muted);
+  --color-line: var(--k-line);
+  --color-control-line: var(--k-control-line);
+  --color-action: var(--k-accent);
+  --color-action-hover: var(--k-accent-hover);
+  --color-selected: var(--k-accent-soft);
+  --color-focus: var(--k-focus);
+  --color-scrim: var(--k-scrim);
+  --elevation-overlay: var(--k-shadow-overlay);
+  --success: var(--k-success); --success-bg: var(--k-success-soft);
+  --warn: var(--k-warning); --warn-bg: var(--k-warning-soft);
+  --danger: var(--k-danger); --danger-bg: var(--k-danger-soft);
+  --type-meta: var(--k-text-meta);
+  --type-small: var(--k-text-secondary);
+  --type-body: var(--k-text-body);
+  --type-dialog: var(--k-text-section);
+  --type-page: var(--k-text-page);
+  --weight-medium: var(--k-weight-medium);
+  --weight-strong: var(--k-weight-strong);
+  --radius-control: var(--k-radius-control);
+  --radius-panel: var(--k-radius-panel);
+  --radius-dialog: var(--k-radius-dialog);
+  --duration-quick: var(--k-quick);
+  --duration-standard: var(--k-standard);
+  --target: var(--k-target);
+  --k-chart: var(--k-chart-1);
+
+  /* Bootstrap 5.3 variables */
+  --bs-body-font-family: var(--k-font);
+  --bs-body-font-size: var(--k-text-body);
+  --bs-body-color: var(--k-ink);
+  --bs-body-bg: var(--k-canvas);
+  --bs-border-color: var(--k-line);
+  --bs-secondary-color: var(--k-muted);
+  --bs-tertiary-bg: var(--k-subtle);
+  --bs-emphasis-color: var(--k-ink);
+  --bs-link-color: var(--k-accent-ink);
+  --bs-link-hover-color: var(--k-accent-hover);
+  --bs-primary: var(--k-accent);
+  --bs-focus-ring-color: var(--k-selection);
+}
+
+/* Touch screens: 16px controls so mobile browsers do not zoom into a focused field. */
+@media (pointer: coarse) {
+  :root:is([data-admin-shell], [data-k-system]) { --k-text-body: 1rem; --k-control: 40px; --k-target: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:is([data-admin-shell], [data-k-system]) { --k-quick: 0ms; --k-standard: 0ms; --k-slow: 0ms; }
+}

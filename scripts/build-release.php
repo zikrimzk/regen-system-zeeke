@@ -41,7 +41,7 @@ $adminScripts = [
     'privacy.js', 'realtime.js', 'support-attachments.js', 'theme.js', 'ui.js',
 ];
 $adminStyles = [
-    'appearance.css', 'campaigns.css', 'interface.css', 'main.css', 'maintenance.css', 'privacy.css', 'product.css', 'support-attachments.css', 'tokens.css',
+    'appearance.css', 'campaigns.css', 'interface.css', 'k-tokens.css', 'main.css', 'maintenance.css', 'privacy.css', 'product.css', 'support-attachments.css', 'tokens.css',
 ];
 $names = [];
 $publicFingerprint = hash_init('sha256');
@@ -185,12 +185,12 @@ $zip->addFromString('release.json', json_encode([
 $required = [
     'index.php', '.htaccess', '_app/.htaccess', '_app/bootstrap.php', '_app/vendor/autoload.php', '_app/database/schema.sql',
     '_app/src/DeploymentSurface.php', '_app/src/CampaignService.php', '_app/src/HitPay.php', '_app/src/PaymentOrders.php',
-    'js/campaigns.js', 'css/campaigns.css', 'js/realtime.js', 'js/ui.js', 'js/support-attachments.js',
+    'js/campaigns.js', 'css/campaigns.css', 'css/k-tokens.css', 'js/realtime.js', 'js/ui.js', 'js/support-attachments.js',
 ];
 if ($surface !== 'candidate') array_push($required,
     '_app/views/admin.html', '_app/views/admin-login.html', 'js/admin.js',
     'js/admin-kit.js', 'js/admin-settings.js', 'js/admin-account.js', 'js/admin-sales.js', 'admin-ui/kerjayaku-login.css',
-    'admin-ui/bootstrap.min.css', 'admin-ui/kerjayaku-tokens.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js', 'admin-ui/kerjayaku-overview.css', 'js/admin-shell-ui.js',
+    'admin-ui/bootstrap.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js', 'admin-ui/kerjayaku-overview.css', 'js/admin-shell-ui.js',
     'admin-ui/kerjayaku-components.css', 'js/admin-access.js', 'js/admin-activity.js', 'js/admin-users.js', 'js/admin-pricing.js', 'js/admin-promotions.js', 'js/admin-email.js', 'js/admin-product.js', 'js/admin-care.js', 'js/admin-reports.js', '_app/jobs/admin-reset-two-factor.php');
 if ($surface !== 'admin') array_push($required,
     '_app/jobs/process-notifications.php', '_app/views/landing.html', '_app/views/support.html', '_app/views/feedback.html',
