@@ -179,6 +179,11 @@
 /* Filter bar */
 .k-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: var(--space-3) var(--space-4); align-items: end; }
 .k-filter-search { grid-column: span 2; }
+@media (min-width: 1400px) {
+  /* Search plus three dropdowns on one row; columns fit the longest option in English and Malay. */
+  .k-filter-grid.is-compact { grid-template-columns: minmax(12rem, 1.2fr) repeat(3, minmax(14rem, 1fr)); }
+  .k-filter-grid.is-compact .k-filter-search { grid-column: auto; }
+}
 .k-filter-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-4); }
 .k-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .k-chip { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--kerjayaku-border); border-radius: 999px; background: var(--kerjayaku-surface); color: var(--kerjayaku-ink); font-size: var(--type-small); white-space: nowrap; cursor: pointer; }
@@ -217,6 +222,52 @@
   .k-filter-search { grid-column: 1 / -1; }
 }
 @media (max-width: 599.98px) { .k-filter-grid { grid-template-columns: 1fr; } }
+
+/* Toolbar above a list: view picker on the left, actions on the right */
+.k-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-4); }
+.k-segment-select { min-width: min(20rem, 100%); }
+.k-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-4); border-block-start: 1px solid var(--kerjayaku-border); }
+.k-tag { display: inline-flex; align-items: center; padding: 1px var(--space-2); border-radius: 999px; background: var(--kerjayaku-subtle); color: var(--kerjayaku-ink); font-size: var(--type-meta); line-height: 1.6; white-space: nowrap; }
+.k-tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.k-inline-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.k-inline-list li { padding: var(--space-1) var(--space-3); border: 1px solid var(--kerjayaku-border); border-radius: var(--radius-control); font-size: var(--type-small); }
+
+.k-more-filters { margin-block-start: var(--space-3); }
+.k-more-filters > summary { display: inline-flex; align-items: center; min-height: var(--target); color: var(--kerjayaku-accent); font-size: var(--type-small); font-weight: var(--weight-medium); cursor: pointer; }
+.k-more-filters > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+.k-more-filters[open] > summary { margin-block-end: var(--space-2); }
+.k-inline-field { display: flex; align-items: center; gap: var(--space-2); }
+.k-inline-field .form-label { margin: 0; white-space: nowrap; }
+.k-inline-field .form-select { width: auto; min-width: 11rem; }
+
+/* User profile */
+.k-back { margin: 0 0 var(--space-3); }
+.k-profile-head .card-body { display: grid; gap: var(--space-4); }
+.k-profile-id { display: flex; align-items: flex-start; gap: var(--space-4); min-width: 0; }
+.k-profile-id p { margin: 0 0 var(--space-1); }
+.k-profile-email { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.k-profile-actions .k-danger-action { margin-inline-start: auto; }
+.k-admin .btn-secondary.k-danger-action { color: var(--kerjayaku-accent) !important; }
+.k-avatar-lg { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--color-selected); color: var(--kerjayaku-accent); font-size: 1.25rem; font-weight: var(--weight-strong); text-transform: uppercase; }
+.k-tabs { display: flex; gap: var(--space-1); margin-block-end: var(--space-4); overflow-x: auto; border-block-end: 1px solid var(--kerjayaku-border); scrollbar-width: none; }
+.k-tabs [role="tab"] { flex: none; min-height: var(--target); padding: 0 var(--space-4); border: 0; border-block-end: 2px solid transparent; background: none; color: var(--kerjayaku-muted); font-size: var(--type-small); font-weight: var(--weight-medium); white-space: nowrap; cursor: pointer; }
+.k-tabs [role="tab"][aria-selected="true"] { border-block-end-color: var(--kerjayaku-accent); color: var(--kerjayaku-ink); font-weight: var(--weight-strong); }
+.k-tabs [role="tab"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.k-tabpanel:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-panel); }
+.k-count-pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-inline-start: 4px; padding: 0 6px; border-radius: 999px; background: var(--kerjayaku-subtle); color: var(--kerjayaku-ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+.k-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 var(--space-5); }
+.k-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--space-3); margin: 0; }
+.k-stat { padding: var(--space-3); border-radius: var(--radius-control); background: var(--kerjayaku-subtle); }
+.k-stat dt { color: var(--kerjayaku-muted); font-size: var(--type-small); font-weight: var(--weight-medium); }
+.k-stat dd { margin: 2px 0 0; font-size: 1.375rem; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.k-stat dd .k-row-link { font-size: inherit; font-weight: inherit; }
+.k-note { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--kerjayaku-border); border-radius: var(--radius-control); }
+.k-note + .k-note { margin-block-start: var(--space-3); }
+.k-note.is-pinned { border-color: color-mix(in srgb, var(--kerjayaku-gold) 70%, var(--kerjayaku-border)); background: color-mix(in srgb, var(--kerjayaku-gold) 12%, var(--kerjayaku-surface)); }
+.k-note p { margin: 0 0 var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.k-note footer { font-size: var(--type-small); }
+.k-legacy-panel:empty { display: none; }
+.k-legacy-panel { margin-block-end: var(--space-5); }
 
 /* Sign-in code step on the admin login page */
 .admin-login-help { margin: 0 0 var(--space-3); color: var(--kerjayaku-stage-muted, #dfcbd0); font-size: var(--type-small); }

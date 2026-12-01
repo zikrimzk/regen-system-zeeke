@@ -2,12 +2,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   let csrf = '';
   try { csrf = sessionStorage.getItem('regen_admin_csrf') || ''; } catch {}
   let currentAdmin = null;
-  let users = [];
   let activeView = 'overview';
   let pendingInitialView = null;
-  let userPage = 1;
-  let userStatus = '', userVerification = '', userListRequest = 0;
-  let userSearch = '';
   let confirmAction = null;
   let allowedModules = [];
   let capabilities = [];
@@ -17,8 +13,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const pendingReads = new Map();
 
   const root = document.getElementById('admin-view');
-  const drawer = document.getElementById('admin-drawer');
-  const drawerForm = document.getElementById('admin-drawer-form');
   const confirmDialog = document.getElementById('admin-confirm');
   const confirmForm = document.getElementById('admin-confirm-form');
   const toastRegion = document.getElementById('admin-toast-region');
@@ -224,31 +218,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  function openDrawer({ mode, id = '', eyebrow, title, body, saveLabel = 'Save changes', danger = false }) {
-    document.getElementById('drawer-save').hidden=false;
-    drawer.dataset.mode = mode;
-    drawer.dataset.id = id;
-    document.getElementById('drawer-eyebrow').textContent = eyebrow;
-    document.getElementById('drawer-title').textContent = title;
-    document.getElementById('drawer-error').textContent = '';
-    document.getElementById('drawer-body').classList.remove('loading-user');
-    document.getElementById('drawer-body').innerHTML = body;
-    const save = document.getElementById('drawer-save');
-    save.textContent = saveLabel;
-    save.classList.toggle('btn-danger', danger);
-    save.classList.toggle('btn-primary', !danger);
-    drawer.showModal();
-    if (mode === 'user') document.getElementById('drawer-title').focus({preventScroll:true});
-    else drawer.querySelector('input:not([disabled]),select,textarea')?.focus();
-  }
-  function closeDrawer(force = false) {
-    if (force !== true && document.getElementById('drawer-save').disabled) return;
-    if (drawer.open) drawer.close();
-    drawer.dataset.mode = '';
-    drawer.dataset.id = '';
-    drawerForm.reset();
-  }
-
   function openConfirmation({ title, message, submitLabel = 'Confirm', type = 'danger', phrase = '', extra = '', onConfirm }) {
     confirmAction = onConfirm;
     document.getElementById('confirm-title').textContent = title;
@@ -300,88 +269,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       </section>`);
     root.querySelectorAll('[data-open-view]').forEach(button => {button.hidden=!hasView(button.dataset.openView);button.addEventListener('click', () => show(button.dataset.openView));});
     stamp();
-  }
-
-  async function userList(search = userSearch, page = userPage, focusId = '') {
-    userSearch = String(search || '').trim();
-    userPage = Math.max(1, Number(page) || 1);
-    const request = ++userListRequest;
-    const filters = new URLSearchParams({search:userSearch, page:userPage, status:userStatus, verification:userVerification});
-    const response = await api('/api/admin/users?' + filters);
-    if (request !== userListRequest || response.viewGeneration !== viewGeneration || activeView !== "users") return;
-    if (!response.success) return fail(response.message);
-    users = response.items || [];
-    const total = Number(response.total || 0);
-    const pages = Math.max(1, Math.ceil(total / 25));
-    if (userPage > pages) return userList(userSearch, pages);
-    const label = key => safe(ReGenText.get('admin.'+key));
-    const options = (list, value) => list.map(([key, message]) =>
-      `<option value="${key}"${value===key?' selected':''}>${label(message)}</option>`).join('');
-    const writable = capabilities.includes('users.manage');
-    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>Registered accounts</h2><p>Find accounts and manage access, devices, packages and AI allowance.</p></div><div class="panel-title-actions">${writable?'<button type="button" class="btn btn-primary btn-small" id="new-user">Add user</button>':''}</div></div>
-      <form method="post" class="admin-toolbar admin-user-filters" id="user-search-form">
-        <label class="admin-field">${label('userSearch')}<input class="admin-search" id="user-search" type="search" value="${safe(userSearch)}"></label>
-        <label class="admin-field">${label('userAccessFilter')}<select id="user-status-filter">${options([['','userAnyStatus'],['active','userActive'],['suspended','userSuspended'],['disabled','userDisabled']],userStatus)}</select></label>
-        <label class="admin-field">${label('userVerification')}<select id="user-verification-filter">${options([['','userAnyVerification'],['verified','userVerified'],['unverified','userUnverified']],userVerification)}</select></label>
-        <div class="admin-filter-actions"><button class="btn btn-secondary" type="submit" id="user-filter-apply">${label('userApplyFilters')}</button>
-          ${userSearch||userStatus||userVerification?`<button class="btn btn-secondary" type="button" id="user-search-clear">${label('userClearFilters')}</button>`:''}</div>
-        <span class="admin-result-count" role="status">${total.toLocaleString()} account${total === 1 ? '' : 's'}</span>
-      </form>
-      <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Verification</th><th>Access</th><th>Google</th><th>AI usage</th><th>Created</th><th></th></tr></thead><tbody>${users.length ? users.map(user => `<tr><td><strong>${safe(user.first_name)} ${safe(user.last_name)}</strong><small>${safe(user.email)}</small></td><td>${user.email_verified_at ? status('verified') : status('unverified')}</td><td>${status(user.account_status)}</td><td>${Number(user.google_linked) ? status('linked') : '<span class="status-pill is-neutral">not linked</span>'}</td><td>${Number(user.ai_used || 0)} / ${user.ai_token_limit !== null ? Number(user.ai_token_limit) : 'default'}</td><td>${safe(formatDate(user.created_at))}</td><td><button type="button" class="table-action edit-user" data-id="${user.id}">Manage</button></td></tr>`).join('') : '<tr><td colspan="7">No accounts match this search.</td></tr>'}</tbody></table></div>
-      <div class="admin-pagination"><button type="button" class="btn btn-secondary btn-small" id="users-prev" ${userPage <= 1 ? 'disabled' : ''}>Previous</button><span>Page ${userPage} of ${pages}</span><button type="button" class="btn btn-secondary btn-small" id="users-next" ${userPage >= pages ? 'disabled' : ''}>Next</button></div></section>`;
-    document.getElementById('user-search-form').addEventListener('submit', event => {
-      event.preventDefault();
-      userStatus = document.getElementById('user-status-filter').value;
-      userVerification = document.getElementById('user-verification-filter').value;
-      userList(document.getElementById('user-search').value, 1, 'user-filter-apply');
-    });
-    document.getElementById('user-search-clear')?.addEventListener('click', () => {
-      userStatus = userVerification = '';
-      userList('', 1, 'user-search');
-    });
-    document.getElementById('users-prev').addEventListener('click', () => userList(userSearch, userPage - 1));
-    document.getElementById('users-next').addEventListener('click', () => userList(userSearch, userPage + 1));
-    document.getElementById('new-user')?.addEventListener('click', newUser);
-    document.querySelectorAll('.edit-user').forEach(button => button.addEventListener('click', () => editUser(Number(button.dataset.id))));
-    stamp();
-    if (focusId) document.getElementById(focusId)?.focus({preventScroll:true});
-  }
-
-  function editUser(id) {
-    const user = users.find(item => Number(item.id) === id);
-    if (!user) return;
-    const body = `<div class="drawer-summary"><span class="drawer-summary-avatar">${safe(initials(user.first_name, user.last_name))}</span><div><strong>${safe(user.first_name)} ${safe(user.last_name)}</strong><span>${safe(user.email)}</span></div>${status(user.account_status)}</div>
-      <p class="admin-section-label">Account details</p><div class="admin-form-grid"><label class="admin-field">First name<input id="edit-first" maxlength="100" value="${safe(user.first_name)}" required></label><label class="admin-field">Last name<input id="edit-last" maxlength="100" value="${safe(user.last_name)}" required></label><label class="admin-field is-wide">Email<input value="${safe(user.email)}" disabled><small>Email changes require user verification and are managed from the user profile.</small></label><label class="admin-field">Phone<input id="edit-phone" maxlength="30" value="${safe(user.phone)}"></label><label class="admin-field">Account access<select id="edit-status"><option value="active">Active</option><option value="suspended">Suspended</option><option value="disabled">Disabled</option></select></label><label class="admin-field is-wide">AI allowance override<input id="edit-limit" type="number" min="0" max="1000" value="${safe(user.ai_token_limit)}" placeholder="Use system default"><small>Leave blank for the system allowance. Set 0 to block AI for this account.</small></label></div>
-      <section class="drawer-section"><h3>Account operations</h3><p>These actions take effect immediately and are recorded in the activity log.</p><div class="drawer-operation-grid"><button type="button" class="drawer-operation" id="reset-quota"><strong>Reset AI usage</strong><span>Clear the current allowance window for this user.</span></button><button type="button" class="drawer-operation" id="revoke-user-sessions"><strong>Sign out all devices</strong><span>Revoke every active session for this user.</span></button></div></section>`;
-    openDrawer({ mode: 'user', id, eyebrow: 'User account', title: 'Manage account', body, saveLabel: 'Save account' });
-    document.getElementById('drawer-body').classList.add('loading-user');
-    document.getElementById('edit-status').value = user.account_status;
-    document.getElementById('reset-quota').addEventListener('click', () => openConfirmation({
-      title: 'Reset AI usage?', message: `The current AI usage window for ${user.first_name} ${user.last_name} will be cleared.`, submitLabel: 'Reset usage', type: 'standard',
-      onConfirm: async () => {
-        const response = await api(`/api/admin/users/${id}/reset-quota`, { method: 'POST', body: '{}' });
-        if (!response.success) throw new Error(response.message || 'AI usage could not be reset.');
-        toast('AI usage reset', 'The user can use their full allowance again.');
-      },
-    }));
-    document.getElementById('revoke-user-sessions').addEventListener('click', () => openConfirmation({
-      title: 'Sign out all devices?', message: `${user.first_name} ${user.last_name} will need to sign in again on every device.`, submitLabel: 'Sign out devices',
-      onConfirm: async () => {
-        const response = await api(`/api/admin/users/${id}/revoke-sessions`, { method: 'POST', body: '{}' });
-        if (!response.success) throw new Error(response.message || 'Sessions could not be revoked.');
-        toast('Sessions revoked', `${Number(response.sessionsRevoked || 0)} active session(s) were signed out.`);
-        document.getElementById('revoke-user-sessions')?.dispatchEvent(new Event('admin:sessions-revoked'));
-      },
-    }));
-    if(!capabilities.includes('users.manage')){document.querySelectorAll('#drawer-body input,#drawer-body select,#drawer-body [id=reset-quota],#drawer-body [id=revoke-user-sessions]').forEach(element=>element.disabled=true);document.getElementById('drawer-save').hidden=true;}else document.getElementById('drawer-save').hidden=false;
-    modules.enhanceUser(user).finally(()=>{const host=document.getElementById('drawer-body');if(drawer.dataset.id!==String(id))return;host.classList.remove('loading-user');if(drawer.open&&document.activeElement.id==='drawer-title')host.querySelector('[role=tab][aria-selected=true]')?.focus();});
-  }
-
-  function newUser() {
-    openDrawer({
-      mode: 'user-create', eyebrow: 'New user account', title: 'Add user', saveLabel: 'Create and send verification',
-      body: `<div class="admin-note">The account starts as unverified. A verification email is sent immediately, and the user must verify the address before signing in.</div><div class="drawer-section"><p class="admin-section-label">User details</p><div class="admin-form-grid"><label class="admin-field">First name<input id="create-user-first" maxlength="100" autocomplete="off" required></label><label class="admin-field">Last name<input id="create-user-last" maxlength="100" autocomplete="off" required></label><label class="admin-field is-wide">Email<input id="create-user-email" type="email" maxlength="200" autocomplete="off" required></label><label class="admin-field">Phone<input id="create-user-phone" maxlength="30" autocomplete="off"></label><label class="admin-field">Temporary password<input id="create-user-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required><small>Share this separately through a secure channel.</small></label><label class="admin-field is-wide">Confirm temporary password<input id="create-user-confirm" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label></div></div>`,
-    });
   }
 
   async function aiControls() {
@@ -735,7 +622,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       nav.append(button);
     }
   }
-  const locationView = () => { const match = location.pathname.match(/^\/admin\/([a-z]+)$/); return match ? match[1] : new URL(location.href).searchParams.get('view'); };
+  const locationView = () => { const match = location.pathname.match(/^\/admin\/([a-z]+)(?:\/[1-9][0-9]*)?$/); return match ? match[1] : new URL(location.href).searchParams.get('view'); };
   async function show(view, remember = false) {
     if (!currentAdmin) { pendingInitialView = view; return; }
     if (Number(currentAdmin.must_change_password)) return;
@@ -746,8 +633,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (!hasView(view)) view = allowedModules.find(hasView) || 'pending';
     // Keep the address bar on the module actually shown, so reload and sharing open the same page.
-    if (view !== 'pending' && view !== locationView()) {
-      history[remember ? 'pushState' : 'replaceState'](null, '', '/admin/' + encodeURIComponent(view));
+    // Navigation (remember) always lands on the module's main page, even from a detail page such as a user profile.
+    if (view !== 'pending') {
+      const target = '/admin/' + encodeURIComponent(view);
+      if (remember && location.pathname !== target) history.pushState(null, '', target);
+      else if (!remember && view !== locationView()) history.replaceState(null, '', target);
     }
     viewGeneration++;
     window.scrollTo({top:0,behavior:'instant'});
@@ -767,7 +657,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
     if (view === 'pending') { setHeading('pending'); root.innerHTML = '<section class="admin-panel control-empty"><h2>Your account is ready</h2><p>A super administrator needs to assign your module access. You can change your password or sign out using the navigation.</p></section>'; return; }
     if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
-    const builtIn={overview,users:userList,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,operations};
+    const builtIn={overview,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,operations};
     const render=modules.views[view]||builtIn[view];
     if(typeof render!=='function')return fail('This administration module could not load. Reload to retrieve the current application files.',true);
     await render();
@@ -777,39 +667,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(generation===viewGeneration)fail('This page could not be displayed. Try again, or reload administration if the problem continues.');
     }
   }
-
-  drawerForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = document.getElementById('drawer-save');
-    if (button.hidden || button.disabled) return;
-    if (!drawerForm.checkValidity()) return drawerForm.reportValidity();
-    const error = document.getElementById('drawer-error');
-    error.textContent = '';
-    const mode = drawer.dataset.mode;
-    setBusy(button, true, ['admin', 'user-create'].includes(mode) ? 'Creating' : 'Saving');
-    let result;
-    if (mode === 'user') {
-      result = await api(`/api/admin/users/${drawer.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ firstName: document.getElementById('edit-first').value, lastName: document.getElementById('edit-last').value, phone: document.getElementById('edit-phone').value, status: document.getElementById('edit-status').value, aiTokenLimit: document.getElementById('edit-limit').value === '' ? null : Number(document.getElementById('edit-limit').value), version: users.find(user=>Number(user.id)===Number(drawer.dataset.id))?.version }) });
-    } else if (mode === 'user-create') {
-      const password = document.getElementById('create-user-password').value;
-      if (password !== document.getElementById('create-user-confirm').value) {
-        setBusy(button, false);
-        error.textContent = 'Enter the same temporary password in both fields.';
-        return;
-      }
-      result = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ firstName: document.getElementById('create-user-first').value, lastName: document.getElementById('create-user-last').value, email: document.getElementById('create-user-email').value, phone: document.getElementById('create-user-phone').value, password }) });
-    } else {
-      result = await api('/api/admin/admins', { method: 'POST', body: JSON.stringify({ firstName: document.getElementById('new-first').value, lastName: document.getElementById('new-last').value, email: document.getElementById('new-email').value, password: document.getElementById('new-password').value, role: document.getElementById('new-role').value }) });
-    }
-    setBusy(button, false);
-    if (!result.success) {
-      error.textContent = result.message || 'Check the form and try again.';
-      return;
-    }
-    closeDrawer(true);
-    toast(mode === 'admin' ? 'Administrator created' : mode === 'user-create' ? 'User created' : 'Account updated', mode === 'admin' ? 'First sign-in will require a password change.' : mode === 'user-create' ? result.message : 'The new account settings apply immediately.', result.deliveryAccepted === false ? 'warning' : 'success', 7000);
-    show(mode === 'admin' ? 'admins' : 'users');
-  });
 
   confirmForm.addEventListener('submit', async event => {
     event.preventDefault();
@@ -834,13 +691,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  document.getElementById('drawer-close').addEventListener('click', closeDrawer);
-  document.getElementById('drawer-cancel').addEventListener('click', closeDrawer);
   document.getElementById('confirm-close').addEventListener('click', closeConfirmation);
   document.getElementById('confirm-cancel').addEventListener('click', closeConfirmation);
-  drawer.addEventListener('cancel', event => { event.preventDefault(); closeDrawer(); });
   confirmDialog.addEventListener('cancel', event => { event.preventDefault(); closeConfirmation(); });
-  drawer.addEventListener('click', event => { if (event.target === drawer) closeDrawer(); });
   confirmDialog.addEventListener('click', event => { if (event.target === confirmDialog) closeConfirmation(); });
   const railToggle = document.getElementById('admin-nav-collapse');
   function setCompactRail(collapsed) {
@@ -990,6 +843,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     access = window.ReGenAdminAccess({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin});
     Object.assign(modules.views, access.views);
+    Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
@@ -1020,7 +874,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     syncModuleNavigation();
     if (!hasView(activeView) && activeView !== 'pending') show(locationView());
     if(!capabilities.includes('templates.resumes'))document.querySelectorAll('.private-resume-dialog,.template-usage-dialog').forEach(dialog=>dialog.close());
-    if(!allowedModules.includes('users')&&drawer.open)closeDrawer();
     syncReadOnly();
   }
   async function applyLiveChange(event){
@@ -1037,7 +890,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const notice=document.createElement('div');notice.className='live-update-note';notice.innerHTML='<p>New data is available. Your unsaved changes are still here.</p><button class="btn btn-secondary" type="button">Review latest data</button>';
       notice.querySelector('button').onclick=()=>openConfirmation({title:'Review the latest data?',message:'Unsaved changes on this page will be replaced by the current server values.',submitLabel:'Review latest',type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
     }
-    const builtIn={overview,users:userList,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,operations};
+    const builtIn={overview,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,operations};
     await(modules.views[activeView]||builtIn[activeView])?.();
     window.ReGenAdminCharts.paginateTables(root);
   }

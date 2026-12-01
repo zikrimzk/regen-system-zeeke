@@ -18,6 +18,11 @@ final class AdminRoutes
         ['/analytics', 'GET', ['analytics.view']],
         ['/users|/users/\d+(?:/sessions|/bonus|/packages)?', 'GET', ['users.view']],
         ['/users/\d+/export', 'GET POST', ['users.export']],
+        ['/users/directory(?:/meta)?|/users/\d+/profile|/segments', 'GET', ['users.view']],
+        ['/users/export', 'GET', ['users.view', 'users.export']],
+        ['/users/\d+/tags|/users/\d+/notes/\d+|/segments/\d+', 'PUT', ['users.view', 'users.manage']],
+        ['/users/\d+/notes|/segments', 'POST', ['users.view', 'users.manage']],
+        ['/users/\d+/notes/\d+|/segments/\d+', 'DELETE', ['users.view', 'users.manage']],
         ['/users|/users/\d+/(?:verification|password-reset|delete|revoke-sessions|reset-quota)', 'POST', ['users.manage']],
         ['/users/\d+/sessions/\d+/revoke', 'POST', ['users.manage']],
         ['/users/\d+', 'PATCH', ['users.manage']],
@@ -89,7 +94,7 @@ final class AdminRoutes
         ['/store/packages(?:/\d+/grant)?|/users/\d+/packages(?:/\d+/(?:adjust|replace|revoke))?', 'POST'],
         ['/maintenance|/settings/(?:system|bootstrap-access)|/email/config|/audit/retention', 'PUT'],
         ['/users/\d+/(?:export|delete)|/operations/revoke-all-sessions|/recovery/\d+/restore|/notifications/campaigns', 'POST'],
-        ['/audit/export|/reports/export|/feedback/export', 'GET'],
+        ['/audit/export|/reports/export|/feedback/export|/users/export', 'GET'],
     ];
     public const STEP_UP_SECONDS = 600;
 

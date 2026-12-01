@@ -97,6 +97,14 @@ final class ActivityCatalogue
         'admin.documents_restored' => ['users', 'success', '{actor} restored documents for {target}', '{actor} memulihkan dokumen untuk {target}'],
         'admin.recovery_created' => ['users', 'success', '{actor} created a recovery point for {target}', '{actor} mencipta titik pemulihan untuk {target}'],
         'admin.recovery_inspected' => ['users', 'success', '{actor} opened recovery point {target}', '{actor} membuka titik pemulihan {target}'],
+        'admin.user_tags_updated' => ['users', 'success', '{actor} changed the tags of {target}', '{actor} mengubah tag {target}'],
+        'admin.user_note_added' => ['users', 'success', '{actor} added a note to {target}', '{actor} menambah nota pada {target}'],
+        'admin.user_note_updated' => ['users', 'success', '{actor} edited a note on {target}', '{actor} menyunting nota pada {target}'],
+        'admin.user_note_deleted' => ['users', 'success', '{actor} removed a note from {target}', '{actor} membuang nota daripada {target}'],
+        'admin.segment_created' => ['users', 'success', '{actor} created segment {target}', '{actor} mencipta segmen {target}'],
+        'admin.segment_updated' => ['users', 'success', '{actor} changed segment {target}', '{actor} mengubah segmen {target}'],
+        'admin.segment_deleted' => ['users', 'success', '{actor} deleted segment {target}', '{actor} memadam segmen {target}'],
+        'admin.users_exported' => ['reports', 'success', '{actor} exported a list of users', '{actor} mengeksport senarai pengguna'],
         'admin.resume_viewed' => ['users', 'success', '{actor} opened a private resume ({target})', '{actor} membuka resume peribadi ({target})'],
 
         // Documents and templates

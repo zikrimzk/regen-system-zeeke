@@ -62,6 +62,8 @@ final class Routes
         if (preg_match('#^/admin/([a-z]{2,20})$#D', $path, $match) && in_array($match[1], Navigation::adminViews(), true)) {
             return ['admin.html', 'admin'];
         }
+        // Detail pages inside a module, for example one user's profile.
+        if (preg_match('#^/admin/users/[1-9][0-9]{0,9}$#D', $path)) return ['admin.html', 'admin'];
         return null;
     }
 

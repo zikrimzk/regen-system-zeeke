@@ -49,12 +49,13 @@ trait AdminActions
         if (!$this->users->findById($userId)) Http::json(['success'=>false, 'message'=>'Account not found.'],404);
         $policy = new MochiPolicy($this->db);
         if ($method === 'PUT') {
+            $previous = $policy->account($userId);
             try {
                 $account = $policy->saveAccount($userId, Http::jsonBody(), Session::adminId());
             } catch (\DomainException $error) {
                 Http::json(['success'=>false, 'message'=>$error->getMessage()],422);
             }
-            $this->audit->log('admin.mochi_account_updated', 'user', $userId, $account);
+            $this->audit->log('admin.mochi_account_updated', 'user', $userId, ['before' => $previous, 'after' => $account]);
             (new \ReGen\RealtimeEvents($this->db))->publish('features', 'user', $userId);
         } else {
             $account = $policy->account($userId);

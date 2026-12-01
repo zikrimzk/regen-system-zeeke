@@ -42,7 +42,8 @@ foreach (\ReGen\Navigation::adminViews() as $view) {
     $check(Routes::adminViewRedirect('/admin', '/admin?view=' . $view) === '/admin/' . $view, 'Old admin view link does not redirect: ' . $view);
 }
 $check(Routes::page('/admin/login') === ['admin-login.html', 'admin-auth'], 'Admin sign-in must stay a public auth page.');
-foreach (['/admin/unknown', '/admin/users/1', '/admin/Users', '/admin/'] as $path) $check(Routes::page($path) === null, 'Unexpected admin page: ' . $path);
+foreach (['/admin/unknown', '/admin/users/0', '/admin/users/01', '/admin/users/1/x', '/admin/roles/1', '/admin/Users', '/admin/'] as $path) $check(Routes::page($path) === null, 'Unexpected admin page: ' . $path);
+$check(Routes::page('/admin/users/42') === ['admin.html', 'admin'] && Routes::privateResponse('/admin/users/42') && !Routes::maintenanceBlocks('/admin/users/42', 'GET'), 'User profile page is a private admin page.');
 $check(Routes::adminViewRedirect('/admin', '/admin?view=../login') === null && Routes::adminViewRedirect('/admin', '/admin?view[]=users') === null, 'Admin view redirect must use the allowlist.');
 $check(Routes::returnTarget('/admin/users') === null, 'Admin pages must not be candidate return targets.');
 foreach (['//example.invalid', '/\example.invalid', 'https://example.invalid/builder', '/%2fbuilder',

@@ -155,7 +155,7 @@ final class ActivityLog
     /** Adds names, sentences, module and outcome to raw rows. Names are fetched in one query per kind. */
     private function present(array $rows): array
     {
-        $ids = ['admin' => [], 'user' => [], 'admin_role' => [], 'token_package' => [], 'campaign' => []];
+        $ids = ['admin' => [], 'user' => [], 'admin_role' => [], 'token_package' => [], 'campaign' => [], 'user_segment' => []];
         foreach ($rows as $row) {
             if (isset($ids[$row['actor_type']]) && $row['actor_id']) $ids[$row['actor_type']][] = (int) $row['actor_id'];
             $targetKind = ($row['target_type'] ?? '') === 'admin_account' ? 'admin' : ($row['target_type'] ?? '');
@@ -163,7 +163,7 @@ final class ActivityLog
         }
         $names = [];
         foreach (['admin' => "SELECT id, CONCAT(first_name, ' ', last_name) FROM admins", 'user' => "SELECT id, CONCAT(first_name, ' ', last_name) FROM users",
-                     'admin_role' => 'SELECT id, name FROM admin_roles', 'token_package' => 'SELECT id, name FROM token_packages', 'campaign' => 'SELECT id, title FROM campaigns'] as $kind => $sql) {
+                     'admin_role' => 'SELECT id, name FROM admin_roles', 'token_package' => 'SELECT id, name FROM token_packages', 'campaign' => 'SELECT id, title FROM campaigns', 'user_segment' => 'SELECT id, name FROM user_segments'] as $kind => $sql) {
             $list = array_values(array_unique($ids[$kind]));
             if (!$list) continue;
             try {
@@ -222,6 +222,7 @@ final class ActivityLog
             'admin_role' => $named ?? ($metadata['name'] ?? null) ?? ($ms ? 'peranan #' : 'role #') . $id,
             'token_package' => $named ?? ($ms ? 'pakej #' : 'package #') . $id,
             'campaign' => $named ? '“' . $named . '”' : '#' . $id,
+            'user_segment' => $named ?? ($metadata['name'] ?? null) ?? ($ms ? 'segmen #' : 'segment #') . $id,
             'ticket', 'support_ticket' => ($ms ? 'tiket #' : 'ticket #') . $id,
             'feedback' => ($ms ? 'maklum balas #' : 'feedback #') . $id,
             'incident' => ($ms ? 'insiden #' : 'incident #') . $id,
