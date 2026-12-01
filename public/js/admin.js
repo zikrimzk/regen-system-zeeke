@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let latestAlertId = null;
   let viewGeneration = 0;
   let access = null;
+  let shellUI = null;
   const pendingReads = new Map();
 
   const root = document.getElementById('admin-view');
@@ -51,6 +52,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     health: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     recovery: '<path d="M3 4v6h6M3 10a9 9 0 1 1 1 8M12 7v5l3 2"/>',
     logout: '<path d="M10 17l5-5-5-5M15 12H3M21 3v18"/>',
+    mochi: '<path d="M5 9.5C5 6 8 4 12 4s7 2 7 5.5V13a6 6 0 0 1-6 6h-1.5L7 21v-2.6A6 6 0 0 1 5 13Z"/><path d="M9.5 11.5h.01M14.5 11.5h.01M10 14.5c1.2.9 2.8.9 4 0"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
+    moon: '<path d="M20.7 13A9 9 0 0 1 11 3.3 9 9 0 1 0 20.7 13Z"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    collapse: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v15"/>',
   };
   const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name] || iconPaths.system}</svg>`;
 
@@ -177,9 +184,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('view-title').textContent = title;
     document.getElementById('view-description').textContent = ReGenText.locale === 'en-MY' ? description : '';
     document.getElementById('admin-breadcrumb-current').textContent = title;
+    document.getElementById('admin-breadcrumb-section').textContent = sectionLabel(view);
+    document.body.classList.toggle('is-overview', view === 'overview');
+    document.title = `${title} · ${ReGenText.get('admin.brand', 'Administration')} | Kerjayaku`;
+  }
+  // Breadcrumb context: the section a page belongs to (for example Pricing), or its navigation group (for example People).
+  function sectionLabel(view) {
+    const group = groupFor(view);
+    if (group) return navigation[group].label;
+    const link = document.querySelector(`#k-nav [data-view="${CSS.escape(view)}"]`);
+    return link?.closest('.k-nav-group')?.querySelector('.k-nav-heading')?.textContent || ReGenText.get('admin.brand', 'Administration');
   }
   function stamp() {
-    document.getElementById('last-refresh').textContent = `Updated ${new Date().toLocaleTimeString(ReGenText.locale, {timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit'})}`;
+    const time = new Date().toLocaleTimeString(ReGenText.locale, {timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit'});
+    document.getElementById('last-refresh').textContent = ReGenText.get('shell.updated', 'Updated {time}').replace('{time}', time);
   }
   function initials(first, last) {
     return `${String(first || '').charAt(0)}${String(last || '').charAt(0)}`.toUpperCase() || 'U';
@@ -289,14 +307,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const hasView = view => ownViews.includes(view)
     || (view === 'admins' ? currentAdmin?.role === 'super_admin' : allowedModules.includes(adminLinks.get(view)?.module));
   const allowedMembers = group => Object.keys(navigation[group]?.members ?? {}).filter(hasView);
+  // Only destinations this administrator may open are shown; the server still checks every request.
   function syncModuleNavigation() {
-    document.querySelectorAll('#k-nav [data-view]').forEach(button => {
-      const view = button.dataset.view;
-      const grouped = Object.keys(navigation[view].members).length > 0;
-      button.hidden = grouped ? !allowedMembers(view).length : !hasView(view);
-    });
+    document.querySelectorAll('#k-nav [data-view]').forEach(link => { link.hidden = !hasView(link.dataset.view); });
+    document.querySelectorAll('#k-nav [data-parent]').forEach(item => { item.hidden = !allowedMembers(item.dataset.parent).length; });
     document.querySelectorAll('.k-nav-group').forEach(group => {
-      group.hidden = !group.querySelector('[data-view]:not([hidden])');
+      group.hidden = !group.querySelector('.k-nav-link[data-view]:not([hidden]), [data-parent]:not([hidden])');
+    });
+  }
+  function setSectionOpen(section, open) {
+    const button = document.querySelector(`#k-nav [data-section="${CSS.escape(section)}"]`);
+    if (button) button.setAttribute('aria-expanded', String(open));
+  }
+  function markNavigation(view) {
+    const group = groupFor(view);
+    document.querySelectorAll('#k-nav [data-view]').forEach(link => {
+      if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    // Only the current section stays open after navigation, so the rail stays short and scannable.
+    document.querySelectorAll('#k-nav [data-parent]').forEach(item => {
+      item.classList.toggle('is-current', item.dataset.parent === group);
+      setSectionOpen(item.dataset.parent, item.dataset.parent === group);
     });
   }
   function renderSubnav(view) {
@@ -338,12 +370,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeView = view;
     if (view === 'pending') headings.pending = ['Access pending', 'Administrator account', 'Your module permissions have not been assigned yet.'];
     setHeading(view);
-    document.querySelectorAll('#k-nav [data-view]').forEach(button => {
-      const selected = button.dataset.view === (groupFor(view)||view);
-      button.classList.toggle('active', selected);
-      if (selected) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    });
+    markNavigation(view);
+    shellUI?.closeMenus();
     renderSubnav(view);
     if (remember && sidebar.classList.contains('is-open')) closeMobileNav();
     loading();
@@ -394,9 +422,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     railToggle.setAttribute('aria-label',label);
     railToggle.title = label;
   }
-  document.querySelectorAll('#k-nav [data-view]').forEach(button=>{
-    const label = button.querySelector('span:nth-child(2)')?.textContent || '';
-    button.setAttribute('aria-label',label);
+  // Labels for the compact rail, where only icons show.
+  document.querySelectorAll('#k-nav .k-nav-link').forEach(button=>{
+    const label = button.querySelector('.k-nav-label')?.textContent || '';
     button.title = label;
   });
   try { setCompactRail(sessionStorage.getItem('kerjayaku-admin-rail')==='compact'); } catch {}
@@ -429,6 +457,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     else if(!event.shiftKey&&(document.activeElement===last||!sidebar.contains(document.activeElement))){event.preventDefault();first?.focus();}
   });
   document.getElementById('k-nav').addEventListener('click', event => {
+    const section = event.target.closest('[data-section]');
+    if (section) {
+      // The compact rail has no room for page lists, so a section icon opens the section's first page.
+      if (document.body.classList.contains('k-rail-compact') && !mobileLayout.matches) { show(section.dataset.section, true); return; }
+      setSectionOpen(section.dataset.section, section.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
     const link = event.target.closest('[data-view]');
     if (!link) return;
     if (link.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
@@ -496,12 +531,45 @@ document.addEventListener('DOMContentLoaded', async () => {
     const care = window.ReGenAdminCare({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp});
     Object.assign(modules.views, care.views); modules.refreshSupport = care.refresh;
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
-    Object.assign(modules.views, window.ReGenAdminReports({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
+    Object.assign(modules.views, window.ReGenAdminReports({admin:()=>currentAdmin,root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
   }
   document.getElementById('admin-alerts-button')?.addEventListener('click',()=>show('alerts', true));
+  // Command menu entries: only pages this administrator can open, and actions the shell can really perform.
+  const iconFor = view => {
+    const link = document.querySelector(`#k-nav [data-view="${CSS.escape(view)}"]`);
+    return (link?.querySelector('[data-icon]') || link?.closest('[data-parent]')?.querySelector('[data-icon]'))?.dataset.icon || (view === 'alerts' ? 'notifications' : 'profile');
+  };
+  const commandPages = () => {
+    if (!currentAdmin || Number(currentAdmin.must_change_password) || !currentAdmin.two_factor_enabled) return [];
+    const views = [...document.querySelectorAll('#k-nav [data-view]')].map(link => link.dataset.view).filter(hasView);
+    return [...new Set([...views, 'alerts'])].map(view => ({
+      label: adminLinks.get(view)?.label || (view === 'alerts' ? ReGenText.get('nav.notifications') : view),
+      context: view === 'alerts' ? '' : sectionLabel(view),
+      icon: iconFor(view),
+      run: () => show(view, true),
+    }));
+  };
+  const commandActions = () => {
+    const tx = (key, fallback) => ReGenText.get('shell.' + key, fallback);
+    const choose = value => document.querySelector(`#k-theme-menu [data-appearance-choice="${value}"]`)?.click();
+    const language = document.querySelector('#k-account-menu .language-link');
+    return [
+      {label: tx('useLight', 'Use light appearance'), icon: 'sun', context: tx('appearance', 'Appearance'), run: () => choose('light')},
+      {label: tx('useDark', 'Use dark appearance'), icon: 'moon', context: tx('appearance', 'Appearance'), run: () => choose('dark')},
+      {label: tx('useSystem', 'Match system appearance'), icon: 'monitor', context: tx('appearance', 'Appearance'), run: () => choose('system')},
+      ...(language ? [{label: tx('language', 'Bahasa Melayu'), icon: 'language', context: '', run: () => { location.href = language.href; }}] : []),
+      ...(!mobileLayout.matches ? [{label: ReGenText.get(document.body.classList.contains('k-rail-compact') ? 'nav.expand' : 'nav.collapse'), icon: 'collapse', context: '', run: () => railToggle.click()}] : []),
+      {label: ReGenText.get('common.signOut', 'Sign out'), icon: 'logout', context: '', run: () => document.getElementById('k-logout').click()},
+    ];
+  };
+  try { shellUI = window.ReGenAdminShellUI({show, pages: commandPages, actions: commandActions, icon, safe}); }
+  catch (error) { console.error('Administration menus could not initialize:', error); }
   window.addEventListener('popstate', () => {
+    // A task page handles its own Back; leaving it does not reload the page underneath.
+    if (window.__kSheetSilentPop) { window.__kSheetSilentPop = false; return; }
+    if (document.querySelector('dialog.k-sheet.is-page[open]')) return;
     if (sidebar.classList.contains('is-open')) closeMobileNav();
     show(locationView());
   });
@@ -512,13 +580,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function refreshWorkQueues(){
     if(!currentAdmin)return;
     const response=await api('/api/admin/work-queues');if(!response.success)return;
+    // Real counts of records waiting for action, scoped server-side to this administrator's modules. Zero hides the badge.
+    const urgent=['support','security'];
+    const label=(key,count)=>ReGenText.get('shell.badge_'+key,'{count}').replace('{count}',count);
+    const paint=(badge,count,key,isUrgent)=>{badge.hidden=!count;badge.textContent=count>99?'99+':String(count);badge.classList.toggle('is-urgent',isUrgent);badge.setAttribute('aria-label',label(key,count));};
     for(const [view,count]of Object.entries(response.counts)){
-      const button=document.querySelector('#k-nav [data-view="'+view+'"]');if(!button)continue;
-      let badge=button.querySelector('.admin-work-count');if(!badge){badge=document.createElement('span');badge.className='admin-work-count';button.append(badge);}
-      badge.id='work-count-'+view;button.setAttribute('aria-describedby',badge.id);
-      badge.hidden=!count;badge.textContent=count>99?'99+':String(count);badge.setAttribute('aria-label',count+(view==='support'?' tickets awaiting staff':' feedback responses awaiting review'));
-      button.title=view==='support'?'Tickets that are open or in progress; waiting for users is excluded.':'Feedback with review status New.';
+      const link=document.querySelector('#k-nav [data-view="'+CSS.escape(view)+'"]');if(!link)continue;
+      const badge=link.querySelector('.k-nav-badge');if(!badge)continue;
+      paint(badge,count,view,urgent.includes(view));badge.dataset.count=String(count);
     }
+    // A section shows the total of its pages so work stays visible when it is collapsed.
+    document.querySelectorAll('#k-nav [data-parent]').forEach(item=>{
+      const counts=[...item.querySelectorAll('.k-nav-sublink:not([hidden]) .k-nav-badge')].map(badge=>Number(badge.dataset.count||0));
+      const total=counts.reduce((sum,value)=>sum+value,0);
+      paint(item.querySelector(':scope > .k-nav-link .k-nav-badge'),total,'section',false);
+    });
   }
   async function updateAccess(){
     const data=await api('/api/admin/me');if(!data.success)return;
@@ -529,7 +605,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function applyLiveChange(event){
     if(!currentAdmin||Number(currentAdmin.must_change_password)||!currentAdmin.two_factor_enabled)return;
     const topics=event?.detail?.topics||[];const changed=names=>!topics.length||topics.some(topic=>names.includes(topic));
-    if(changed(['support','feedback']))refreshWorkQueues();
+    if(changed(['support','feedback','security','email','pricing']))refreshWorkQueues();
     if(changed(['alerts']))refreshAlerts();
     if(changed(['profile','admins']))await updateAccess();
     const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],promotions:['pricing','store'],emailtemplates:['email'],broadcasts:['email'],deliverylog:['email'],schedules:['pricing','store'],uploads:['system']};
@@ -548,7 +624,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const pendingLiveTopics=new Set();let reconcileLive=false;
   const queueLiveChange=event=>{if(event.detail?.topic)pendingLiveTopics.add(event.detail.topic);else reconcileLive=true;clearTimeout(liveRefreshTimer);liveRefreshTimer=setTimeout(()=>{const topics=reconcileLive?[]:[...pendingLiveTopics];pendingLiveTopics.clear();reconcileLive=false;applyLiveChange({detail:{topics}}).catch(()=>{});},120);};
   window.addEventListener('regen:live-change',queueLiveChange);window.addEventListener('regen:reconcile',queueLiveChange);
-  window.addEventListener('regen:live-status',event=>{const badge=document.getElementById('admin-live-state');if(badge){badge.dataset.state=event.detail.state;badge.textContent=({live:'Live updates',polling:'Automatic updates',paused:'Paused',offline:'Offline',delayed:'Updates delayed'})[event.detail.state]||'Connecting updates';}});
+  window.addEventListener('regen:live-status',event=>{const badge=document.getElementById('admin-live-state');if(badge){badge.dataset.state=event.detail.state;const state=['live','polling','paused','offline','delayed'].includes(event.detail.state)?event.detail.state:'connecting';badge.textContent=ReGenText.get('shell.'+state,state);}});
   window.addEventListener('pagehide',()=>clearTimeout(liveRefreshTimer));
   const me = await api('/api/admin/me');
   if (!me.success) return;
@@ -559,6 +635,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('admin-name').textContent = `${currentAdmin.first_name} ${currentAdmin.last_name}`;
   document.getElementById('admin-role').textContent = ReGenText.get(currentAdmin.role === 'super_admin' ? 'admin.super' : 'admin.delegated');
   document.getElementById('k-avatar').textContent = initials(currentAdmin.first_name, currentAdmin.last_name);
+  document.getElementById('k-account-name').textContent = `${currentAdmin.first_name} ${currentAdmin.last_name}`;
+  document.getElementById('k-account-email').textContent = currentAdmin.email || '';
   if (Number(currentAdmin.is_bootstrap)) document.getElementById('admin-banner').innerHTML = `<p class="k-callout is-warning is-page" role="status">${safe(ReGenText.get('kit.sharedBanner', 'You are signed in with the shared setup account. Create a personal super administrator, then turn off shared access in System settings before release.'))}</p>`;
   if (Number(currentAdmin.must_change_password)) {
     document.getElementById('admin-banner').innerHTML = `<p class="k-callout is-warning is-page" role="status">${safe(ReGenText.get('kit.passwordBanner', 'Replace the temporary password to continue.'))}</p>`;

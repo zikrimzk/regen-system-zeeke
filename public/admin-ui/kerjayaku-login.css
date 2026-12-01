@@ -1,39 +1,149 @@
-/* Admin v3 phase A11: administrator sign-in (replaces the sign-in rules in the old admin.css). */
-.admin-login-page { min-height: 100dvh; margin: 0; background: var(--kerjayaku-stage-base, #21171c); color: var(--kerjayaku-ink); font-family: var(--kerjayaku-font, system-ui, sans-serif); font-size: 1rem; }
-.admin-login-shell { max-width: 1000px; min-height: 100dvh; margin: 0 auto; padding: var(--space-12, 48px) var(--space-6, 24px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: var(--space-12, 48px); }
-.admin-login-context { color: var(--kerjayaku-stage-text, #fff8f3); }
-.admin-login-context h2 { margin: var(--space-6, 24px) 0 var(--space-2, 8px); font-size: 1.75rem; font-weight: 650; line-height: 1.2; }
-.admin-login-context p { max-width: 28rem; margin: 0; color: var(--kerjayaku-stage-muted, #dfcbd0); line-height: 1.6; }
-.admin-login-brand { display: inline-flex; color: var(--kerjayaku-stage-text, #fff8f3); text-decoration: none; }
-.admin-login-brand .product-wordmark { font-size: 1.75rem; }
-.admin-login-brand .product-wordmark span { color: var(--kerjayaku-gold, #f5de9c); }
-.admin-login-brand:focus-visible { outline: 2px solid var(--kerjayaku-gold, #f5de9c); outline-offset: 4px; border-radius: 4px; }
-.admin-login-card { display: flex; flex-direction: column; gap: var(--space-4, 16px); padding: var(--space-8, 32px); border-radius: var(--radius-dialog, 16px); background: var(--kerjayaku-surface, #fff); box-shadow: 0 24px 64px rgba(0, 0, 0, .28); }
-.admin-login-card .language-link { align-self: flex-end; }
-.admin-login-card h1 { margin: 0; font-size: 1.5rem; font-weight: 650; line-height: 1.25; }
-.admin-login-card h1:focus { outline: none; }
-.admin-login-card form { display: grid; gap: var(--space-4, 16px); }
-.admin-login-card form[hidden] { display: none; }
-.admin-login-card label { display: grid; gap: var(--space-1, 4px); font-size: var(--type-small, .875rem); font-weight: 550; }
-.admin-login-card input { min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-control-line, #b7bbc3); border-radius: var(--radius-control, 8px); background: var(--kerjayaku-surface, #fff); color: var(--kerjayaku-ink); font: inherit; font-size: 1rem; }
-.admin-login-card input:focus-visible { outline: 2px solid var(--color-focus, #b42332); outline-offset: 1px; border-color: var(--color-focus, #b42332); }
-.admin-login-card .btn { min-height: 44px; width: 100%; padding: 0 var(--space-4, 16px); border-radius: var(--radius-control, 8px); font: inherit; font-weight: 600; cursor: pointer; }
-.admin-login-card .btn-primary { border: 1px solid var(--color-action, #b42332); background: var(--color-action, #b42332); color: #fff; }
-.admin-login-card .btn-primary:hover:not(:disabled) { background: var(--color-action-hover, #931b28); }
-.admin-login-card .btn-secondary { border: 1px solid var(--kerjayaku-border, #dedee1); background: var(--kerjayaku-surface, #fff); color: var(--kerjayaku-ink); }
-.admin-login-card .btn:disabled { opacity: .65; cursor: progress; }
-.admin-login-card .btn:focus-visible { outline: 2px solid var(--color-focus, #b42332); outline-offset: 2px; }
-.admin-login-help { margin: 0; color: var(--kerjayaku-muted); font-size: var(--type-small, .875rem); line-height: 1.5; }
-.admin-form-error { margin: 0; color: var(--danger, #b42332); font-size: var(--type-small, .875rem); }
-.admin-form-error:empty { display: none; }
-.admin-return { align-self: center; padding: var(--space-2, 8px); color: var(--kerjayaku-muted); font-size: var(--type-small, .875rem); }
-.admin-return:hover { color: var(--kerjayaku-ink); }
-@media (max-width: 799.98px) {
-  .admin-login-shell { max-width: 480px; grid-template-columns: 1fr; gap: var(--space-6, 24px); padding: var(--space-8, 32px) var(--space-4, 16px); align-content: center; }
-  .admin-login-context h2 { margin-top: var(--space-4, 16px); font-size: 1.375rem; }
-  .admin-login-card { padding: var(--space-6, 24px) var(--space-5, 20px); }
+/* Kerjayaku Admin sign-in: the wine stage tells you where you are; the form side is calm and quick. */
+.admin-login-page {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--k-canvas);
+  color: var(--k-ink);
+  font-family: var(--k-font);
+  font-size: var(--k-text-body);
+  line-height: var(--k-leading-body);
+  -webkit-font-smoothing: antialiased;
 }
-/* interface.css (added to every page) frames the intro; the stage background already does that here. */
-body.admin-login-page .admin-login-context { background: transparent; padding: 0; }
-body.admin-login-page .admin-login-context .product-wordmark { color: var(--kerjayaku-stage-text, #fff8f3); }
-body.admin-login-page .admin-login-context .product-wordmark span { color: var(--kerjayaku-gold, #f5de9c); }
+.admin-login-shell { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 100dvh; }
+
+/* Stage */
+.admin-login-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--k-10);
+  padding: clamp(32px, 5vw, 64px);
+  overflow: hidden;
+  background:
+    radial-gradient(640px 420px at 82% 72%, rgba(126, 34, 54, .75), transparent 70%),
+    radial-gradient(420px 300px at 12% 8%, rgba(245, 222, 156, .12), transparent 70%),
+    #1c1418;
+  color: #fff8f3;
+}
+.admin-login-stage::after {
+  content: "";
+  position: absolute;
+  inset: auto -12% -30% auto;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 222, 156, .14);
+  box-shadow: 0 0 0 60px rgba(245, 222, 156, .025), 0 0 0 120px rgba(245, 222, 156, .018);
+  pointer-events: none;
+}
+.admin-login-brand { position: relative; z-index: 1; display: inline-flex; width: fit-content; color: #fff8f3; border-radius: 6px; }
+.admin-login-brand .product-wordmark { min-height: 0; color: #fff8f3; }
+.admin-login-brand .product-wordmark > svg.kerjayaku-lockup { display: block; width: 148px; height: auto; }
+.admin-login-brand:focus-visible { outline: 2px solid #f5de9c; outline-offset: 6px; }
+.admin-login-story { position: relative; z-index: 1; max-width: 30rem; }
+.admin-login-secure {
+  display: inline-flex; align-items: center; gap: var(--k-2);
+  margin: 0 0 var(--k-6);
+  padding: 6px var(--k-3) 6px var(--k-2);
+  border: 1px solid rgba(245, 222, 156, .28);
+  border-radius: 999px;
+  color: #f5de9c;
+  font-size: var(--k-text-small);
+  font-weight: var(--k-weight-medium);
+}
+.admin-login-secure svg, .admin-login-points svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.admin-login-story h2 { margin: 0; color: #fff; font-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.25rem); font-weight: var(--k-weight-heavy); line-height: 1.04; letter-spacing: -.035em; }
+.admin-login-lead { margin: var(--k-4) 0 0; color: #e6d6db; font-size: 1.0625rem; line-height: 1.55; }
+.admin-login-points { display: grid; gap: var(--k-3); margin: var(--k-8) 0 0; padding: 0; list-style: none; }
+.admin-login-points li { display: flex; align-items: center; gap: var(--k-3); color: #f1e4e8; font-size: var(--k-text-secondary); }
+.admin-login-points svg { width: 34px; height: 34px; padding: 8px; border-radius: 10px; background: rgba(255, 240, 245, .08); box-shadow: inset 0 0 0 1px rgba(255, 240, 245, .08); color: #f5de9c; }
+/* interface.css paints the old context panel; the stage owns its background now. */
+body.admin-login-page .admin-login-context { position: relative; z-index: 1; max-width: 30rem; margin: 0; background: none; color: #cdbcc2; font-size: var(--k-text-small); }
+body.admin-login-page .admin-login-card h1 { font-size: clamp(1.75rem, 1.4rem + 1vw, 2.125rem); line-height: 1.12; }
+
+/* Form side */
+.admin-login-main { display: flex; flex-direction: column; min-width: 0; padding: var(--k-6) clamp(20px, 5vw, 72px) var(--k-10); background: var(--k-ambient), var(--k-canvas); }
+.admin-login-main:focus { outline: none; }
+.admin-login-top { display: flex; justify-content: flex-end; min-height: 44px; }
+.admin-login-top .language-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--k-3); border: 1px solid var(--k-line); border-radius: var(--k-radius-control); background: var(--k-surface); color: var(--k-ink); font-size: var(--k-text-secondary); font-weight: var(--k-weight-medium); text-decoration: none; }
+.admin-login-top .language-link:hover { border-color: var(--k-line-strong); }
+.admin-login-top .language-link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+.admin-login-card { width: 100%; max-width: 25rem; margin: auto; padding-block: var(--k-8); }
+.admin-login-step { margin: 0 0 var(--k-3); color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-medium); font-variant-numeric: tabular-nums; }
+.admin-login-card h1 { margin: 0; color: var(--k-ink); font-size: clamp(1.75rem, 1.4rem + 1vw, 2.125rem); font-weight: var(--k-weight-heavy); line-height: 1.12; letter-spacing: -.028em; }
+.admin-login-card h1:focus { outline: none; }
+.admin-login-welcome { margin: var(--k-2) 0 0; color: var(--k-muted); }
+.admin-login-welcome[hidden] { display: none; }
+.admin-login-card form { display: grid; gap: var(--k-5); margin-block-start: var(--k-8); }
+.admin-login-card form[hidden] { display: none; }
+.admin-field { display: grid; gap: 6px; }
+.admin-field label { color: var(--k-ink); font-size: var(--k-text-secondary); font-weight: var(--k-weight-medium); }
+.admin-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--k-4);
+  border: 1px solid var(--k-control-line);
+  border-radius: 12px;
+  background: var(--k-surface);
+  color: var(--k-ink);
+  font: inherit;
+  font-size: var(--k-text-body);
+  box-shadow: inset 0 1px 1px rgba(23, 19, 26, .03);
+  transition: border-color var(--k-quick) ease, box-shadow var(--k-quick) ease;
+}
+.admin-field input:hover:not(:focus) { border-color: var(--k-line-strong); }
+.admin-field input:focus { border-color: var(--k-focus); box-shadow: var(--k-focus-ring); outline: none; }
+.admin-field input[aria-invalid="true"] { border-color: var(--k-danger); }
+.admin-password { position: relative; }
+.admin-password input { padding-inline-end: 52px; }
+.admin-reveal {
+  position: absolute; inset-block: 4px; inset-inline-end: 4px;
+  display: grid; place-items: center; width: 40px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--k-icon); cursor: pointer;
+}
+.admin-reveal:hover { background: var(--k-subtle); color: var(--k-ink); }
+.admin-reveal:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 0; }
+.admin-reveal svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.admin-reveal .is-hide, .admin-reveal[aria-pressed="true"] .is-show { display: none; }
+.admin-reveal[aria-pressed="true"] .is-hide { display: block; }
+.admin-caps { margin: 2px 0 0; color: var(--k-warning); font-size: var(--k-text-small); font-weight: var(--k-weight-medium); }
+.admin-caps[hidden] { display: none; }
+.admin-code-input { font-size: 1.5rem !important; font-variant-numeric: tabular-nums; letter-spacing: .3em; text-align: center; }
+.admin-form-error { color: var(--k-danger); font-size: var(--k-text-secondary); font-weight: var(--k-weight-medium); }
+.admin-form-error:empty { display: none; }
+.admin-form-error:not(:empty) { padding: var(--k-3) var(--k-4); border: 1px solid color-mix(in srgb, var(--k-danger) 25%, transparent); border-radius: 12px; background: var(--k-danger-soft); }
+.admin-login-help { margin: 0; color: var(--k-muted); font-size: var(--k-text-secondary); line-height: 1.55; }
+.admin-submit, .admin-secondary {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--k-2);
+  width: 100%; min-height: 50px;
+  border-radius: 12px;
+  font: inherit; font-size: var(--k-text-body); font-weight: var(--k-weight-strong);
+  white-space: nowrap; cursor: pointer;
+  transition: background-color var(--k-quick) ease, border-color var(--k-quick) ease, transform var(--k-quick) ease;
+}
+.admin-submit { border: 1px solid var(--k-accent); background: var(--k-accent); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 10px 24px -12px rgba(180, 35, 50, .8); }
+.admin-submit:hover:not(:disabled) { background: var(--k-accent-hover); border-color: var(--k-accent-hover); }
+.admin-submit:active:not(:disabled) { transform: translateY(1px); }
+.admin-submit:disabled { cursor: progress; opacity: .85; }
+.admin-secondary { border: 1px solid var(--k-line-strong); background: var(--k-surface); color: var(--k-ink); margin-block-start: calc(-1 * var(--k-2)); }
+.admin-secondary:hover { background: var(--k-hover); }
+.admin-submit:focus-visible, .admin-secondary:focus-visible, .admin-return:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 3px; }
+.admin-spinner { display: none; width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff; border-radius: 50%; animation: admin-spin .7s linear infinite; }
+.admin-submit[aria-busy="true"] .admin-spinner { display: inline-block; }
+@keyframes admin-spin { to { transform: rotate(360deg); } }
+.admin-return { display: inline-flex; align-items: center; min-height: 44px; margin-block-start: var(--k-6); color: var(--k-muted); font-size: var(--k-text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+.admin-return:hover { color: var(--k-ink); }
+
+@media (max-width: 899.98px) {
+  .admin-login-shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .admin-login-stage { flex-direction: row; align-items: center; gap: var(--k-4); padding: var(--k-4) var(--k-5); }
+  .admin-login-stage::after, .admin-login-story, .admin-login-context { display: none; }
+  .admin-login-brand .product-wordmark > svg.kerjayaku-lockup { width: 116px; }
+  .admin-login-main { padding: var(--k-4) var(--k-5) var(--k-8); }
+  .admin-login-top { position: absolute; inset-block-start: 10px; inset-inline-end: var(--k-4); }
+  .admin-login-top .language-link { border-color: rgba(255, 240, 245, .2); background: transparent; color: #fff8f3; }
+  .admin-login-card { margin-block: var(--k-4) auto; padding-block: var(--k-6); }
+}
+@media (prefers-reduced-motion: reduce) { .admin-spinner { animation-duration: 1.6s; } }

@@ -68,6 +68,10 @@ trait LiveActions
             $modules=(new AdminAccess($this->db))->permissions($this->admins->findById(Session::adminId()));$counts=[];
             if(in_array('support',$modules,true))$counts['support']=(int)$this->db->query("SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','in_progress')")->fetchColumn();
             if(in_array('feedback',$modules,true))$counts['feedback']=(int)$this->db->query("SELECT COUNT(*) FROM user_feedback WHERE status='new'")->fetchColumn();
+            // Admin redesign: every queue with records an administrator must act on, scoped to their modules.
+            if(in_array('security',$modules,true))$counts['security']=(int)$this->db->query("SELECT COUNT(*) FROM security_incidents WHERE status='open'")->fetchColumn();
+            if(in_array('email',$modules,true))$counts['deliverylog']=(int)$this->db->query("SELECT COUNT(*) FROM email_outbox WHERE status IN ('failed','uncertain')")->fetchColumn();
+            if(in_array('pricing',$modules,true))$counts['schedules']=(int)$this->db->query("SELECT COUNT(*) FROM price_schedules WHERE state='failed' AND applied_at > UTC_TIMESTAMP() - INTERVAL 7 DAY")->fetchColumn();
             Http::json(['success'=>true,'counts'=>$counts]);
         }
     }

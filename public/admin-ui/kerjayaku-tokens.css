@@ -1,0 +1,243 @@
+/* Kerjayaku Admin design tokens.
+   One semantic palette, two intentionally designed themes. Brand sources: crimson action, gold highlight and the
+   wine "stage" surface from the sign-in hero (public/css/tokens.css). Components read only the --k-* tokens below;
+   the legacy --kerjayaku-* / --color-* names are mapped onto them so existing module markup inherits the system. */
+
+:root[data-admin-shell], .admin-login-page {
+  /* Typography */
+  --k-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --k-font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
+  --k-text-meta: 0.75rem;     /* 12px: timestamps, axis labels */
+  --k-text-small: 0.8125rem;  /* 13px: table metadata, captions */
+  --k-text-secondary: 0.875rem; /* 14px: tables, labels, nav */
+  --k-text-body: 1rem;        /* 16px: forms and reading */
+  --k-text-card: 1rem;        /* card titles */
+  --k-text-section: 1.125rem; /* section headings, dialog titles */
+  --k-text-page: clamp(1.5rem, 1.2rem + 0.9vw, 1.75rem);
+  --k-text-figure: clamp(1.625rem, 1.3rem + 1vw, 2rem); /* key numbers */
+  --k-weight-regular: 420;
+  --k-weight-medium: 520;
+  --k-weight-strong: 620;
+  --k-weight-heavy: 680;
+  --k-leading-tight: 1.2;
+  --k-leading-body: 1.5;
+  --k-tracking-title: -0.018em;
+  --k-tracking-figure: -0.03em;
+
+  /* Space (4/8 scale) */
+  --k-1: 4px; --k-2: 8px; --k-3: 12px; --k-4: 16px; --k-5: 20px; --k-6: 24px; --k-8: 32px; --k-10: 40px; --k-12: 48px; --k-16: 64px;
+
+  /* Shape and size */
+  --k-radius-xs: 6px;
+  --k-radius-control: 10px;
+  --k-radius-panel: 16px;
+  --k-radius-dialog: 20px;
+  --k-radius-pill: 999px;
+  --k-control: 42px;
+  --k-control-sm: 34px;
+  --k-target: 44px;
+  --k-rail: 17rem;
+  --k-rail-compact: 4.75rem;
+  --k-header: 64px;
+  --k-content-max: 1480px;
+  --k-form-max: 880px;
+
+  /* Motion */
+  --k-ease: cubic-bezier(.2, .8, .2, 1);
+  --k-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --k-quick: 140ms;
+  --k-standard: 220ms;
+  --k-slow: 320ms;
+
+  /* Layers */
+  --k-layer-header: 100;
+  --k-layer-rail: 110;
+  --k-layer-mobile-nav: 130;
+  --k-layer-menu: 220;
+  --k-layer-toast: 1100;
+
+  /* ---------- Light theme ---------- */
+  color-scheme: light;
+  --k-canvas: #f4f3f4;
+  --k-surface: #ffffff;
+  --k-surface-2: #faf9fa;
+  --k-subtle: #f0eef0;
+  --k-hover: #f4f2f4;
+  --k-line: #e7e3e7;
+  --k-line-strong: #d3ced3;
+  --k-control-line: #c9c3c9;
+  --k-ink: #17131a;
+  --k-ink-2: #3b353e;
+  --k-muted: #625b66;
+  --k-icon: #7a737e;
+  --k-switch-off: #8f8792;
+
+  --k-accent: #b42332;
+  --k-accent-hover: #961c29;
+  --k-accent-pressed: #7d1722;
+  --k-accent-ink: #a31e36;
+  --k-accent-soft: #fbeef0;
+  --k-accent-line: #f0c9cf;
+  --k-on-accent: #ffffff;
+  --k-gold: #f5de9c;
+  --k-gold-ink: #7a5a12;
+  --k-gold-soft: #fcf5df;
+
+  --k-success: #087653; --k-success-soft: #e6f4ee;
+  --k-warning: #805c13; --k-warning-soft: #fcf3da;
+  --k-danger: #b42332;  --k-danger-soft: #fdeef0;
+  --k-info: #4b4450;    --k-info-soft: #f0eef0;
+
+  --k-focus: #b42332;
+  --k-focus-ring: 0 0 0 3px rgba(180, 35, 50, .22);
+  --k-scrim: rgba(23, 15, 19, .52);
+  --k-selection: rgba(180, 35, 50, .14);
+
+  --k-shadow-1: 0 1px 2px rgba(23, 19, 26, .05);
+  --k-shadow-2: 0 1px 2px rgba(23, 19, 26, .04), 0 10px 28px -14px rgba(23, 19, 26, .18);
+  --k-shadow-menu: 0 18px 44px -12px rgba(23, 19, 26, .26), 0 2px 6px rgba(23, 19, 26, .06);
+  --k-shadow-overlay: 0 32px 80px -20px rgba(23, 19, 26, .38), 0 2px 8px rgba(23, 19, 26, .08);
+  --k-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
+  --k-ambient:
+    radial-gradient(1100px 420px at 12% -14%, rgba(180, 35, 50, .055), transparent 70%),
+    radial-gradient(900px 380px at 100% -10%, rgba(245, 222, 156, .14), transparent 70%);
+
+  /* Rail: the wine stage in both themes, so the brand frame stays constant. */
+  --k-rail-bg: #1c1418;
+  --k-rail-glow: radial-gradient(260px 220px at 20% 0%, rgba(120, 34, 52, .55), transparent 75%);
+  --k-rail-line: rgba(255, 240, 245, .08);
+  --k-rail-ink: #fff8f3;
+  --k-rail-muted: #cdbcc2;
+  --k-rail-faint: #9d8c93;
+  --k-rail-hover: rgba(255, 240, 245, .06);
+  --k-rail-active: rgba(255, 240, 245, .1);
+
+  /* Data visualisation (crimson primary, gold secondary; one series per chart by default). */
+  --k-chart-1: #b42332;
+  --k-chart-1-soft: rgba(180, 35, 50, .14);
+  --k-chart-2: #c99a2e;
+  --k-chart-grid: #ebe7eb;
+  --k-chart-track: #f3f0f3;
+}
+
+:root[data-admin-shell][data-theme="dark"], :root[data-theme="dark"] .admin-login-page {
+  color-scheme: dark;
+  --k-canvas: #110d10;
+  --k-surface: #1a1519;
+  --k-surface-2: #161115;
+  --k-subtle: #251e23;
+  --k-hover: #221b20;
+  --k-line: #2e262c;
+  --k-line-strong: #43393f;
+  --k-control-line: #54484f;
+  --k-ink: #f6f1f3;
+  --k-ink-2: #ddd3d8;
+  --k-muted: #b5aab0;
+  --k-icon: #9d9197;
+  --k-switch-off: #76696f;
+
+  --k-accent: #d93848;
+  --k-accent-hover: #e64d5d;
+  --k-accent-pressed: #c22d3d;
+  --k-accent-ink: #ff9fab;
+  --k-accent-soft: rgba(217, 56, 72, .15);
+  --k-accent-line: rgba(255, 159, 171, .32);
+  --k-on-accent: #ffffff;
+  --k-gold: #f6dea1;
+  --k-gold-ink: #f3d68a;
+  --k-gold-soft: rgba(246, 222, 161, .12);
+
+  --k-success: #6fd6a3; --k-success-soft: rgba(72, 187, 120, .15);
+  --k-warning: #f3cd72; --k-warning-soft: rgba(245, 200, 96, .14);
+  --k-danger: #ff8a94;  --k-danger-soft: rgba(217, 56, 72, .17);
+  --k-info: #d5cbd0;    --k-info-soft: rgba(255, 240, 245, .07);
+
+  --k-focus: #f5c860;
+  --k-focus-ring: 0 0 0 3px rgba(245, 200, 96, .32);
+  --k-scrim: rgba(5, 3, 4, .68);
+  --k-selection: rgba(217, 56, 72, .3);
+
+  --k-shadow-1: inset 0 1px 0 rgba(255, 240, 245, .035), 0 1px 2px rgba(0, 0, 0, .35);
+  --k-shadow-2: inset 0 1px 0 rgba(255, 240, 245, .04), 0 12px 30px -14px rgba(0, 0, 0, .7);
+  --k-shadow-menu: inset 0 1px 0 rgba(255, 240, 245, .05), 0 22px 50px -10px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 240, 245, .04);
+  --k-shadow-overlay: inset 0 1px 0 rgba(255, 240, 245, .05), 0 40px 90px -20px rgba(0, 0, 0, .85);
+  --k-sheen: linear-gradient(180deg, rgba(255, 240, 245, .028), rgba(255, 240, 245, 0) 140px);
+  --k-ambient:
+    radial-gradient(900px 520px at 88% -12%, rgba(126, 34, 54, .34), transparent 66%),
+    radial-gradient(760px 440px at 4% -8%, rgba(78, 42, 49, .42), transparent 62%);
+
+  --k-rail-bg: #0d090b;
+  --k-rail-glow: radial-gradient(300px 240px at 10% 0%, rgba(120, 34, 52, .42), transparent 75%);
+  --k-rail-line: rgba(255, 240, 245, .07);
+
+  --k-chart-1: #ef5468;
+  --k-chart-1-soft: rgba(239, 84, 104, .2);
+  --k-chart-2: #f3cd72;
+  --k-chart-grid: #2b2329;
+  --k-chart-track: #211a1f;
+}
+
+/* Legacy names used across module markup and shared candidate CSS, mapped onto the admin system. */
+:root[data-admin-shell], :root[data-admin-shell][data-theme="dark"] {
+  --kerjayaku-font: var(--k-font);
+  --kerjayaku-canvas: var(--k-canvas);
+  --kerjayaku-surface: var(--k-surface);
+  --kerjayaku-subtle: var(--k-subtle);
+  --kerjayaku-ink: var(--k-ink);
+  --kerjayaku-muted: var(--k-muted);
+  --kerjayaku-border: var(--k-line);
+  --kerjayaku-border-strong: var(--k-line-strong);
+  --kerjayaku-accent: var(--k-accent-ink);
+  --kerjayaku-action: var(--k-accent);
+  --kerjayaku-gold: var(--k-gold);
+  --kerjayaku-stage-text: var(--k-rail-ink);
+  --kerjayaku-stage-muted: var(--k-rail-muted);
+  --color-canvas: var(--k-canvas);
+  --color-panel: var(--k-surface);
+  --color-subtle: var(--k-subtle);
+  --color-raised: var(--k-subtle);
+  --color-ink: var(--k-ink);
+  --color-muted: var(--k-muted);
+  --color-line: var(--k-line);
+  --color-control-line: var(--k-control-line);
+  --color-action: var(--k-accent);
+  --color-action-hover: var(--k-accent-hover);
+  --color-selected: var(--k-accent-soft);
+  --color-focus: var(--k-focus);
+  --color-scrim: var(--k-scrim);
+  --elevation-overlay: var(--k-shadow-overlay);
+  --success: var(--k-success); --success-bg: var(--k-success-soft);
+  --warn: var(--k-warning); --warn-bg: var(--k-warning-soft);
+  --danger: var(--k-danger); --danger-bg: var(--k-danger-soft);
+  --type-meta: var(--k-text-meta);
+  --type-small: var(--k-text-secondary);
+  --type-body: var(--k-text-body);
+  --type-dialog: var(--k-text-section);
+  --type-page: var(--k-text-page);
+  --weight-medium: var(--k-weight-medium);
+  --weight-strong: var(--k-weight-strong);
+  --radius-control: var(--k-radius-control);
+  --radius-panel: var(--k-radius-panel);
+  --radius-dialog: var(--k-radius-dialog);
+  --duration-quick: var(--k-quick);
+  --duration-standard: var(--k-standard);
+  --target: var(--k-target);
+  --k-chart: var(--k-chart-1);
+
+  /* Bootstrap 5.3 variables */
+  --bs-body-font-family: var(--k-font);
+  --bs-body-color: var(--k-ink);
+  --bs-body-bg: var(--k-canvas);
+  --bs-border-color: var(--k-line);
+  --bs-secondary-color: var(--k-muted);
+  --bs-tertiary-bg: var(--k-subtle);
+  --bs-emphasis-color: var(--k-ink);
+  --bs-link-color: var(--k-accent-ink);
+  --bs-link-hover-color: var(--k-accent-hover);
+  --bs-primary: var(--k-accent);
+  --bs-focus-ring-color: var(--k-selection);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-admin-shell], .admin-login-page { --k-quick: 0ms; --k-standard: 0ms; --k-slow: 0ms; }
+}

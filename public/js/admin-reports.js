@@ -16,10 +16,17 @@ window.ReGenAdminReports = context => {
 
   /* ---------- Charts ---------- */
   let chartId = 0;
-  const chart = (title, rows, key, {type = 'line', format = number, note = ''} = {}) => {
+  // Shared gradients for every chart (one definition, themed through CSS custom properties).
+  if (!document.getElementById('k-chart-defs')) {
+    document.body.insertAdjacentHTML('beforeend', `<svg id="k-chart-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+      <linearGradient id="k-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--k-chart-1);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--k-chart-1);stop-opacity:0"/></linearGradient>
+      <linearGradient id="k-bar-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--k-chart-1)"/><stop offset="1" style="stop-color:var(--k-chart-1);stop-opacity:.55"/></linearGradient>
+    </defs></svg>`);
+  }
+  const chart = (title, rows, key, {type = 'line', format = number, note = '', hero = false, caption = true} = {}) => {
     const id = 'k-chart-' + (++chartId);
     const data = rows.map(r => ({day: r.day, value: Number(r[key] ?? r.value ?? 0)}));
-    return `<figure class="k-chart" data-chart="${id}" data-type="${type}"><figcaption><strong>${safe(title)}</strong>${note ? `<span class="k-muted"> · ${safe(note)}</span>` : ''}</figcaption>
+    return `<figure class="k-chart${hero ? ' is-hero' : ''}" data-chart="${id}" data-type="${type}"><figcaption class="${caption ? '' : 'visually-hidden'}"><strong>${safe(title)}</strong>${note ? `<span class="k-muted"> · ${safe(note)}</span>` : ''}</figcaption>
       <div class="k-chart-plot" tabindex="0" role="img" aria-label="${safe(t('chartLabel', {title, count: data.length}))}"><div class="k-chart-tip" role="status" hidden></div></div>
       <details class="k-details"><summary>${safe(t('showTable'))}</summary><div class="table-responsive"><table class="table k-table"><thead><tr><th scope="col">${safe(t('day'))}</th><th scope="col">${safe(title)}</th></tr></thead>
         <tbody>${data.map(d => `<tr><td>${safe(dayLabel(d.day))}</td><td class="k-num">${safe(format(d.value))}</td></tr>`).join('')}</tbody></table></div></details>
@@ -35,7 +42,7 @@ window.ReGenAdminReports = context => {
     const type = figure.dataset.type;
     plot.querySelector('svg')?.remove();
     plot.querySelectorAll('.k-chart-axis').forEach(n => n.remove());
-    const W = Math.max(240, plot.clientWidth), H = 176, left = 44, right = 12, top = 10, bottom = 26;
+    const W = Math.max(240, plot.clientWidth), H = plot.clientHeight || 176, left = 44, right = 12, top = 10, bottom = 26;
     const max = Math.max(format === 'money' ? 100 : 2, niceMax(Math.max(...data.map(d => d.value), 0)));
     const x = i => left + (data.length <= 1 ? (W - left - right) / 2 : i * (W - left - right) / (data.length - 1));
     const band = (W - left - right) / Math.max(1, data.length);
@@ -56,10 +63,12 @@ window.ReGenAdminReports = context => {
     }
     const hover = el('line', {y1: top, y2: H - bottom, class: 'k-chart-cross', visibility: 'hidden'});
     if (type === 'bar') {
-      const width = Math.max(2, Math.min(24, band - 2));
+      const width = Math.max(2, Math.min(22, band * .56));
+      // A quiet track behind each bar keeps empty days readable as zero rather than missing.
+      if (width >= 8) data.forEach((d, i) => svg.append(el('rect', {class: 'k-chart-track', x: xb(i) - width / 2, y: top, width, height: H - bottom - top, rx: Math.min(6, width / 2)})));
       data.forEach((d, i) => {
         if (!d.value) return;
-        const x0 = xb(i) - width / 2, y0 = y(d.value), h = H - bottom - y0, r = Math.min(4, width / 2, h);
+        const x0 = xb(i) - width / 2, y0 = y(d.value), h = H - bottom - y0, r = Math.min(6, width / 2, h);
         svg.append(el('path', {class: 'k-chart-bar', 'data-i': i, d: `M${x0},${H - bottom}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + width - r}Q${x0 + width},${y0} ${x0 + width},${y0 + r}V${H - bottom}Z`}));
       });
     } else {
@@ -101,27 +110,84 @@ window.ReGenAdminReports = context => {
   /* ---------- Overview ---------- */
   const levelTone = {critical: 'danger', warning: 'warning', info: 'info'};
   async function overview() {
-    const data = await api('/api/admin/insights/overview');
+    // Activity is optional context: it loads alongside and never blocks the overview.
+    const [data, activity] = await Promise.all([
+      api('/api/admin/insights/overview'),
+      context.can('audit.view') ? api('/api/admin/audit/entries?actor=admin') : Promise.resolve(null),
+    ]);
     if (context.active() !== 'overview') return;
     if (!data.success) return context.fail(data.message);
     const today = data.today;
-    root.innerHTML = `
-      <section class="card custom-card"><div class="card-header"><h2 class="card-title">${safe(t('attention'))}</h2></div>
-        ${data.attention.length ? `<ul class="k-list k-attention">${data.attention.map(a => `<li><div class="k-row is-start">${badge(t('level_' + a.level), levelTone[a.level])}<span>${safe(tc('attn_' + a.key, {count: a.count, date: a.values?.date ? formatDate(a.values.date) : ''}))}</span></div>
+    const sandbox = data.paymentMode === 'sandbox';
+    const critical = data.attention.filter(a => a.level === 'critical').length;
+    const status = critical ? ['danger', tc('statusCritical', {count: critical})]
+      : data.attention.length ? ['warning', tc('statusWarning', {count: data.attention.length})]
+      : ['success', t('statusClear')];
+    const admin = context.admin?.() || {};
+    const hour = Number(new Date().toLocaleString('en-GB', {timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', hour12: false}));
+    const greeting = t(hour < 12 ? 'greetMorning' : hour < 14 ? 'greetAfternoon' : hour < 19 ? 'greetEvening' : 'greetNight', {name: admin.first_name || ''}).replace(/,\s*$/, '');
+    const dateLine = new Intl.DateTimeFormat(ReGenText.locale, {timeZone: 'Asia/Kuala_Lumpur', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).format(new Date());
+    const sum = rows => rows.reduce((total, row) => total + Number(row.value || 0), 0);
+    const tile = (label, value, rows, {format = number, note = ''} = {}) => `<div class="k-kpi">
+        <dt>${safe(label)}</dt><dd class="k-kpi-value">${safe(value)}</dd>
+        ${rows ? `<dd class="k-kpi-spark">${spark(rows)}</dd><dd class="k-kpi-foot">${safe(t('total14', {value: format(sum(rows))}))}</dd>` : `<dd class="k-kpi-foot">${safe(note || t('todayHelp'))}</dd>`}
+      </div>`;
+    const tiles = [
+      tile(t('activeAccounts'), number(today.active), data.trends.active),
+      tile(t('newAccounts'), number(today.registrations), data.trends.registrations),
+      today.revenueMinor !== undefined && tile(t('revenueToday') + (sandbox ? ' · ' + t('testPayments') : ''), money(today.revenueMinor), data.trends.revenue, {format: money}),
+      tile(t('aiUses'), number(today.aiUses), null),
+      today.supportOpened !== undefined && tile(t('supportOpened'), number(today.supportOpened), null),
+    ].filter(Boolean);
+    const shortcutViews = ['support', 'users', 'broadcasts', 'packages', 'features', 'reports'];
+    const shortcuts = shortcutViews.map(view => document.querySelector(`#k-nav [data-view="${view}"]:not([hidden])`)).filter(Boolean).slice(0, 4)
+      .map(link => `<a class="k-shortcut" href="${safe(link.getAttribute('href'))}" data-go="${safe(link.dataset.view)}"><span data-icon>${shortcutIcon(link)}</span>${safe(link.querySelector('.k-nav-label')?.textContent || '')}</a>`);
+    const levelIcon = {critical: '<path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17h.01"/>', warning: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'};
+    const queue = data.attention.length
+      ? `<ul class="k-queue">${data.attention.map(a => `<li class="is-${a.level}">
+          <span class="k-queue-mark" aria-hidden="true"><svg viewBox="0 0 24 24">${levelIcon[a.level] || levelIcon.info}</svg></span>
+          <div class="k-queue-copy"><span class="k-queue-level">${safe(t('level_' + a.level))}</span><p>${safe(tc('attn_' + a.key, {count: a.count, date: a.values?.date ? formatDate(a.values.date) : ''}))}</p></div>
           <a class="btn btn-secondary btn-sm" href="/admin/${safe(a.view)}" data-go="${safe(a.view)}">${safe(t('open'))}</a></li>`).join('')}</ul>`
-          : `<div class="card-body"><p class="mb-0">${badge(t('allClear'), 'success')} ${safe(t('nothingNeeded'))}</p></div>`}</section>
-      <section class="card custom-card"><div class="card-header"><h2 class="card-title">${safe(t('today'))}</h2></div><div class="card-body">
-        ${stats([[t('activeAccounts'), number(today.active)], [t('newAccounts'), number(today.registrations)], today.revenueMinor !== undefined && [t('revenueToday'), money(today.revenueMinor), data.paymentMode === 'sandbox' ? t('testPayments') : ''], [t('aiUses'), number(today.aiUses)], today.supportOpened !== undefined && [t('supportOpened'), number(today.supportOpened)]])}
-        <p class="k-muted mb-0">${safe(t('todayHelp'))}</p></div></section>
-      <div class="k-split">
-        <section class="card custom-card"><div class="card-body">${chart(t('activeAccounts'), data.trends.active, 'value')}</div></section>
-        <section class="card custom-card"><div class="card-body">${chart(t('newAccounts'), data.trends.registrations, 'value', {type: 'bar'})}</div></section>
-        ${data.trends.revenue ? `<section class="card custom-card"><div class="card-body">${chart(t('netRevenue'), data.trends.revenue, 'value', {type: 'bar', format: money, note: data.paymentMode === 'sandbox' ? t('testPayments') : ''})}</div></section>` : ''}
+      : `<div class="k-queue-clear"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-9"/></svg></span><p><strong>${safe(t('allClear'))}</strong></p><p class="k-muted">${safe(t('queueEmpty'))}</p></div>`;
+    const recent = activity?.success ? activity.items.slice(0, 6) : null;
+    const peak = rows => { const max = rows.reduce((best, row) => Number(row.value) > Number(best.value) ? row : best, rows[0] || {value: 0}); return Number(max.value) > 0 ? t('peakDay', {day: dayLabel(max.day)}) : ''; };
+    root.innerHTML = `
+      <section class="k-hero" aria-labelledby="k-hero-title">
+        <div class="k-hero-copy">
+          <p class="k-hero-date">${safe(dateLine)}</p>
+          <h2 id="k-hero-title">${safe(greeting)}</h2>
+          <p class="k-hero-status is-${status[0]}" role="status"><span aria-hidden="true"></span>${safe(status[1])}</p>
+        </div>
+        ${shortcuts.length ? `<nav class="k-shortcuts" aria-label="${safe(t('shortcuts'))}">${shortcuts.join('')}</nav>` : ''}
+      </section>
+      <section class="k-kpis" aria-label="${safe(t('today'))}"><h2 class="visually-hidden">${safe(t('today'))}</h2><dl>${tiles.join('')}</dl></section>
+      <div class="k-overview-grid">
+        <section class="card custom-card k-ov-main"><div class="card-header k-card-head"><div><h2 class="card-title">${safe(t('activeAccounts'))}</h2><p class="k-muted mb-0">${safe(t('trend14'))}${peak(data.trends.active) ? ' · ' + safe(peak(data.trends.active)) : ''}</p></div></div>
+          <div class="card-body">${chart(t('activeAccounts'), data.trends.active, 'value', {hero: true, caption: false})}</div></section>
+        <section class="card custom-card k-ov-side"><div class="card-header k-card-head"><div><h2 class="card-title">${safe(t('attention'))}</h2></div>${data.attention.length ? `<span class="k-count-pill">${safe(number(data.attention.length))}</span>` : ''}</div>${queue}</section>
+        <section class="card custom-card k-ov-half"><div class="card-header"><div><h2 class="card-title">${safe(t('newAccounts'))}</h2><p class="k-muted mb-0">${safe(t('trend14'))}</p></div></div>
+          <div class="card-body">${chart(t('newAccounts'), data.trends.registrations, 'value', {type: 'bar', caption: false})}</div></section>
+        ${data.trends.revenue ? `<section class="card custom-card k-ov-half"><div class="card-header"><div><h2 class="card-title">${safe(t('netRevenue'))}</h2><p class="k-muted mb-0">${safe(t('trend14'))}${sandbox ? ' · ' + safe(t('testPayments')) : ''}</p></div></div>
+          <div class="card-body">${chart(t('netRevenue'), data.trends.revenue, 'value', {type: 'bar', format: money, caption: false})}</div></section>` : ''}
+        ${recent ? `<section class="card custom-card k-ov-full"><div class="card-header k-card-head"><h2 class="card-title">${safe(t('recentActivity'))}</h2><a class="btn btn-secondary btn-sm" href="/admin/audit" data-go="audit">${safe(t('viewAll'))}</a></div>
+          ${recent.length ? `<ol class="k-timeline">${recent.map(item => `<li><time datetime="${safe(item.createdAt)}">${safe(formatDate(item.createdAt))}</time><p>${safe(item.sentence)}</p>${item.result && item.result !== 'success' ? badge(ReGenText.get('activity.result_' + item.result, item.result), item.result === 'denied' ? 'warning' : 'danger') : ''}</li>`).join('')}</ol>`
+            : `<div class="card-body k-empty"><p class="k-muted">${safe(t('noActivity'))}</p></div>`}</section>` : ''}
       </div>
-      <p class="k-muted">${safe(t('last14'))}</p>`;
+      <p class="k-muted k-ov-note">${safe(t('last14'))}</p>`;
     root.querySelectorAll('[data-go]').forEach(link => link.onclick = event => { if (event.button || event.metaKey || event.ctrlKey) return; event.preventDefault(); context.show(link.dataset.go, true); });
     drawAll();
     context.stamp();
+  }
+  // Decorative 14-day sparkline; the figure and the charts below carry the same data accessibly.
+  function spark(rows) {
+    const values = rows.map(row => Number(row.value || 0));
+    const max = Math.max(...values, 1), w = 96, h = 28;
+    const points = values.map((v, i) => `${(i * w / Math.max(1, values.length - 1)).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`);
+    return `<svg class="k-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true" preserveAspectRatio="none"><path class="k-spark-area" d="M0,${h} L${points.join(' L')} L${w},${h} Z"/><path class="k-spark-line" d="M${points.join(' L')}"/></svg>`;
+  }
+  function shortcutIcon(link) {
+    const source = link.querySelector('[data-icon] svg') || link.closest('[data-parent]')?.querySelector('[data-icon] svg');
+    return source ? source.outerHTML : '';
   }
 
   /* ---------- Period control (shared by Reports and Traffic) ---------- */

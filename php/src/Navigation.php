@@ -44,7 +44,7 @@ final class Navigation
             'templates' => ['nav.templates', 'templates', 'templates'],
             'pricing' => ['admin.pricing', 'pricing', ['sales'=>['admin.sales','pricing'], 'packages'=>['admin.packages','pricing'], 'featureprices'=>['admin.featurePrices','pricing'], 'templateprices'=>['admin.templatePrices','pricing'], 'promotions'=>['admin.promotions','promotions'], 'schedules'=>['admin.schedules','pricing'], 'accesscheck'=>['admin.accessCheck','pricing']]],
             'ai' => ['admin.ai', 'ai', 'ai'],
-            'mochi' => ['admin.mochi', 'profile', 'system'],
+            'mochi' => ['admin.mochi', 'mochi', 'system'],
         ],
         'admin.controls' => [
             'configuration' => ['admin.system', 'system', ['features'=>['admin.visibility','features'], 'system'=>['admin.sessionSettings','system'], 'maintenance'=>['admin.maintenance','system'], 'uploads'=>['admin.uploads','system']]],
@@ -95,9 +95,9 @@ final class Navigation
     {
         $markup = '';
         $manifest = [];
+        $chevron = '<svg class="k-nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
         foreach (self::ADMIN as $heading => $items) {
-            $markup .= '<div class="k-nav-group" hidden><p class="slide__category"><span class="category-name">'
-                . InterfaceText::html($heading) . '</span></p><ul class="main-menu">';
+            $markup .= '<div class="k-nav-group" hidden><p class="k-nav-heading">' . InterfaceText::html($heading) . '</p><ul class="k-nav-list">';
             foreach ($items as $id => [$label, $icon, $access]) {
                 $labelText = InterfaceText::text($label);
                 $modules = is_array($access) ? array_values(array_unique(array_column($access, 1))) : ($access === null ? [] : [$access]);
@@ -105,9 +105,24 @@ final class Navigation
                 foreach (is_array($access) ? $access : [] as $member => [$memberLabel, $module]) {
                     $manifest[$id]['members'][$member] = ['label'=>InterfaceText::text($memberLabel), 'module'=>$module];
                 }
-                $markup .= '<li class="slide"><a class="side-menu__item" href="/admin/' . $id . '" data-view="' . $id . '" hidden>'
-                    . '<span class="side-menu__icon k-nav-icon" data-icon="' . $icon . '"></span>'
-                    . '<span class="side-menu__label">' . InterfaceText::html($label) . '</span></a></li>';
+                $iconMarkup = '<span class="k-nav-icon" data-icon="' . $icon . '"></span>';
+                $labelMarkup = '<span class="k-nav-label">' . InterfaceText::html($label) . '</span>';
+                if (!is_array($access)) {
+                    // A single page: one link.
+                    $markup .= '<li class="k-nav-item"><a class="k-nav-link" href="/admin/' . $id . '" data-view="' . $id . '" hidden>'
+                        . $iconMarkup . $labelMarkup . '<span class="k-nav-badge" hidden></span></a></li>';
+                    continue;
+                }
+                // A section with several pages: a disclosure button and its page links.
+                $markup .= '<li class="k-nav-item is-parent" data-parent="' . $id . '" hidden>'
+                    . '<button type="button" class="k-nav-link" data-section="' . $id . '" aria-expanded="false" aria-controls="k-sub-' . $id . '">'
+                    . $iconMarkup . $labelMarkup . '<span class="k-nav-badge" hidden></span>' . $chevron . '</button>'
+                    . '<ul class="k-nav-sub" id="k-sub-' . $id . '">';
+                foreach ($access as $member => [$memberLabel]) {
+                    $markup .= '<li><a class="k-nav-sublink" href="/admin/' . $member . '" data-view="' . $member . '" hidden>'
+                        . '<span class="k-nav-label">' . InterfaceText::html($memberLabel) . '</span><span class="k-nav-badge" hidden></span></a></li>';
+                }
+                $markup .= '</ul></li>';
             }
             $markup .= '</ul></div>';
         }

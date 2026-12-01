@@ -1,0 +1,103 @@
+# Admin redesign R1: design system, shell, sign-in, Overview and task surfaces
+
+Status: in progress. Date: 2026-12-01. Follows phase A11 (cutover).
+
+The admin's functions, APIs and permissions are unchanged. This phase replaces how the admin looks and behaves:
+one Kerjayaku Admin design system, a new shell, a new sign-in, a new Overview, and no side drawers.
+
+## What changed
+
+**Design system (`public/admin-ui/`)**
+- `kerjayaku-tokens.css` (new): every colour, type size, space, radius, shadow, motion and layer as a `--k-*` token,
+  designed twice: a light theme and a "wine noir" dark theme built from the brand (crimson action, gold highlight,
+  wine stage). Legacy `--kerjayaku-*`, `--color-*` and Bootstrap variables are mapped onto the tokens, so module markup
+  inherits the system without per-page styles.
+- Typeface: Inter (already shipped in `public/fonts`), tabular numerals for figures and tables.
+- `kerjayaku-admin.css` (rewritten): frame, navigation rail, header, menus and the command menu.
+- `kerjayaku-components.css` (rewritten): surfaces, buttons, forms, switches, segmented controls, filters, badges,
+  callouts, tables (sticky headers; labelled records below 992px), lists, tabs, task surfaces, toasts, skeleton loading,
+  charts and every module composition from A2–A11.
+- `kerjayaku-overview.css` (new): the Overview command centre.
+- YNEX is no longer loaded. `ynex.min.css` (680 KB) was removed from `public/`; Bootstrap 5.3 stays for its grid,
+  form and utility classes. The template source in `assets/admin-template/` is untouched.
+
+**Shell (`php/views/admin.html`, `public/js/admin.js`, `public/js/admin-shell-ui.js`)**
+- Rail: grouped destinations; sections with several pages (Analytics, User accounts, Pricing, System settings, Email,
+  Access) expand in place to list their pages. Only the current section stays open after navigating. The compact rail
+  keeps icons with tooltips; a section icon opens its first page.
+- Badges come from `/api/admin/work-queues`, scoped server-side to the admin's modules. New real queues: open security
+  issues, failed or uncertain emails, and scheduled price changes that failed in the last 7 days (as well as support and
+  feedback). Zero hides the badge. Support and security use the gold "urgent" badge; a collapsed section shows the total
+  of its pages. Counts refresh on live updates for the support, feedback, security, email and pricing topics.
+- Header: breadcrumb (section › page), search, live-update status, appearance menu, notifications.
+- Command menu (Ctrl K / ⌘ K, or the search field): pages the admin can open and real actions (appearance,
+  language, collapse the rail, sign out). Keyboard: arrows, Enter, Esc. Nothing is listed that the admin cannot open.
+- Account menu in the rail footer: My profile, Notifications, language, Sign out.
+- Appearance menu: Light, Dark, System. `theme.js` applies it before first paint (no flash). It is remembered on the
+  device when preference storage is allowed in the privacy settings (the existing consent design); until then the menu
+  says so and offers "Remember on this device", which opens the privacy choices.
+
+**Task surfaces (`sheet()` in `public/js/admin-access.js`)**
+Every module opens tasks through one helper. It no longer slides in a side drawer. It picks a presentation by the task:
+- compact: a small centred dialog (confirmations, a code, one value);
+- dialog: a centred dialog for short forms and summaries (up to 7 fields, no tables or tabs);
+- page: a full-window page with a Back button, the section name and a readable column for long forms and rich records
+  (package editor, roles, campaigns, broadcasts, email templates, admin details, feature controls, and others).
+  Browser Back leaves the page; unsaved changes are never discarded silently (Back, Escape, Close and Cancel all ask).
+On phones, dialogs rise from the bottom as sheets; pages fill the screen.
+
+**Sign-in (`admin-login.html`, `admin-login.js`, `kerjayaku-login.css`)**
+Wine stage with the brand and what the area is for; a calm form side with step indicator, show/hide password,
+Caps Lock warning, field-level validation, a busy state that keeps the button size, a large code field for step 2 that
+accepts pasted codes, and the same server responses as before. Both themes; the stage becomes a top band on phones.
+
+**Overview (`admin-reports.js` → `overview()`)**
+Greeting and Malaysia date, a live status line computed from the attention list, shortcuts to pages the admin can open,
+today's figures with 14-day sparklines and totals, the active-accounts trend, the prioritised attention queue, new
+accounts and net revenue (if the admin has Pricing), and recent administrator activity (if the admin has the activity
+log). All numbers come from `/api/admin/insights/overview` and `/api/admin/audit/entries`; nothing is estimated.
+
+## Route checklist
+
+| Page | Route | Shell, tokens, components | Task surfaces | Rendered QA |
+| --- | --- | --- | --- | --- |
+| Sign-in | /admin/login | Rebuilt | n/a | See UI QA |
+| Overview | /admin/overview | Rebuilt | n/a | 1440, 390 |
+| Reports, Traffic | /admin/reports, /admin/analytics | System | n/a | 1440, 390 |
+| Users, profile | /admin/users, /admin/users/{id} | System | Page / dialog | 1440, 390 |
+| Sessions | /admin/operations | System | Confirmation | 1440, 390 |
+| Support, Feedback | /admin/support, /admin/feedback | System | Page / dialog | 1440, 390 |
+| Announcements | /admin/campaigns | System | Page | 1440, 390 |
+| Templates | /admin/templates | System | Page (preview) | 1440, 390 |
+| Pricing (7 pages) | /admin/sales … /admin/accesscheck | System | Page / dialog | 1440 (editor tested), 390 |
+| AI usage, Mochi | /admin/ai, /admin/mochi | System | n/a | 1440, 390 |
+| System settings (4) | /admin/features … /admin/uploads | System | Page / dialog | 1440, 390 |
+| Email (4) | /admin/broadcasts … /admin/email | System | Page | 1440, 390 |
+| Security, Health, Recovery | /admin/security, /admin/health, /admin/recovery | System | Dialog / page | 1440, 390 |
+| Administrators, Roles | /admin/admins, /admin/roles | System | Page | 1440, 390 |
+| Activity log | /admin/audit | System | Dialog | 1440, 390 |
+| My profile, Notifications | /admin/profile, /admin/alerts | System | Dialog | 1440, 390 |
+
+"System" means the page is rendered by its A2–A11 module markup on the new design system: it has new surfaces,
+controls, tables, states and task surfaces, but its layout is the module's own.
+
+## UI QA (signed in on the local development server)
+
+| Area | Result |
+| --- | --- |
+| 1440px, dark | PASS: 25 pages swept (no load errors, overflow or wrapped buttons); Overview, Packages, package editor page, command menu and appearance menu inspected |
+| 1024px, dark, Malay | PASS after fixes: all 33 navigation pages swept with no raw keys or wrapped buttons. The fixes: the header pushed its buttons off screen with long Malay breadcrumbs (breadcrumb now truncates; live pill hidden under 1200px), grid columns could not shrink below wide tables, and table cells are tighter between 992 and 1365px |
+| 768px, light | PASS: all navigation pages swept; off-canvas rail, Escape and focus return, section tabs, Overview inspected |
+| Task surfaces | PASS: page mode (Back, browser Back, unsaved-change guard, Discard, focus return, nothing saved) and dialog mode (feature price, Escape) |
+| Sign-in | PASS: 390px and 1440px, light and dark, empty-field validation and focus |
+| 736px (phone layout tier, below 768px), dark, Malay | PASS: all 33 navigation pages swept with no errors, clipping, overflow or wrapped buttons. Overview (2×2 shortcuts, two figures per row), labelled-card table rows, scrolling section tabs and the bottom-sheet dialog were inspected. Fixed: a standalone link on the Mochi page was 24px tall and now has a 44px target |
+| 360/390px signed in | UNVERIFIED: the browser pane's phone emulation also swaps the user agent, and admin sessions are bound to the user agent, so the server ends the session (correct behaviour). The 599px, 575px and 379px rules (single-column filters, stacked dialog buttons, one figure per row) have not been seen signed in. Check them on a real phone |
+| Automated contrast audit | PASS for text: an in-page script checked every visible text element on Overview, Packages, Support, Users (dark) and the same plus Security (light). It found no failures below 4.5:1 (3:1 for large text). The only flags were header and shortcut elements on `color-mix()` backgrounds, which the script could not read; screenshots show they are fine. Non-text contrast (switch tracks over 3:1) was chosen by calculation and not measured |
+
+## Remaining work (next phases)
+- Per-module composition passes. Each module still uses its A2–A11 layout. The next passes should redesign them one
+  module at a time, in this order: Users and profile, Support, Pricing, Email, System settings, Security and Health,
+  then the rest.
+- Tables: column visibility, bulk selection and bulk actions are not built. Each one needs server support first.
+- Shell copy: the sign-out confirmation and some shell messages are still English-only strings in `admin.js`.
+- The command menu searches pages and actions only. It does not search records such as users or tickets yet.
