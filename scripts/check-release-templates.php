@@ -11,7 +11,17 @@ for($index=0;$index<$zip->numFiles;$index++){
     if(preg_match('#^samples/[a-z-]+\.pdf$#',$name))$samples++;
     if(preg_match('#^img/templates/[a-z-]+-(?:320|640|1280)\.webp$#',$name))$images++;
 }
-if($samples!==16||$images!==48)throw new RuntimeException('Incomplete released template assets.');
+// Every template in the catalogue ships one sample PDF and three preview sizes (the count follows the catalogue).
+// Read in a separate process: loading the project's classes here would hide the released-autoloader check below.
+$catalogueCode='require '.var_export($root.'/vendor/autoload.php',true).'; echo json_encode(array_column(ReGen\TemplateCatalog::all(), "id"));';
+$catalogue=proc_open([PHP_BINARY,'-r',$catalogueCode],[1=>['pipe','w'],2=>['pipe','w']],$cataloguePipes);
+$templateIds=json_decode((string)stream_get_contents($cataloguePipes[1]),true);fclose($cataloguePipes[1]);fclose($cataloguePipes[2]);proc_close($catalogue);
+if(!is_array($templateIds)||$templateIds===[])throw new RuntimeException('Unable to read the template catalogue.');
+foreach($templateIds as $id){
+    if($zip->locateName('samples/'.$id.'.pdf')===false)throw new RuntimeException('Released template sample is missing: '.$id);
+    foreach([320,640,1280] as $width)if($zip->locateName('img/templates/'.$id.'-'.$width.'.webp')===false)throw new RuntimeException('Released template preview is missing: '.$id.' at '.$width.'px');
+}
+if($samples!==count($templateIds)||$images!==3*count($templateIds))throw new RuntimeException('Released template assets do not match the catalogue: '.$samples.' samples and '.$images.' previews for '.count($templateIds).' templates.');
 foreach(['js/assist-me.js','_app/src/ResumeAssistance.php','_app/database/migrations/011_assistance_and_admin_access.sql','_app/ASSIST_ME_UPDATE.md','_app/src/DocumentFonts.php','_app/TEMPLATE_DESIGN_STANDARD.md','fonts/lato-OFL.txt','fonts/sourcesans3-OFL.txt','fonts/ebgaramond-OFL.txt','fonts/librebaskerville-OFL.txt','_app/src/DocumentStyle.php','_app/src/ResumeWriting.php','_app/src/ResumePrompts.php','_app/src/ResumeReview.php','_app/RESUME_ENGINE_UPDATE.md','_app/WRITING_STANDARDS.md','_app/AI_WRITING_PROMPTS.md','_app/LANDING_MOBILE_UPDATE.md','js/mobile-viewport.js','js/sections/additional.js','fonts/Inter-Latin.woff2','fonts/Inter-OFL.txt','samples/catalog.json'] as $file)if($zip->locateName($file)===false)throw new RuntimeException('Missing released file: '.$file);
 foreach(['assist-me.js','ai-enhance.js','admin.js','api.js','cover-letters.js','public-product.js','dashboard.js','store.js','mobile-viewport.js','ui.js','form-assist.js','stepper.js','app.js','templates.js','pdf-pages.js','document-settings.js','studio-focus.js','sections/personal.js'] as $script)if(hash('sha256',$zip->getFromName('js/'.$script))!==hash_file('sha256',$root.'/public/js/'.$script))throw new RuntimeException('Released script is stale: '.$script);
 $destination=$root.'/tmp/release-template-check-'.bin2hex(random_bytes(4));
@@ -57,5 +67,5 @@ foreach(['modern','classic','essential','minimal','executive','heritage'] as $id
     if(!str_starts_with($bytes,'%PDF-')||strlen($bytes)<5000)throw new RuntimeException('Invalid release export: '.$id);
     file_put_contents($file,$bytes);
 }
-echo "Release has 16 PDF samples and 48 thumbnails; fresh-cache exports passed for all six bundled font families.\n";
+echo "Release has {$samples} PDF samples and {$images} thumbnails for ".count($templateIds)." templates; fresh-cache exports passed for all six bundled font families.\n";
 echo "Local test extraction: ".str_replace('\\','/',$destination)."\n";

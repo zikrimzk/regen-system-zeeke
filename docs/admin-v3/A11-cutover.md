@@ -97,9 +97,9 @@ Old `?view=x` links still redirect, and `/admin/notifications` still opens Broad
   - `check-admin-security.php` uses the Overview route.
   - The release builder, `check-release-templates.php` and `check-page-assets.php` list the new files.
 - **Passing:** `composer check`, plus the integration suites for admin security (104), insights (63), care (37), product controls (42), email (64), promotions (61) and the control centre (57). `php scripts/build-release.php` builds, for the combined, admin and candidate packages.
-- **Failing before A11, unchanged by it.** Both also fail on the previous commit:
-  - `check-phase01-http.php` stops at "Incorrect admin password did not block export". Since A2, export asks for an authenticator code first, so a wrong password returns 428, not 403.
-  - `check-release-templates.php` stops at "Incomplete released template assets". It expects 16 sample PDFs and 48 preview images, and the template collection has changed.
+- **Two older scripts brought up to date after A11:**
+  - `check-phase01-http.php` (95 assertions) now enrols its synthetic admins in two-factor sign-in and signs in with generated codes, as every admin must since A2. Its payment checks match the fixture, which runs with HitPay switched off.
+  - `check-release-templates.php` takes the expected sample and preview counts from the template catalogue (now 20 templates: 20 PDFs and 60 previews) instead of a fixed 16 and 48. It also names any missing file.
 
 ## Limits to know
 - Landing traffic is stored per UTC day, so the Traffic page's Malaysia days can be off by up to 8 hours at each end.

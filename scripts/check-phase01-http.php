@@ -7,6 +7,7 @@ require $root . '/vendor/autoload.php';
 require __DIR__ . '/fixtures/StoreHttpFixture.php';
 
 use ReGen\{AdminAccess, Config, FeaturePricing, ResumeRepository, Routes, SchemaReadiness, UserRepository};
+use ReGen\Admin\{SecretBox, Totp, TwoFactorService};
 
 $fixture = new StoreHttpFixture($root);
 $assertions = 0;
@@ -92,9 +93,22 @@ try {
     $check($call('other', "/api/cover-letters/$letterId")['status'] === 404, 'Second candidate must not read the private cover letter.');
     $check($call('candidate', '/api/admin/me')['status'] === 401, 'Candidate session must not count as admin authentication.');
 
-    $adminLogin = $call('admin', '/api/admin/auth/login', 'POST', ['email'=>'jamie@qa.regen.local','password'=>'Qa-Admin-567891']);
-    $delegateLogin = $call('delegate', '/api/admin/auth/login', 'POST', ['email'=>'agent@qa.regen.local','password'=>'Qa-Agent-567890']);
-    $check($adminLogin['status'] === 200 && $delegateLogin['status'] === 200, 'Synthetic administrators could not sign in.');
+    // Since A2 every administrator signs in with an authenticator code. Enrol both synthetic admins with the code
+    // for the previous 30-second step, so the current step is still unused for their sign-in.
+    $twoFactor = new TwoFactorService($db, new SecretBox($root));
+    $secrets = [];
+    foreach ([$admin => 'jamie@qa.regen.local', $delegate => 'agent@qa.regen.local'] as $adminId => $email) {
+        $secrets[$email] = Totp::generateSecret();
+        $twoFactor->enable($adminId, $secrets[$email], Totp::codeAt(Totp::base32Decode($secrets[$email]), intdiv(time(), 30) - 1));
+    }
+    $adminSignIn = static function (string $role, string $email, string $password) use ($call, $secrets): array {
+        $first = $call($role, '/api/admin/auth/login', 'POST', ['email'=>$email,'password'=>$password]);
+        if ($first['status'] !== 200 || ($first['data']['twoFactor'] ?? null) !== 'challenge') return $first;
+        return $call($role, '/api/admin/auth/two-factor', 'POST', ['code'=>Totp::codeAt(Totp::base32Decode($secrets[$email]), intdiv(time(), 30))]);
+    };
+    $adminLogin = $adminSignIn('admin', 'jamie@qa.regen.local', 'Qa-Admin-567891');
+    $delegateLogin = $adminSignIn('delegate', 'agent@qa.regen.local', 'Qa-Agent-567890');
+    $check($adminLogin['status'] === 200 && $delegateLogin['status'] === 200 && isset($adminLogin['data']['csrfToken'], $delegateLogin['data']['csrfToken']), 'Synthetic administrators could not sign in with two-factor.');
     $adminCsrf = $adminLogin['data']['csrfToken'];
     $delegateCsrf = $delegateLogin['data']['csrfToken'];
     $export = "/api/admin/users/$user/export";
@@ -151,10 +165,12 @@ try {
         && $call('candidate', "/api/resume/$resume")['status'] === 200, 'Ending maintenance must preserve the saved resume.');
 
     $payment = (new SchemaReadiness($db))->payments();
-    $check($payment['schemaReady'] && !$payment['configured'], 'Synthetic schema should be ready without a live gateway.');
+    // Schema readiness is about tables and keys; it never claims HitPay itself was verified.
+    $check($payment['schemaReady'] && $payment['missing'] === [] && $payment['providerVerified'] === false, 'Synthetic schema should be ready without claiming a verified gateway.');
     $serverHealth = array_column($call('admin', '/api/admin/monitoring')['data']['checks'], null, 'key');
-    $check($serverHealth['payments']['status'] !== 'failed' && $serverHealth['payments']['values']['configured'] !== true,
-        'Admin readiness must distinguish schema from provider verification.');
+    // The fixture server runs with HitPay disabled, so health must say the schema is fine but the gateway is not set up.
+    $check($serverHealth['payments']['status'] === 'warning' && $serverHealth['payments']['values']['configured'] === false
+        && $serverHealth['payments']['values']['mode'] === 'disabled', 'Admin health must report the payment schema as ready and the gateway as not set up.');
 
     // Separate connections overlap while the first request's reservation is held across rendering.
     $pricing = new FeaturePricing($db);
