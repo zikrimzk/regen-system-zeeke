@@ -19,8 +19,10 @@ $call=static function(string $role,string $path,string $method='GET',?array $bod
 $check($call('anonymous','/api/store')['status']===401,'The token store API requires authentication.');
 $check($call('user','/api/auth/login','POST',['email'=>'amina@qa.regen.local','password'=>'New-Password-567890'])['status']===200,'Fixture user sign-in failed.');
 $check($call('admin','/api/admin/auth/login','POST',['email'=>'jamie@qa.regen.local','password'=>'Qa-Admin-567891'])['status']===200,'Fixture administrator sign-in failed.');
+$check($call('admin','/api/admin/auth/two-factor','POST',['code'=>$fixture->adminTwoFactorCode('jamie@qa.regen.local')])['status']===200,'Fixture administrator two-factor sign-in failed.');
 $check($call('other','/api/auth/login','POST',['email'=>'other@qa.regen.local','password'=>'Qa-Other-567890'])['status']===200,'Second fixture user sign-in failed.');
 $check($call('delegate','/api/admin/auth/login','POST',['email'=>'agent@qa.regen.local','password'=>'Qa-Agent-567890'])['status']===200,'Delegated fixture sign-in failed.');
+$check($call('delegate','/api/admin/auth/two-factor','POST',['code'=>$fixture->adminTwoFactorCode('agent@qa.regen.local')])['status']===200,'Delegated fixture two-factor sign-in failed.');
 $userCsrf=$call('user','/api/auth/me')['data']['csrfToken'];$adminCsrf=$call('admin','/api/admin/me')['data']['csrfToken'];
 $check($call('user','/api/store/access','POST',['feature'=>'templates','version'=>1,'reference'=>'forged-ref-no-csrf'])['status']===403,'Spending requires CSRF protection.');
 $store=$call('user','/api/store')['data'];$initial=(int)$store['wallet']['wallet']['balance'];$check(count($store['items'])===3&&!$store['checkoutAvailable'],'Published packages are real and payment remains unavailable.');

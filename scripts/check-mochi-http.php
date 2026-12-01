@@ -47,7 +47,8 @@ try {
         Config::get('db.user'), Config::get('db.password'), [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
     $admin = (int)$db->query("SELECT id FROM admins WHERE email='jamie@qa.regen.local'")->fetchColumn();
     $check($call('/api/admin/settings/mochi')[0]===401,'Account sessions cannot read Mochi administration.');
-    [$adminStatus,$adminLogin] = $call('/api/admin/auth/login','POST',['email'=>'jamie@qa.regen.local','password'=>'Qa-Admin-567891'],adminSession:true);
+    $call('/api/admin/auth/login','POST',['email'=>'jamie@qa.regen.local','password'=>'Qa-Admin-567891'],adminSession:true);
+    [$adminStatus,$adminLogin] = $call('/api/admin/auth/two-factor','POST',['code'=>$fixture->adminTwoFactorCode('jamie@qa.regen.local')],adminSession:true);
     $check($adminStatus===200 && isset($adminLogin['csrfToken']), 'Mochi settings require a separate administrator session.');
     $adminCsrf = $adminLogin['csrfToken'];
     $globalPath = '/api/admin/settings/mochi';

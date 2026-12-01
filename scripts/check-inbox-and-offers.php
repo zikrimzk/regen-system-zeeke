@@ -59,6 +59,7 @@ try{
     $addAlert->execute([$agent,'Agent alert','polish-test-agent']);
     $agentNotice=(int)$db->lastInsertId();
     $check($http('agent','/api/admin/auth/login','POST',['email'=>'agent@qa.regen.local','password'=>'Qa-Agent-567890'])[0]===200,'Delegated administrator fixture signs in.');
+    $check($http('agent','/api/admin/auth/two-factor','POST',['code'=>$fixture->adminTwoFactorCode('agent@qa.regen.local')])[0]===200,'Delegated administrator fixture completes two-factor sign-in.');
     $adminCsrf=$http('agent','/api/admin/me')[1]['csrfToken'];
     $check($http('agent','/api/admin/alerts/'.$agentNotice,'DELETE')[0]===403,'Administrator inbox removal requires CSRF.');
     $http('agent','/api/admin/alerts/'.$adminNotice,'DELETE',null,$adminCsrf);

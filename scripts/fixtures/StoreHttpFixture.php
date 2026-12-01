@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use ReGen\{AdminAccess,AdminRepository,BonusCreditService,Config,FeaturePricing,ResumeRepository,TemplateCatalog,TokenStore,UserRepository};
+use ReGen\Admin\{SecretBox,Totp,TwoFactorService};
 
 /** Disposable localhost database and PHP server; no production mail, AI or provider calls. */
 final class StoreHttpFixture
@@ -15,6 +16,8 @@ final class StoreHttpFixture
     private mixed $server = null;
     private bool $created = false;
     private bool $schemaReady = false;
+    /** @var array<string, array{secret: string, last: int}> */
+    private array $totp = [];
 
     public function __construct(private readonly string $root, private readonly bool $mockMochi = false, private readonly ?int $mailSinkPort = null)
     {
@@ -53,6 +56,8 @@ final class StoreHttpFixture
         $admin = $admins->createAdmin(['firstName'=>'Jamie','lastName'=>'Morgan','email'=>'jamie@qa.regen.local','password'=>'Qa-Admin-567891','role'=>'super_admin']);
         $delegate = $admins->createAdmin(['firstName'=>'Support','lastName'=>'Agent','email'=>'agent@qa.regen.local','password'=>'Qa-Agent-567890','role'=>'admin']);
         $this->db->exec('UPDATE admins SET must_change_password=0');
+        // Since A2 every administrator signs in with an authenticator code.
+        foreach (['jamie@qa.regen.local', 'agent@qa.regen.local'] as $email) $this->enrolAdminTwoFactor($email);
         (new AdminAccess($this->db))->assign($delegate, ['capabilities'=>['support.view','support.manage'],'purpose'=>'Isolated HTTP support verification.','version'=>0], $admin);
         (new BonusCreditService($this->db))->adjust((int)$user['id'], 30, 'QA reward balance', 'test', 'store-http-starting-balance');
         $store = new TokenStore($this->db);
@@ -100,6 +105,31 @@ final class StoreHttpFixture
         }
         if (!$ready) throw new RuntimeException('The isolated QA server did not become ready.');
         return ['database'=>$this->database,'userId'=>(int)$user['id'],'resumeId'=>(int)$resume['id']];
+    }
+
+    /**
+     * Turns on two-factor sign-in for a fixture administrator. The enrolment uses the code for the previous
+     * 30-second step, so the current step is still free for the first sign-in.
+     */
+    public function enrolAdminTwoFactor(string $email): void
+    {
+        $query = $this->db->prepare('SELECT id FROM admins WHERE email = ?');
+        $query->execute([$email]);
+        $id = (int) $query->fetchColumn();
+        if ($id < 1) throw new RuntimeException('Unknown fixture administrator: ' . $email);
+        $secret = Totp::generateSecret();
+        $step = intdiv(time(), 30) - 1;
+        (new TwoFactorService($this->db, new SecretBox($this->root)))->enable($id, $secret, Totp::codeAt(Totp::base32Decode($secret), $step));
+        $this->totp[$email] = ['secret' => $secret, 'last' => $step];
+    }
+
+    /** A fresh authenticator code for a fixture administrator. Codes cannot be reused, so this waits for the next step if needed. */
+    public function adminTwoFactorCode(string $email): string
+    {
+        if (!isset($this->totp[$email])) throw new RuntimeException('Enrol the fixture administrator first: ' . $email);
+        while (intdiv(time(), 30) <= $this->totp[$email]['last']) usleep(250000);
+        $this->totp[$email]['last'] = intdiv(time(), 30);
+        return Totp::codeAt(Totp::base32Decode($this->totp[$email]['secret']), $this->totp[$email]['last']);
     }
 
     public function close(): void

@@ -7,7 +7,6 @@ require $root . '/vendor/autoload.php';
 require __DIR__ . '/fixtures/StoreHttpFixture.php';
 
 use ReGen\{AdminAccess, Config, FeaturePricing, ResumeRepository, Routes, SchemaReadiness, UserRepository};
-use ReGen\Admin\{SecretBox, Totp, TwoFactorService};
 
 $fixture = new StoreHttpFixture($root);
 $assertions = 0;
@@ -93,18 +92,11 @@ try {
     $check($call('other', "/api/cover-letters/$letterId")['status'] === 404, 'Second candidate must not read the private cover letter.');
     $check($call('candidate', '/api/admin/me')['status'] === 401, 'Candidate session must not count as admin authentication.');
 
-    // Since A2 every administrator signs in with an authenticator code. Enrol both synthetic admins with the code
-    // for the previous 30-second step, so the current step is still unused for their sign-in.
-    $twoFactor = new TwoFactorService($db, new SecretBox($root));
-    $secrets = [];
-    foreach ([$admin => 'jamie@qa.regen.local', $delegate => 'agent@qa.regen.local'] as $adminId => $email) {
-        $secrets[$email] = Totp::generateSecret();
-        $twoFactor->enable($adminId, $secrets[$email], Totp::codeAt(Totp::base32Decode($secrets[$email]), intdiv(time(), 30) - 1));
-    }
-    $adminSignIn = static function (string $role, string $email, string $password) use ($call, $secrets): array {
+    // Since A2 every administrator signs in with an authenticator code; the fixture enrols its administrators.
+    $adminSignIn = static function (string $role, string $email, string $password) use ($call, $fixture): array {
         $first = $call($role, '/api/admin/auth/login', 'POST', ['email'=>$email,'password'=>$password]);
         if ($first['status'] !== 200 || ($first['data']['twoFactor'] ?? null) !== 'challenge') return $first;
-        return $call($role, '/api/admin/auth/two-factor', 'POST', ['code'=>Totp::codeAt(Totp::base32Decode($secrets[$email]), intdiv(time(), 30))]);
+        return $call($role, '/api/admin/auth/two-factor', 'POST', ['code'=>$fixture->adminTwoFactorCode($email)]);
     };
     $adminLogin = $adminSignIn('admin', 'jamie@qa.regen.local', 'Qa-Admin-567891');
     $delegateLogin = $adminSignIn('delegate', 'agent@qa.regen.local', 'Qa-Agent-567890');
