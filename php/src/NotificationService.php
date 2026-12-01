@@ -122,6 +122,20 @@ final class NotificationService
         return ['policy'=>$this->policy(), 'campaigns'=>$this->db->query('SELECT id,title,audience,send_email,status,recipient_count,created_at FROM notification_campaigns ORDER BY id DESC LIMIT 30')->fetchAll(), 'queue'=>$this->db->query('SELECT status,COUNT(*) AS count FROM email_outbox GROUP BY status')->fetchAll(), 'failures'=>$this->db->query("SELECT o.id,o.status,o.attempts,u.email FROM email_outbox o JOIN users u ON u.id=o.user_id WHERE o.status IN ('failed','uncertain') ORDER BY o.id DESC LIMIT 50")->fetchAll(), 'worker'=>$this->db->query("SELECT payload,updated_at FROM operations_settings WHERE setting_key='mail_worker'")->fetch() ?: null];
     }
 
+    /** A7: queue state for the delivery page. Addresses are masked; message text is not included. */
+    public function queueSummary(): array
+    {
+        $counts = array_map('intval', $this->db->query('SELECT status, COUNT(*) FROM email_outbox GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR));
+        $worker = $this->db->query("SELECT payload, updated_at FROM operations_settings WHERE setting_key='mail_worker'")->fetch() ?: null;
+        $attention = array_map(static fn(array $row): array => ['id' => (int) $row['id'], 'status' => $row['status'], 'attempts' => (int) $row['attempts'],
+            'kind' => $row['category'], 'recipient' => EmailDeliveryRepository::masked((string) $row['email']), 'createdAt' => $row['created_at']],
+            $this->db->query("SELECT o.id, o.status, o.attempts, o.created_at, n.category, u.email FROM email_outbox o JOIN users u ON u.id=o.user_id JOIN user_notifications n ON n.id=o.notification_id
+                WHERE o.status IN ('failed','uncertain') ORDER BY o.id DESC LIMIT 20")->fetchAll());
+        return ['counts' => ['pending' => $counts['pending'] ?? 0, 'sending' => $counts['sending'] ?? 0, 'accepted' => $counts['accepted'] ?? 0,
+            'failed' => $counts['failed'] ?? 0, 'uncertain' => $counts['uncertain'] ?? 0, 'skipped' => $counts['skipped'] ?? 0],
+            'workerAt' => $worker['updated_at'] ?? null, 'attention' => $attention];
+    }
+
     // ONE WORKER OWNS EXPANSION AND DELIVERY. SMTP IS NEVER CALLED IN USER REQUESTS.
     public function work(EmailVerificationService $mailer, int $limit=25): array
     {
@@ -129,14 +143,28 @@ final class NotificationService
         $lockQuery=$this->db->prepare('SELECT GET_LOCK(?,0)');$lockQuery->execute([$lockName]);$lock=$lockQuery->fetchColumn();
         if ((int)$lock !== 1) return ['busy'=>true];
         $result=['expanded'=>0,'accepted'=>0,'failed'=>0];
+        $mailer->useTemplates(new EmailTemplates($this->db));
         try {
-            $campaign=$this->db->query("SELECT * FROM notification_campaigns WHERE status='queued' ORDER BY id LIMIT 1")->fetch();
+            // A7: a scheduled broadcast waits for its time; each account gets its own language; a segment narrows the audience.
+            $campaign=$this->db->query("SELECT * FROM notification_campaigns WHERE status='queued' AND (scheduled_at IS NULL OR scheduled_at<=UTC_TIMESTAMP()) ORDER BY COALESCE(scheduled_at,created_at),id LIMIT 1")->fetch();
             if ($campaign) {
-                $filter=match($campaign['audience']) { 'active'=>" AND account_status='active'", 'verified'=>' AND email_verified_at IS NOT NULL', default=>'' };
-                $q=$this->db->prepare('SELECT id FROM users WHERE id>? AND id<=?'.$filter.' ORDER BY id LIMIT 100'); $q->execute([$campaign['last_user_id'],$campaign['max_user_id']]); $ids=$q->fetchAll(PDO::FETCH_COLUMN);
+                if ($campaign['scheduled_at'] !== null && (int)$campaign['last_user_id'] === 0 && (int)$campaign['recipient_count'] === 0) {
+                    // Include accounts created between scheduling and sending.
+                    $this->db->prepare('UPDATE notification_campaigns SET max_user_id=(SELECT COALESCE(MAX(id),0) FROM users) WHERE id=?')->execute([$campaign['id']]);
+                    $campaign['max_user_id']=(int)$this->db->query('SELECT COALESCE(MAX(id),0) FROM users')->fetchColumn();
+                }
+                $filter=match($campaign['audience']) { 'active'=>" AND u.account_status='active'", 'verified'=>" AND u.account_status='active' AND u.email_verified_at IS NOT NULL", default=>'' };
+                $params=[$campaign['last_user_id'],$campaign['max_user_id']];
+                if ($campaign['segment_id'] !== null) {
+                    $read=$this->db->prepare('SELECT filters FROM user_segments WHERE id=?');$read->execute([$campaign['segment_id']]);$filters=$read->fetchColumn();
+                    if ($filters === false) $filter.=' AND 1=0';
+                    else { [$condition,$segmentParams]=(new Admin\UserDirectory($this->db))->condition(json_decode((string)$filters,true) ?: []); $filter.=' AND '.$condition; array_push($params,...$segmentParams); }
+                }
+                $q=$this->db->prepare('SELECT u.id,u.language FROM users u WHERE u.id>? AND u.id<=?'.$filter.' ORDER BY u.id LIMIT 100'); $q->execute($params); $recipients=$q->fetchAll(PDO::FETCH_KEY_PAIR);
+                $ids=array_keys($recipients);
                 $this->db->beginTransaction();
                 try {
-                    foreach ($ids as $id) { $this->notify((int)$id,'announcement',$campaign['title'],$campaign['body'],'/notifications','campaign:'.$campaign['id'].':'.$id,(bool)$campaign['send_email']); $result['expanded']++; }
+                    foreach ($recipients as $id => $language) { [$title,$body]=EmailBroadcasts::textFor($campaign,$language); $this->notify((int)$id,'announcement',$title,$body,'/notifications','campaign:'.$campaign['id'].':'.$id,(bool)$campaign['send_email']); $result['expanded']++; }
                     $this->db->prepare('UPDATE notification_campaigns SET last_user_id=?,recipient_count=recipient_count+?,status=? WHERE id=?')->execute([$ids ? max($ids) : $campaign['max_user_id'],count($ids),count($ids)<100 ? 'completed':'queued',$campaign['id']]);
                     $this->db->commit();
                 } catch (\Throwable $e) { if($this->db->inTransaction())$this->db->rollBack(); throw $e; }

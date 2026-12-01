@@ -312,3 +312,22 @@
 @media (min-width: 1200px) { .k-nowrap-md { white-space: nowrap; } }
 /* Keep screen-reader-only header text inside the table's own scroll area. */
 .k-admin .table-responsive { position: relative; }
+
+/* A7 email: template editor with live preview, broadcasts and delivery log */
+.k-sheet.is-xwide { width: min(1180px, 100vw); }
+.k-callout.is-info { background: var(--kerjayaku-subtle); color: var(--kerjayaku-ink); }
+.k-callout.is-warning { background: var(--warn-bg, #fff5db); color: var(--warn, #805c13); }
+.k-callout p { margin: 0; }
+.k-stack > .k-callout, .k-section > .k-callout { margin: 0; }
+.k-email-editor { display: grid; gap: var(--space-5); align-items: start; }
+.k-email-preview { display: grid; gap: var(--space-2); min-width: 0; }
+.k-email-preview .k-row .form-label { margin: 0; }
+.k-email-preview .k-segmented, .k-row .k-segmented { margin: 0; }
+.k-email-frame { min-width: 0; }
+.k-email-frame iframe { display: block; width: 100%; height: 560px; border: 1px solid var(--kerjayaku-border); border-radius: var(--radius-control); background: #f1f3f5; }
+.k-email-frame.is-phone { max-width: 375px; margin-inline: auto; }
+.k-me-auto { margin-inline-end: auto; }
+@media (min-width: 1200px) { .k-email-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } .k-email-preview { position: sticky; top: 0; } }
+@media (max-width: 599.98px) { .k-email-frame iframe { height: 480px; } }
+.k-callout.is-page { margin: 0 0 var(--space-4); }
+.k-check.form-switch .form-check-input:checked { background-color: var(--color-action); border-color: var(--color-action); }

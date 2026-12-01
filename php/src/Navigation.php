@@ -48,7 +48,7 @@ final class Navigation
         ],
         'admin.controls' => [
             'configuration' => ['admin.system', 'system', ['features'=>['admin.visibility','features'], 'system'=>['admin.sessionSettings','system'], 'maintenance'=>['admin.maintenance','system'], 'uploads'=>['admin.uploads','system']]],
-            'mail' => ['admin.mail', 'email', ['email'=>['admin.testMail','email'], 'notifications'=>['admin.broadcast','notifications']]],
+            'mail' => ['admin.mail', 'email', ['broadcasts'=>['admin.broadcasts','notifications'], 'emailtemplates'=>['admin.emailTemplates','email'], 'deliverylog'=>['admin.deliveryLog','email'], 'email'=>['admin.mailSettings','email']]],
             'security' => ['admin.security', 'security', 'security'],
             'health' => ['admin.health', 'health', 'operations'],
             'recovery' => ['admin.recovery', 'recovery', 'recovery'],
@@ -81,7 +81,7 @@ final class Navigation
     /** Every admin view that has its own URL at /admin/{view}. Access is still decided per module by the API. */
     public static function adminViews(): array
     {
-        $views = ['alerts', 'store'];
+        $views = ['alerts', 'store', 'notifications'];
         foreach (self::ADMIN as $items) {
             foreach ($items as $id => [, , $access]) {
                 $views[] = $id;

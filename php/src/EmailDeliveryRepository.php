@@ -43,6 +43,52 @@ final class EmailDeliveryRepository
         return $statement->fetchAll() ?: [];
     }
 
+    /**
+     * A7: filtered, paged delivery history. An exact address is matched by its hash, so addresses are never stored or
+     * searched in plain text. Dates are Malaysia calendar days.
+     */
+    public function search(array $input, int $page = 1, int $pageSize = 25): array
+    {
+        $where = ['1=1'];
+        $params = [];
+        $purpose = is_string($input['purpose'] ?? null) && preg_match('/^[a-z_]{2,50}$/D', $input['purpose']) ? $input['purpose'] : null;
+        if ($purpose !== null) { $where[] = 'purpose = ?'; $params[] = $purpose; }
+        $status = in_array($input['status'] ?? '', ['accepted', 'failed'], true) ? $input['status'] : null;
+        if ($status !== null) { $where[] = 'status = ?'; $params[] = $status; }
+        $zone = new \DateTimeZone('Asia/Kuala_Lumpur');
+        foreach (['from' => '>=', 'to' => '<'] as $key => $operator) {
+            $day = $input[$key] ?? null;
+            if (!is_string($day) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $day) || !checkdate((int) substr($day, 5, 2), (int) substr($day, 8, 2), (int) substr($day, 0, 4))) continue;
+            $start = new \DateTimeImmutable($day . ' 00:00:00', $zone);
+            if ($key === 'to') $start = $start->modify('+1 day');
+            $where[] = "created_at $operator ?";
+            $params[] = $start->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        }
+        $email = is_string($input['email'] ?? null) ? trim($input['email']) : '';
+        if ($email !== '') {
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) throw new \DomainException('Enter a full email address to find its deliveries.');
+            $where[] = 'recipient_hash = ?';
+            $params[] = hash('sha256', mb_strtolower($email));
+        }
+        $sql = implode(' AND ', $where);
+        $count = $this->db->prepare("SELECT COUNT(*) FROM email_delivery_logs WHERE $sql");
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+        $page = max(1, min($page, max(1, (int) ceil($total / $pageSize))));
+        $rows = $this->db->prepare("SELECT id, purpose, recipient_mask, transport, status, created_at FROM email_delivery_logs WHERE $sql ORDER BY id DESC LIMIT $pageSize OFFSET " . (($page - 1) * $pageSize));
+        $rows->execute($params);
+        $day = $this->db->query("SELECT status, COUNT(*) FROM email_delivery_logs WHERE created_at >= UTC_TIMESTAMP() - INTERVAL 1 DAY GROUP BY status")->fetchAll(\PDO::FETCH_KEY_PAIR);
+        return ['items' => $rows->fetchAll(), 'total' => $total, 'page' => $page, 'pageSize' => $pageSize,
+            'purposes' => $this->db->query('SELECT DISTINCT purpose FROM email_delivery_logs ORDER BY purpose')->fetchAll(\PDO::FETCH_COLUMN),
+            'lastDay' => ['accepted' => (int) ($day['accepted'] ?? 0), 'failed' => (int) ($day['failed'] ?? 0)]];
+    }
+
+    /** Masked address for display. */
+    public static function masked(string $email): string
+    {
+        return self::mask($email);
+    }
+
     private static function mask(string $email): string
     {
         $email = mb_strtolower(trim($email));

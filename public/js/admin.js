@@ -155,7 +155,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     ai: ['AI usage', 'Usage policy', 'Set system availability, Coin allowance and renewal frequency.'],
     system: ['System settings', 'Application policy', 'Manage public access, account features and session limits.'],
     mochi: ['Mochi', 'Companion controls', 'Manage how Mochi plays, coaches and appears across Kerjayaku.'],
-    email: ['Test Email', 'Delivery configuration', 'Review SMTP readiness and recent delivery results.'],
+    email: ['Mail settings', 'Delivery configuration', 'Set up the mail server and send a delivery test.'],
+    emailtemplates: ['Email templates', 'Email', 'The wording of every email people receive, in English and Malay.'],
+    broadcasts: ['Broadcasts', 'Email', 'Send one message to many accounts, in Notifications and by email.'],
+    deliverylog: ['Delivery log', 'Email', 'What was sent, what failed, and what is waiting.'],
     admins: ['Administrators', 'Privileged access', 'Add administrators, set their role and sign-in protection, and remove access.'],
     roles: ['Roles', 'Privileged access', 'Decide what each delegated administrator can see and change.'],
     sales: ['Sales and store', 'Revenue', 'Review package sales, payments and how the store looks.'],
@@ -635,6 +638,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (Number(currentAdmin.must_change_password)) return;
     if (!currentAdmin.two_factor_enabled) { viewGeneration++; return access?.enrol(); }
     if (view === 'password') view = 'profile';
+    if (view === 'notifications') view = 'broadcasts'; // A7: the old Broadcast page.
     if (view && Object.keys(navigation[view]?.members ?? {}).length) {
       view = allowedMembers(view)[0];
     }
@@ -854,6 +858,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (modules.views.pricing) modules.views.sales = modules.views.pricing;
     Object.assign(modules.views, window.ReGenAdminPricing({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminPromotions({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
+    Object.assign(modules.views, window.ReGenAdminEmail({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
     Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
@@ -892,7 +897,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(changed(['support','feedback']))refreshWorkQueues();
     if(changed(['alerts']))refreshAlerts();
     if(changed(['profile','admins']))await updateAccess();
-    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],promotions:['pricing','store'],schedules:['pricing','store'],uploads:['system']};
+    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],promotions:['pricing','store'],emailtemplates:['email'],broadcasts:['email'],deliverylog:['email'],schedules:['pricing','store'],uploads:['system']};
     if(!changed(related[activeView]||[]))return;
     if(activeView==='support')return modules.refreshSupport();
     if(root.querySelector('form[data-live-dirty="true"]')){

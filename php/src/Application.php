@@ -22,6 +22,7 @@ final class Application
     use Actions\AdminUserActions;
     use Actions\AdminPricingActions;
     use Actions\AdminPromotionActions;
+    use Actions\AdminEmailActions;
     use Actions\CommerceActions;
     use Actions\PaymentActions;
 
@@ -84,6 +85,7 @@ final class Application
             ),
             (string) Config::get('mail.transport', 'smtp')
         );
+        $this->emailVerification->useTemplates(new EmailTemplates($db));
         $this->openai = new OpenAIService(
             (string) Config::get('openai.api_key', ''),
             (string) Config::get('openai.model', 'gpt-5.4-mini')
@@ -215,6 +217,7 @@ final class Application
             $this->userDirectoryRoutes($path, $method);
             $this->adminPricingRoutes($path, $method);
             $this->adminPromotionRoutes($path, $method);
+            $this->adminEmailRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);
@@ -767,6 +770,22 @@ final class Application
             Session::destroy();
             return false;
         }
+        $this->rememberLanguage(Session::userId());
         return $this->userAuthorized = true;
+    }
+
+    /** A7: emails use the language the account reads Kerjayaku in. Saved when it changes, and once per session if unset. */
+    private function rememberLanguage(int $userId): void
+    {
+        $choice = $_GET['lang'] ?? null;
+        $explicit = in_array($choice, ['en', 'ms'], true);
+        if (!$explicit && !empty($_SESSION['regen_language_saved'])) return;
+        try {
+            $this->db->prepare('UPDATE users SET language=? WHERE id=? AND ' . ($explicit ? '(language IS NULL OR language<>?)' : 'language IS NULL'))
+                ->execute($explicit ? [$choice, $userId, $choice] : [InterfaceText::language(), $userId]);
+            $_SESSION['regen_language_saved'] = true;
+        } catch (\PDOException) {
+            // Before migration 037.
+        }
     }
 }

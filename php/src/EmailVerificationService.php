@@ -10,6 +10,8 @@ final class EmailVerificationService
     private const MAX_TTL_SECONDS = 86400;
 
     private readonly ?\Closure $transport;
+    /** A7: administrator wording. Without it every email uses the built-in wording. */
+    private ?EmailTemplates $templates = null;
 
     public function __construct(
         private readonly string $appUrl,
@@ -41,6 +43,61 @@ final class EmailVerificationService
             && $transportReady;
     }
 
+    public function useTemplates(EmailTemplates $templates): self
+    {
+        $this->templates = $templates;
+        return $this;
+    }
+
+    private function templates(): EmailTemplates
+    {
+        return $this->templates ??= new EmailTemplates(Database::existingConnection());
+    }
+
+    /** The recipient's saved language; otherwise the language of this request (registration), or English for the worker. */
+    private function localeFor(string $email): string
+    {
+        return $this->templates()->languageFor($email) ?? (PHP_SAPI === 'cli' ? 'en' : InterfaceText::language());
+    }
+
+    /** Email wording for preview and test sends: subject, HTML and plain text with example values. */
+    public function preview(string $key, string $locale, ?array $fields = null): array
+    {
+        $text = $this->templates()->render($key, $locale, EmailTemplates::SAMPLES, $fields);
+        $rows = $key === 'payment_receipt' ? EmailTemplate::receiptDetails("Your package is ready.\n\nPackage: Interview sprint\nPayment: MYR 23.20\nOrder reference: RG-0000000000000000000000000000example") : [];
+        $mail = $this->compose($text, $rows, EmailTemplates::audience($key), $locale, $this->sampleUrl($key));
+        return ['subject' => $text['subject'], 'html' => $mail->html(), 'plain' => $mail->plain()];
+    }
+
+    /** Send one template, with example values, to an administrator's own address. */
+    public function sendTemplateTest(string $email, string $key, string $locale, ?array $fields = null): bool
+    {
+        if (!$this->configured() || filter_var($email, FILTER_VALIDATE_EMAIL) === false) return false;
+        $text = $this->templates()->render($key, $locale, EmailTemplates::SAMPLES, $fields);
+        $text['subject'] = ($locale === 'ms' ? '[Ujian] ' : '[Test] ') . $text['subject'];
+        $rows = $key === 'payment_receipt' ? EmailTemplate::receiptDetails("Your package is ready.\n\nPackage: Interview sprint\nPayment: MYR 23.20\nOrder reference: RG-0000000000000000000000000000example") : [];
+        try {
+            return $this->deliverText(trim($email), $text, $rows, EmailTemplates::audience($key), $locale, $this->sampleUrl($key));
+        } catch (\Throwable $error) {
+            error_log('[Email Template Test] Delivery failed: ' . $error::class);
+            return false;
+        }
+    }
+
+    private function sampleUrl(string $key): string
+    {
+        $base = $this->validatedAppUrl() ?: 'https://kerjayaku.example';
+        return match ($key) {
+            'email_test' => '',
+            'verify_email' => $base . '/verify-email',
+            'password_reset' => $base . '/reset-password',
+            'welcome' => $base . '/builder',
+            'payment_receipt' => $base . '/store/payments',
+            'support_update' => $base . '/support',
+            default => $base . '/notifications',
+        };
+    }
+
     public static function fromConfig(): self
     {
         return new self((string)Config::get('app.url',''),(string)Config::get('app.env','production'),(string)Config::get('mail.from_email',''),Brand::display((string)Config::get('mail.from_name',Brand::PRODUCT)),(string)Config::get('mail.reply_to',''),(int)Config::get('email_verification.ttl',3600),null,new SmtpMailer((string)Config::get('mail.smtp_host',''),(int)Config::get('mail.smtp_port',587),(string)Config::get('mail.smtp_username',''),(string)Config::get('mail.smtp_password',''),(string)Config::get('mail.smtp_encryption','tls'),(int)Config::get('mail.smtp_timeout',15)),(string)Config::get('mail.transport','smtp'));
@@ -51,15 +108,8 @@ final class EmailVerificationService
         if (!$this->configured() || !self::validToken($token)) return false;
         $url = $this->validatedAppUrl() . '/reset-password#token=' . rawurlencode($token);
         try {
-            return $this->deliver(
-                $email,
-                'Reset your Kerjayaku password',
-                'An administrator requested a password reset for your Kerjayaku account.',
-                'Choose a new password',
-                $url,
-                heading: 'About this reset link',
-                detail: "The link expires in 30 minutes and works once.\n\nIf you weren’t expecting this email, you can ignore it. Your current password stays active until you choose a new one."
-            );
+            $locale = $this->localeFor($email);
+            return $this->deliverText($email, $this->templates()->render('password_reset', $locale, ['minutes' => 30]), [], 'transactional', $locale, $url);
         } catch (\Throwable $error) {
             error_log('[Password Reset Mail] ' . $error::class);
             return false;
@@ -106,15 +156,9 @@ final class EmailVerificationService
             max(self::MIN_TTL_SECONDS, min(self::MAX_TTL_SECONDS, $this->ttlSeconds)) / 60
         );
         try {
-            return $this->deliver(
-                $email,
-                'Verify your Kerjayaku account',
-                "Hi " . $name . ",\n\nConfirm this email address to use it with your Kerjayaku account.",
-                'Verify email',
-                $verifyUrl,
-                heading: 'About this verification link',
-                detail: 'The link expires in ' . $minutes . ' minutes and works once. If you weren’t expecting this email, you can ignore it.'
-            );
+            $locale = $this->localeFor($email);
+            $text = $this->templates()->render('verify_email', $locale, ['firstName' => $name === 'there' && $locale === 'ms' ? 'anda' : $name, 'minutes' => $minutes]);
+            return $this->deliverText($email, $text, [], 'transactional', $locale, $verifyUrl);
         } catch (\Throwable $error) {
             // NEVER LOG THE RECIPIENT, RAW TOKEN, OR VERIFICATION URL.
             error_log('[Email Verification] Delivery failed: ' . $error::class);
@@ -142,14 +186,8 @@ final class EmailVerificationService
             return false;
         }
         try {
-            return $this->deliver(
-                trim($email),
-                'Kerjayaku email delivery test',
-                'Kerjayaku sent this test using the mail settings configured in Administration.',
-                heading: 'What this confirms',
-                detail: 'If you’re reading this in your inbox, the test reached this address. No action is required.',
-                audience: 'admin'
-            );
+            $locale = InterfaceText::language();
+            return $this->deliverText(trim($email), $this->templates()->render('email_test', $locale, []), [], 'admin', $locale, '');
         } catch (\Throwable $error) {
             error_log('[Email Test] Delivery failed: ' . $error::class);
             return false;
@@ -164,28 +202,52 @@ final class EmailVerificationService
             $receipt || $welcome => 'transactional',
             default => 'optional',
         };
-        [$action, $intro, $heading] = match (true) {
-            $receipt => ['View payment', 'Your payment is confirmed and your Kerjayaku package is ready.', 'Order summary'],
-            $welcome => ['Open Resume Studio', 'Your Kerjayaku workspace is ready. Start with a resume you can update as you go.', 'Start your first resume'],
-            $audience === 'admin' => ['Open administration', '', 'Alert details'],
-            $category === 'support' || str_starts_with($link, '/support') => ['View support ticket', '', 'Support update'],
-            $category === 'security' => ['View notifications', '', 'Security details'],
-            $category === 'announcement' => ['View announcement', '', 'Announcement details'],
-            default => ['View notifications', '', 'Account update'],
-        };
-        if ($link === '/dashboard') $action = 'Open workspace';
-        if ($link === '/builder') $action = 'Open Resume Studio';
         $details = $receipt ? EmailTemplate::receiptDetails($body) : [];
         try {
-            return $this->deliver(
-                $email, $subject, $intro, $action, $this->validatedAppUrl() . $link,
-                heading: $heading,
-                detail: $details === [] ? $body : '',
-                rows: $details,
-                audience: $audience
-            );
+            if ($audience === 'admin') {
+                // Administrator alerts stay in English and are not editable.
+                return $this->deliver($email, $subject, '', 'Open administration', $this->validatedAppUrl() . $link, heading: 'Alert details', detail: $body, audience: 'admin');
+            }
+            $key = match (true) {
+                $receipt => 'payment_receipt',
+                $welcome => 'welcome',
+                $category === 'support' || str_starts_with($link, '/support') => 'support_update',
+                $category === 'security' => 'security_alert',
+                $category === 'announcement' => 'announcement',
+                default => 'account_update',
+            };
+            $locale = $this->localeFor($email);
+            $first = $welcome ? $this->templates()->firstNameFor($email) : '';
+            $text = $this->templates()->render($key, $locale, ['title' => $subject, 'message' => $body, 'package' => $details['Package'] ?? '',
+                'firstName' => $first !== '' ? $first : ($locale === 'ms' ? 'anda' : 'there')]);
+            if ($receipt && $details === []) $text['detail'] = $body; // An older receipt format: show it as written.
+            return $this->deliverText($email, $text, $details, $audience, $locale, $this->validatedAppUrl() . $link);
         } catch (MailDeliveryUncertain | MailDeliveryRejected $error) { throw $error; }
         catch (\Throwable $error) { error_log('[Notification Mail] ' . $error::class); return false; }
+    }
+
+    /** Footer links for an audience, in the email's language. */
+    private function footer(string $audience, string $locale): array
+    {
+        $support = $locale === 'ms' ? 'Hubungi bantuan' : 'Contact support';
+        return match ($audience) {
+            'admin' => [],
+            'optional' => [$support => $this->validatedAppUrl() . '/support', ($locale === 'ms' ? 'Urus pilihan e-mel' : 'Manage email preferences') => $this->validatedAppUrl() . '/notifications'],
+            default => [$support => $this->validatedAppUrl() . '/support'],
+        };
+    }
+
+    /** @param array<string, string> $text @param array<string, string> $rows */
+    private function compose(array $text, array $rows, string $audience, string $locale, string $url): EmailTemplate
+    {
+        return new EmailTemplate($text['subject'], $text['intro'], $text['heading'], $text['detail'], $rows, $text['action'], $url, $this->footer($audience, $locale), $locale);
+    }
+
+    /** @param array<string, string> $text @param array<string, string> $rows */
+    private function deliverText(string $email, array $text, array $rows, string $audience, string $locale, string $url): bool
+    {
+        if ($text['subject'] === '' || preg_match('/[\r\n]/', $text['subject'])) return false;
+        return $this->transmit($email, $text['subject'], $this->compose($text, $rows, $audience, $locale, $url));
     }
 
     /** @param array<string, string> $rows */
@@ -201,15 +263,11 @@ final class EmailVerificationService
         string $audience = 'transactional',
     ): bool
     {
-        $footer = match ($audience) {
-            'admin' => [],
-            'optional' => [
-                'Contact support' => $this->validatedAppUrl() . '/support',
-                'Manage email preferences' => $this->validatedAppUrl() . '/notifications',
-            ],
-            default => ['Contact support' => $this->validatedAppUrl() . '/support'],
-        };
-        $mail = new EmailTemplate($subject, $intro, $heading, $detail, $rows, $action, $url, $footer);
+        return $this->transmit($email, $subject, new EmailTemplate($subject, $intro, $heading, $detail, $rows, $action, $url, $this->footer($audience, 'en')));
+    }
+
+    private function transmit(string $email, string $subject, EmailTemplate $mail): bool
+    {
         $plain = str_replace(["\r\n", "\r"], "\n", $mail->plain());
         $html = str_replace(["\r\n", "\r"], "\n", $mail->html());
         $boundary = 'regen_' . bin2hex(random_bytes(16));

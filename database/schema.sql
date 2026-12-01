@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   email_verified_at DATETIME(3) NULL,
   account_status VARCHAR(20) NOT NULL DEFAULT 'active',
   ai_token_limit SMALLINT UNSIGNED NULL,
+  language     CHAR(2)      NULL,
   created_at   TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
   updated_at   TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_users_status_created (account_status, created_at)
@@ -356,6 +357,12 @@ CREATE TABLE IF NOT EXISTS notification_campaigns (
   last_user_id INT NOT NULL DEFAULT 0,
   max_user_id INT NOT NULL,
   recipient_count INT NOT NULL DEFAULT 0,
+  title_ms VARCHAR(180) NULL,
+  body_ms TEXT NULL,
+  segment_id INT NULL,
+  scheduled_at DATETIME NULL,
+  cancelled_at DATETIME NULL,
+  cancelled_by INT NULL,
   created_by INT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL
@@ -1096,4 +1103,20 @@ CREATE TABLE IF NOT EXISTS price_schedules (
   applied_at DATETIME NULL,
   INDEX idx_schedule_due (state, run_at),
   FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin v3 phase A7: editable email wording.
+CREATE TABLE IF NOT EXISTS email_templates (
+  template_key VARCHAR(40) NOT NULL,
+  locale CHAR(2) NOT NULL,
+  subject VARCHAR(200) NOT NULL,
+  intro TEXT NOT NULL,
+  heading VARCHAR(120) NOT NULL,
+  detail TEXT NOT NULL,
+  action VARCHAR(60) NOT NULL DEFAULT '',
+  version INT NOT NULL DEFAULT 1,
+  updated_by INT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (template_key, locale),
+  FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

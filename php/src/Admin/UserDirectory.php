@@ -180,9 +180,10 @@ final class UserDirectory
         $name = $read->fetchColumn();
         if ($name === false) throw new \DomainException('This segment no longer exists.');
         // A6: removing a segment would silently widen a promotion or campaign to every account.
-        $used = $this->db->prepare('SELECT (SELECT COUNT(*) FROM promotions WHERE segment_id = ?) + (SELECT COUNT(*) FROM campaigns WHERE segment_id = ?)');
-        $used->execute([$id, $id]);
-        if ((int) $used->fetchColumn() > 0) throw new \DomainException('This segment is used by a promotion or campaign. Change those first.');
+        $used = $this->db->prepare("SELECT (SELECT COUNT(*) FROM promotions WHERE segment_id = ?) + (SELECT COUNT(*) FROM campaigns WHERE segment_id = ?)
+            + (SELECT COUNT(*) FROM notification_campaigns WHERE segment_id = ? AND status = 'queued')");
+        $used->execute([$id, $id, $id]);
+        if ((int) $used->fetchColumn() > 0) throw new \DomainException('This segment is used by a promotion, announcement or broadcast that hasn’t finished. Change those first.');
         $this->db->prepare('DELETE FROM user_segments WHERE id = ?')->execute([$id]);
         (new AuditLogger($this->db))->log('admin.segment_deleted', 'user_segment', $id, ['name' => $name], 'admin', $actorId);
     }
@@ -198,6 +199,12 @@ final class UserDirectory
         $query = $this->db->prepare("SELECT EXISTS(SELECT 1 FROM users u WHERE $where AND u.id = ?)");
         $query->execute([...$params, $userId]);
         return (bool) $query->fetchColumn();
+    }
+
+    /** SQL condition (on alias u) matching a segment's filters, for queries elsewhere. @return array{0:string,1:list<mixed>} */
+    public function condition(array $filters): array
+    {
+        return $this->where(self::filters($filters));
     }
 
     /** Segment names by id, for labels. */

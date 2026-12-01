@@ -18,7 +18,13 @@ final class EmailTemplate
         private readonly string $action,
         private readonly string $url,
         private readonly array $footer,
+        private readonly string $lang = 'en',
     ) {}
+
+    private function operatedBy(): string
+    {
+        return $this->lang === 'ms' ? 'Dikendalikan oleh' : 'Operated by';
+    }
 
     /** @return array<string, string> */
     public static function receiptDetails(string $body): array
@@ -45,7 +51,7 @@ final class EmailTemplate
         $section = implode("\n", $section);
         $action = $this->url === '' ? '' : $this->action . "\n" . $this->url;
         $content = $this->intro === '' ? [$section, $action] : [$this->intro, $action, $section];
-        $footer = [Brand::NAME, 'Operated by ' . Brand::COMPANY . ' (' . Brand::REGISTRATION . ')'];
+        $footer = [Brand::NAME, $this->operatedBy() . ' ' . Brand::COMPANY . ' (' . Brand::REGISTRATION . ')'];
         foreach ($this->footer as $label => $url) $footer[] = $label . "\n" . $url;
         return implode("\n\n", array_filter([$this->title, ...$content, implode("\n", $footer)], static fn(string $text): bool => $text !== ''));
     }
@@ -56,6 +62,8 @@ final class EmailTemplate
         $brand = self::escape(Brand::PRODUCT);
         $company = self::escape(Brand::COMPANY);
         $registration = self::escape(Brand::REGISTRATION);
+        $lang = $this->lang === 'ms' ? 'ms' : 'en';
+        $operatedBy = self::escape($this->operatedBy());
         $button = $this->button();
         $section = $this->section();
         $content = $this->intro === ''
@@ -69,7 +77,7 @@ final class EmailTemplate
         if ($footer !== '') $footer = '<p style="margin:0 0 8px;overflow-wrap:anywhere">' . $footer . '</p>';
         return <<<HTML
             <!doctype html>
-            <html lang="en">
+            <html lang="{$lang}">
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -98,7 +106,7 @@ final class EmailTemplate
                                     <td align="left" bgcolor="#f7f8fa" style="padding:16px 24px;border-top:1px solid #dce0e5;
                                         font:14px/22px Arial,Helvetica,sans-serif;color:#555a65;overflow-wrap:anywhere">
                                         {$footer}
-                                        <p style="margin:0">Operated by <strong style="color:#353943">{$company}</strong><br>{$registration}</p>
+                                        <p style="margin:0">{$operatedBy} <strong style="color:#353943">{$company}</strong><br>{$registration}</p>
                                     </td>
                                 </tr>
                             </table>
