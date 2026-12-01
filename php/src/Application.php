@@ -18,6 +18,7 @@ final class Application
     use Actions\AdminWorkspaceActions;
     use Actions\LiveActions;
     use Actions\AdminSecurityActions;
+    use Actions\AdminActivityActions;
     use Actions\CommerceActions;
     use Actions\PaymentActions;
 
@@ -207,6 +208,7 @@ final class Application
             }
             $this->adminSecurityGate($activeAdmin, $path, $method);
             $this->adminSecurityRoutes($path, $method);
+            $this->activityRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);

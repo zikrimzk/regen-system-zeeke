@@ -35,6 +35,7 @@
       "@php scripts/check-page-assets.php",
       "@php scripts/check-phase01.php",
       "@php scripts/check-admin-security.php",
+      "@php scripts/check-activity-log.php",
       "@php scripts/check-site.php",
       "@php scripts/check-templates.php",
       "@php scripts/check-writing.php",

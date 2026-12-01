@@ -59,7 +59,8 @@ final class AdminRoutes
         ['/recovery(?:/\d+)?', 'GET', ['recovery.view']],
         ['/recovery|/recovery/\d+/restore', 'POST', ['recovery.manage']],
         ['/recovery/policy', 'PUT', ['recovery.manage']],
-        ['/audit|/audit/search', 'GET', ['audit.view']],
+        ['/audit|/audit/search|/audit/entries(?:/\d+)?|/audit/integrity|/audit/retention', 'GET', ['audit.view']],
+        ['/audit/retention', 'PUT', ['system.manage']],
         ['/audit/export', 'GET', ['audit.export']],
         ['/admins(?:/\d+/permissions)?|/admins/\d+/sessions|/roles|/permissions', 'GET', ['admins.view']],
         ['/roles', 'POST', ['admins.manage']],
@@ -86,7 +87,7 @@ final class AdminRoutes
         ['/admins/\d+/(?:two-factor/reset|sessions/revoke)|/two-factor/recovery-codes', 'POST'],
         ['/pricing/[a-z_]+|/store/policy|/store/packages/\d+', 'PUT'],
         ['/store/packages(?:/\d+/grant)?|/users/\d+/packages(?:/\d+/(?:adjust|replace|revoke))?', 'POST'],
-        ['/maintenance|/settings/(?:system|bootstrap-access)|/email/config', 'PUT'],
+        ['/maintenance|/settings/(?:system|bootstrap-access)|/email/config|/audit/retention', 'PUT'],
         ['/users/\d+/(?:export|delete)|/operations/revoke-all-sessions|/recovery/\d+/restore|/notifications/campaigns', 'POST'],
         ['/audit/export|/reports/export|/feedback/export', 'GET'],
     ];

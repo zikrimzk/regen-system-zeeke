@@ -389,5 +389,5 @@ window.ReGenAdminAccess = context => {
     const view = sheet(`${admin.first_name} ${admin.last_name}`, panel, {wide: delegated});
   }
 
-  return {views: {admins, roles}, enrol, security, stepUp};
+  return {views: {admins, roles}, enrol, security, stepUp, sheet};
 };

@@ -37,21 +37,18 @@ final class AuditLogger
                 $safeMetadata,
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
             );
-            $statement = $this->db->prepare(
-                'INSERT INTO audit_logs
-                    (actor_type, actor_id, event_type, target_type, target_id, ip_hash, user_agent, metadata)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            $statement->execute([
-                mb_substr($actorType, 0, 20),
-                $actorId > 0 ? $actorId : null,
-                mb_substr($event, 0, 100),
-                $targetType !== null ? mb_substr($targetType, 0, 50) : null,
-                $targetId !== null ? mb_substr((string) $targetId, 0, 100) : null,
-                hash('sha256', RateLimiter::clientIdentity()),
-                mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'), 0, 255),
-                is_string($encoded) ? $encoded : null,
-            ]);
+            $row = [
+                'actor_type' => mb_substr($actorType, 0, 20),
+                'actor_id' => $actorId > 0 ? $actorId : null,
+                'event_type' => mb_substr($event, 0, 100),
+                'target_type' => $targetType !== null ? mb_substr($targetType, 0, 50) : null,
+                'target_id' => $targetId !== null ? mb_substr((string) $targetId, 0, 100) : null,
+                'ip_hash' => hash('sha256', RateLimiter::clientIdentity()),
+                'metadata' => is_string($encoded) ? $encoded : null,
+                'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s.v'),
+                'request_id' => preg_match('/^[a-f0-9]{8,32}$/D', (string) ($_SERVER['REGEN_REQUEST_ID'] ?? '')) ? (string) $_SERVER['REGEN_REQUEST_ID'] : null,
+            ];
+            $this->insert($row, mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'), 0, 255));
             if (in_array($event, ['support.ticket_created','feedback.submitted'], true)) {
                 $module = $event === 'feedback.submitted' ? 'feedback' : 'support';
                 (new AdminAlertService($this->db))->publish($module, $module === 'feedback' ? 'New user feedback' : 'New support request',
@@ -81,6 +78,35 @@ final class AuditLogger
             try {
                 file_put_contents(Storage::directory('audit').'/fallback.ndjson',json_encode(['event'=>$event,'targetType'=>$targetType,'targetId'=>$targetId,'actorType'=>$actorType,'actorId'=>$actorId,'requestId'=>$_SERVER['REGEN_REQUEST_ID']??null,'at'=>gmdate(DATE_ATOM)],JSON_THROW_ON_ERROR)."\n",FILE_APPEND|LOCK_EX);
             } catch (Throwable) { error_log('[Audit Fallback Error] Unable to persist audit record.'); }
+        }
+    }
+
+    /**
+     * Activity entries are chained for tamper evidence (Admin\ActivityChain); request-trail rows are not,
+     * so ordinary page traffic never waits on the chain lock.
+     */
+    private function insert(array $row, string $userAgent): void
+    {
+        $sql = 'INSERT INTO audit_logs (actor_type, actor_id, event_type, target_type, target_id, ip_hash, user_agent, metadata, created_at, request_id, chain_prev, chain_hash)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+        $values = static fn(?string $prev, ?string $hash): array => [$row['actor_type'], $row['actor_id'], $row['event_type'], $row['target_type'],
+            $row['target_id'], $row['ip_hash'], $userAgent, $row['metadata'], $row['created_at'], $row['request_id'], $prev, $hash];
+        if (Admin\ActivityCatalogue::isRequestTrail($row['event_type'])) {
+            $this->db->prepare($sql)->execute($values(null, null));
+            return;
+        }
+        $own = !$this->db->inTransaction();
+        if ($own) $this->db->beginTransaction();
+        try {
+            $previous = (string) ($this->db->query('SELECT last_hash FROM audit_chain WHERE id = 1 FOR UPDATE')->fetchColumn() ?: Admin\ActivityChain::GENESIS);
+            $hash = Admin\ActivityChain::hash($previous, $row, Admin\ActivityChain::key());
+            $this->db->prepare($sql)->execute($values($previous, $hash));
+            $this->db->prepare('INSERT INTO audit_chain (id, last_id, last_hash) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE last_id = VALUES(last_id), last_hash = VALUES(last_hash)')
+                ->execute([(int) $this->db->lastInsertId(), $hash]);
+            if ($own) $this->db->commit();
+        } catch (Throwable $error) {
+            if ($own && $this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
         }
     }
 

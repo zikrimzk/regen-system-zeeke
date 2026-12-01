@@ -673,15 +673,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     stamp();
   }
 
-  async function audit() {
-    const response = await api('/api/admin/audit?limit=150');
-    if (response.viewGeneration !== viewGeneration || activeView !== "audit") return;
-    if (!response.success) return fail(response.message);
-    const logs = response.logs || [];
-    root.innerHTML = `<section class="admin-panel"><div class="panel-title"><div><h2>Recorded operations</h2><p>Newest entries first. Values are escaped before display.</p></div><span class="admin-result-count">${logs.length} entries shown</span></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Target</th><th>Recorded details</th></tr></thead><tbody>${logs.length ? logs.map(log => `<tr><td>${safe(formatDate(log.created_at))}</td><td>${safe(log.actor_type)}${log.actor_id ? ` #${Number(log.actor_id)}` : ''}</td><td class="audit-event">${safe(log.event_type)}</td><td>${safe(log.target_type || '-')} ${safe(log.target_id || '')}</td><td><small class="audit-meta">${safe(typeof log.metadata === 'string' ? log.metadata : JSON.stringify(log.metadata || {}))}</small></td></tr>`).join('') : '<tr><td colspan="5">No activity has been recorded.</td></tr>'}</tbody></table></div></section>`;
-    stamp();
-  }
-
   function passwordSetup(required = true, append = false) {
     headings.password = required ? ['Password setup', 'Required security step', 'Replace the temporary password before using administration features.'] : ['My password', 'Personal security', 'Use a unique password to protect your administrator account.'];
     if(!append)setHeading('password');
@@ -776,7 +767,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
     if (view === 'pending') { setHeading('pending'); root.innerHTML = '<section class="admin-panel control-empty"><h2>Your account is ready</h2><p>A super administrator needs to assign your module access. You can change your password or sign out using the navigation.</p></section>'; return; }
     if(view==='profile'){await modules.views.profile();if(generation===viewGeneration){if(Number(currentAdmin.is_bootstrap))root.insertAdjacentHTML('beforeend','<section class="admin-panel"><h2>Use a personal password</h2><p class="muted">The shared starter account keeps its setup credentials. Create a personal administrator account, complete password setup, then disable temporary access in System settings.</p></section>');else passwordSetup(false,true);if(generation===viewGeneration)await access?.security();}return;}
-    const builtIn={overview,users:userList,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,operations,audit};
+    const builtIn={overview,users:userList,ai:aiControls,system:systemControls,mochi:mochiControls,email:emailControls,operations};
     const render=modules.views[view]||builtIn[view];
     if(typeof render!=='function')return fail('This administration module could not load. Reload to retrieve the current application files.',true);
     await render();
@@ -999,6 +990,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     access = window.ReGenAdminAccess({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin});
     Object.assign(modules.views, access.views);
+    Object.assign(modules.views, window.ReGenAdminActivity({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp}).views);
   } catch(error) {
     console.error('Administrator access module could not initialize:',error);
   }
@@ -1045,7 +1037,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const notice=document.createElement('div');notice.className='live-update-note';notice.innerHTML='<p>New data is available. Your unsaved changes are still here.</p><button class="btn btn-secondary" type="button">Review latest data</button>';
       notice.querySelector('button').onclick=()=>openConfirmation({title:'Review the latest data?',message:'Unsaved changes on this page will be replaced by the current server values.',submitLabel:'Review latest',type:'standard',onConfirm:async()=>show(activeView)});root.prepend(notice);return;
     }
-    const builtIn={overview,users:userList,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,operations,audit};
+    const builtIn={overview,users:userList,ai:aiControls,mochi:mochiControls,system:systemControls,email:emailControls,operations};
     await(modules.views[activeView]||builtIn[activeView])?.();
     window.ReGenAdminCharts.paginateTables(root);
   }

@@ -168,8 +168,8 @@ final class NotificationService
                 $result[$ok?'accepted':'failed']++;
             }
             $this->db->prepare("INSERT INTO operations_settings (setting_key,payload) VALUES ('mail_worker',?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_at=UTC_TIMESTAMP()")->execute([json_encode($result, JSON_THROW_ON_ERROR)]);
-            $days=(int)(new AdminRepository($this->db))->settings()['auditRetentionDays'];
-            (new AdminRepository($this->db))->purgeExpiredAuditLogs($days);
+            $retention=(new AdminRepository($this->db))->settings();
+            (new AdminRepository($this->db))->purgeExpiredAuditLogs((int)$retention['auditRetentionDays'],(int)$retention['requestTrailRetentionDays']);
             $this->db->exec('DELETE FROM password_reset_tokens WHERE expires_at<UTC_TIMESTAMP() LIMIT 500');
             $this->db->exec('DELETE FROM landing_visitors WHERE day<UTC_DATE()-INTERVAL 30 DAY LIMIT 1000');
             (new RecoveryService($this->db))->purgeExpired();

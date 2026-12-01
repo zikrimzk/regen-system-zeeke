@@ -4,7 +4,7 @@ window.ReGenAdminInsights = context => {
   const descriptions={campaigns:'Publish in-app announcements and configure claimable bonus Coin.',templates:'Inspect template adoption; curate visibility, order and badges with change access.',overview:'See aggregate operating totals.',reports:'Analyse service quality and user satisfaction.',analytics:'Review landing-page traffic.',users:'Read profiles and devices; manage account access.',ai:'Set AI prices and allowances; adjust bonuses with account access.',features:'Control product visibility and downtime.',system:'Configure registration, maintenance and session policy.',email:'Review or configure email delivery.',notifications:'Manage user broadcasts and email rules.',support:'Read requests; reply, assign and resolve with change access.',feedback:'Read ratings and comments; manage rewards and follow-up.',security:'Investigate recorded activity and manage restrictions.',operations:'Inspect service status and manage sessions.',recovery:'Review recovery points; restore documents with change access.',audit:'Read recorded actions. Audit records cannot be edited.'};
   let from=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
   let to=new Date().toISOString().slice(0,10);
-  let feedbackPage=1, feedbackStatus='new', auditPage=1, auditActor='', auditActorId='', auditEvent='';
+  let feedbackPage=1, feedbackStatus='new';
   let sequence=0;
   let supportConfig=null;
   const can=capability=>context.can(capability);
@@ -13,7 +13,7 @@ window.ReGenAdminInsights = context => {
   const stars=value=>`<span class="report-stars" aria-label="${Number(value)} out of 5 stars">${'★'.repeat(Number(value))}${'☆'.repeat(5-Number(value))}</span>`;
   const periodQuery=()=>`from=${from}&to=${to}`;
   const dateForm=extra=>`<form method="post" class="report-filters" id="report-filters">${field('From (UTC)',`<input name="from" type="date" value="${from}" required>`)}${field('To (UTC)',`<input name="to" type="date" value="${to}" required>`)}${extra||''}<button class="btn btn-secondary" type="submit">Apply period</button></form>`;
-  function bindDates(reload){root.querySelector('#report-filters')?.addEventListener('submit',event=>{event.preventDefault();from=event.currentTarget.elements.from.value;to=event.currentTarget.elements.to.value;auditPage=1;feedbackPage=1;reload();});}
+  function bindDates(reload){root.querySelector('#report-filters')?.addEventListener('submit',event=>{event.preventDefault();from=event.currentTarget.elements.from.value;to=event.currentTarget.elements.to.value;feedbackPage=1;reload();});}
   async function load(view,url){const token=++sequence;const response=await api(url);if(token!==sequence||context.active()!==view)return null;if(!response.success){fail(response.message);return null;}stamp();return response;}
   function pagination(page,total){return `<div class="admin-pagination"><button class="btn btn-secondary" data-page="${page-1}"${page<=1?' disabled':''}>Previous</button><span>Page ${page} of ${Math.max(1,Math.ceil(total/25))}</span><button class="btn btn-secondary" data-page="${page+1}"${page*25>=total?' disabled':''}>Next</button></div>`;}
   function distribution(data){const max=Math.max(1,...data.map(row=>Number(row.count)));return `<div class="rating-distribution">${[5,4,3,2,1].map(rating=>{const count=Number(data.find(row=>Number(row.rating)===rating)?.count||0);return `<div><span>${rating} ${rating===1?'star':'stars'}</span><i><b style="width:${count/max*100}%"></b></i><strong>${number(count)}</strong></div>`;}).join('')}</div>`;}
@@ -54,26 +54,13 @@ window.ReGenAdminInsights = context => {
   }
   function selectOptions(values,current){return values.map(value=>`<option value="${value}"${value===current?' selected':''}>${value.replaceAll('_',' ')}</option>`).join('');}
 
+  // Opens the activity log filtered to one user. Filters live in the address bar (admin-activity.js).
   function accountAudit(id) {
-    auditActor='user';auditActorId=String(id);auditEvent='';auditPage=1;context.show('audit');
+    history.pushState(null,'','/admin/audit?actor=user&actorId='+encodeURIComponent(id));context.show('audit');
   }
   function clientSummary(client={}) {
     return `<strong>${safe([client.browser,client.browserVersion].filter(Boolean).join(' ')||'Not recorded')}</strong><small>${safe([client.device,client.operatingSystem,client.osVersion].filter(Boolean).join(' · '))}</small>`;
   }
-  function auditDetails(item) {
-    let metadata={};try{metadata=typeof item.metadata==='string'?JSON.parse(item.metadata):item.metadata||{};}catch{}
-    const fields=[['Request',metadata.method],['Result',metadata.status?`HTTP ${metadata.status}`:null],['Duration',metadata.durationMs!=null?metadata.durationMs+' ms':null],['Request ID',metadata.requestId||item.client?.requestId],['Language',item.client?.language]];
-    return `<details class="audit-details"><summary>Inspect action</summary><dl class="audit-request-facts">${fields.filter(([,value])=>value!=null&&value!=='').map(([label,value])=>`<div><dt>${label}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl><pre>${safe(JSON.stringify(metadata,null,2))}</pre><details><summary>Browser identification</summary><p>${safe(item.user_agent||'Not recorded')}</p></details></details>`;
-  }
-  async function audit(){
-    const data=await load('audit',`/api/admin/audit/search?${periodQuery()}&page=${auditPage}&actor=${auditActor}&actorId=${auditActorId}&event=${encodeURIComponent(auditEvent)}`);if(!data)return;
-    root.innerHTML=panel('Audit history','Review the person, browser, device and outcome behind each recorded action.',dateForm())+
-      panel('Recorded actions','Browser details are inferred from request headers and may be approximate. Secrets and request bodies are excluded. CSV exports include up to 10,000 records per period.',`<form method="post" class="admin-toolbar" id="audit-filter"><label class="admin-field">Actor<select name="actor"><option value="">All actors</option>${selectOptions(['admin','user','guest'],auditActor)}</select></label><label class="admin-field">Account or admin ID<input name="actorId" type="number" min="1" value="${safe(auditActorId)}" placeholder="Any ID"></label><label class="admin-field">Event contains<input name="event" maxlength="100" value="${safe(auditEvent)}" placeholder="For example: login or denied"></label><button class="btn btn-secondary" type="submit">Filter history</button>${can('audit.export')?`<a class="btn btn-secondary" href="/api/admin/audit/export?${periodQuery()}">Export period</a>`:''}<span class="admin-result-count">${number(data.total)} records</span></form>`+table(['Time','Person','Action','Browser and device','Target','Details'],data.items.map(item=>`<tr><td>${safe(formatDate(item.created_at))}</td><td><strong>${safe(item.actor_name||item.actor_type)}</strong><small>${safe(item.actor_type)} ${item.actor_id?'#'+Number(item.actor_id):''}</small></td><td>${safe(item.event_type)}</td><td class="audit-client">${clientSummary(item.client)}</td><td>${safe(item.target_type||'')} ${safe(item.target_id||'')}</td><td>${auditDetails(item)}</td></tr>`).join(''))+`<div class="admin-pagination"><button class="btn btn-secondary" data-audit-page="${auditPage-1}"${auditPage<=1?' disabled':''}>Previous</button><span>Page ${auditPage} of ${Math.max(1,Math.ceil(data.total/50))}</span><button class="btn btn-secondary" data-audit-page="${auditPage+1}"${auditPage*50>=data.total?' disabled':''}>Next</button></div>`);
-    bindDates(audit);
-    root.querySelector('#audit-filter').onsubmit=event=>{event.preventDefault();auditActor=event.currentTarget.elements.actor.value;auditActorId=event.currentTarget.elements.actorId.value;auditEvent=event.currentTarget.elements.event.value;auditPage=1;audit();};
-    root.querySelectorAll('[data-audit-page]').forEach(button=>button.onclick=()=>{auditPage=Number(button.dataset.auditPage);audit();});
-  }
-
   function supportContext(data) {
     const client=data.ticket.clientContext||{};
     return panel('User environment','Browser and device information helps reproduce the issue. Older tickets may have no submission context.',
@@ -182,5 +169,5 @@ window.ReGenAdminInsights = context => {
     const result=await api('/api/admin/email/config');if(!result.success)return toast('Could not load email settings',result.message,'error');const settings=result.settings;
     dialog('Email delivery configuration',note('The sender is used for verification, password resets, welcome emails, payment receipts and notifications. Use a delivery test after saving.')+`<div class="admin-form-grid">${field('SMTP host',`<input name="host" value="${safe(settings.host)}" maxlength="253" placeholder="mail.your-domain.com" required>`)}${field('Port',`<select name="port">${[587,465,2525,25].map(port=>`<option value="${port}"${Number(settings.port)===port?' selected':''}>${port}</option>`).join('')}</select>`)}${field('Encryption',`<select name="encryption"><option value="tls"${settings.encryption==='tls'?' selected':''}>STARTTLS</option><option value="ssl"${settings.encryption==='ssl'?' selected':''}>TLS / SSL</option></select>`)}${field('SMTP username',`<input name="username" value="${safe(settings.username)}" maxlength="200" autocomplete="off" required>`)}${field('SMTP password',`<input name="smtpPassword" type="password" autocomplete="new-password" maxlength="1000" placeholder="${settings.passwordConfigured?'Leave blank to keep the saved password':'Enter the mailbox password'}"${settings.passwordConfigured?'':' required'}>`,true)}${field('Sender address',`<input name="fromEmail" type="email" value="${safe(settings.fromEmail)}" required>`)}${field('Sender name',`<input name="fromName" value="${safe(settings.fromName)}" maxlength="100" required>`)}${field('Your administrator password','<input name="adminPassword" type="password" autocomplete="current-password" maxlength="128" required>',true)}</div>`,async(form,close)=>{const body=Object.fromEntries(new FormData(form));body.port=Number(body.port);if(await submit(form,'/api/admin/email/config','PUT',body,'Email configuration saved',()=>context.show('email')))close();},'Save email configuration');
   }
-  return {views:{reports,feedback,audit,alerts,profile},permissions,enhanceUser,mountIncidents,supportSettings,mountReplies,emailSettings,accountAudit,supportContext};
+  return {views:{reports,feedback,alerts,profile},permissions,enhanceUser,mountIncidents,supportSettings,mountReplies,emailSettings,accountAudit,supportContext};
 };

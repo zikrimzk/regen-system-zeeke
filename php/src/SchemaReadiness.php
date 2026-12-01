@@ -5,7 +5,7 @@ namespace ReGen;
 
 use PDO;
 
-/** Read-only schema postconditions for migrations 002–032. */
+/** Read-only schema postconditions for migrations 002–033. */
 final class SchemaReadiness
 {
     private const CORE = [
@@ -28,7 +28,7 @@ final class SchemaReadiness
         'package_grants' => 'expires_at revoked_at credited_tokens reversed_tokens version',
         'package_entitlements' => 'included_uses template_tiers enabled',
         'mochi_profiles' => 'user_id preferences',
-        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => '', 'email_delivery_logs' => '',
+        'app_rate_limits' => '', 'app_settings' => '', 'audit_logs' => 'request_id chain_hash', 'audit_chain' => 'last_id last_hash', 'email_delivery_logs' => '',
         'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => 'effect',
         'feature_controls' => '', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
         'email_outbox' => '', 'notification_campaigns' => '', 'recovery_snapshots' => '', 'password_reset_tokens' => '',

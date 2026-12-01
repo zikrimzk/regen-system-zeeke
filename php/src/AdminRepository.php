@@ -195,6 +195,7 @@ final class AdminRepository
             'profileEmailChangeEnabled' => ($values['profile_email_change_enabled'] ?? '1') === '1',
             'maxActiveSessions' => (int) ($values['max_active_sessions'] ?? 5),
             'auditRetentionDays' => (int) ($values['audit_retention_days'] ?? 180),
+            'requestTrailRetentionDays' => (int) ($values['request_trail_retention_days'] ?? 90),
         ];
     }
 
@@ -340,13 +341,36 @@ final class AdminRepository
         return $statement->fetchAll() ?: [];
     }
 
-    public function purgeExpiredAuditLogs(int $retentionDays): int
+    /**
+     * Removes expired log rows in small batches. Activity and the automatic request trail have separate
+     * retention periods; activity is never kept for less than 90 days.
+     */
+    public function purgeExpiredAuditLogs(int $retentionDays, ?int $requestTrailDays = null): int
     {
-        $days = max(30, min(730, $retentionDays));
-        $statement = $this->db->prepare(
-            'DELETE FROM audit_logs WHERE created_at < UTC_TIMESTAMP() - INTERVAL ' . $days . ' DAY LIMIT 5000'
-        );
-        $statement->execute();
-        return $statement->rowCount();
+        $activityDays = max(90, min(3650, $retentionDays));
+        $trailDays = max(7, min($activityDays, $requestTrailDays ?? $activityDays));
+        $trail = "'admin.action_completed','admin.action_denied','admin.action_failed','admin.request','user.action_completed','user.action_denied','user.action_failed','user.request','guest.action_completed','guest.action_denied','guest.action_failed','guest.request'";
+        $removed = 0;
+        foreach ([
+            'DELETE FROM audit_logs WHERE event_type IN (' . $trail . ') AND created_at < UTC_TIMESTAMP() - INTERVAL ' . $trailDays . ' DAY LIMIT 5000',
+            'DELETE FROM audit_logs WHERE created_at < UTC_TIMESTAMP() - INTERVAL ' . $activityDays . ' DAY ORDER BY id LIMIT 5000',
+        ] as $sql) {
+            $statement = $this->db->prepare($sql);
+            $statement->execute();
+            $removed += $statement->rowCount();
+        }
+        return $removed;
+    }
+
+    public function updateRetention(int $activityDays, int $requestTrailDays, int $adminId): void
+    {
+        if ($activityDays < 90 || $activityDays > 3650 || $requestTrailDays < 7 || $requestTrailDays > 365 || $requestTrailDays > $activityDays) {
+            throw new \DomainException('Keep activity for 90 to 3650 days and request records for 7 to 365 days, no longer than activity.');
+        }
+        $statement = $this->db->prepare('INSERT INTO app_settings (setting_key, setting_value, updated_by) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)');
+        $statement->execute(['audit_retention_days', (string) $activityDays, $adminId]);
+        $statement->execute(['request_trail_retention_days', (string) $requestTrailDays, $adminId]);
+        $this->settingsCache = null;
     }
 }

@@ -183,10 +183,24 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   user_agent VARCHAR(255) NOT NULL,
   metadata JSON NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  request_id VARCHAR(32) NULL,
+  chain_prev CHAR(64) NULL,
+  chain_hash CHAR(64) NULL,
   INDEX idx_audit_created (created_at),
   INDEX idx_audit_actor (actor_type, actor_id, created_at),
-  INDEX idx_audit_event (event_type, created_at)
+  INDEX idx_audit_event (event_type, created_at),
+  INDEX idx_audit_request (request_id),
+  INDEX idx_audit_target (target_type, target_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Activity log tamper-evidence chain head (phase A3).
+CREATE TABLE IF NOT EXISTS audit_chain (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  last_id BIGINT NULL,
+  last_hash CHAR(64) NOT NULL,
+  started_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO audit_chain (id, last_id, last_hash) VALUES (1, NULL, REPEAT('0', 64));
 
 CREATE TABLE IF NOT EXISTS email_delivery_logs (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
