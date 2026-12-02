@@ -21,7 +21,7 @@
 .sys-top { display: flex; align-items: center; min-height: 72px; padding: 0 clamp(20px, 5vw, 56px); border-block-end: 1px solid var(--k-line); }
 .sys-brand { display: inline-flex; align-items: center; color: var(--k-ink); border-radius: 6px; }
 .sys-brand .product-wordmark { min-height: 0; color: var(--k-ink); }
-.sys-brand .product-wordmark > svg.kerjayaku-lockup { display: block; width: 112px; height: auto; color: var(--k-ink); }
+.sys-brand .product-wordmark > svg.kerjayaku-lockup { display: block; width: 120px; height: auto; color: var(--k-ink); }
 .sys-brand:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 4px; }
 
 .sys-main { display: flex; flex: 1; justify-content: center; padding: clamp(48px, 10vh, 112px) var(--k-5) var(--k-12); }
@@ -75,3 +75,28 @@
   .sys-progress-line::after { animation: none; left: 0; width: 100%; opacity: .35; }
   .sys-state > span::after { animation: none; }
 }
+
+.sys-mochi { display: block; width: 88px; height: auto; margin: 0 0 var(--k-4); opacity: .96; }
+@media (prefers-reduced-motion: no-preference) { .sys-mochi { animation: sys-sway 4.2s ease-in-out infinite; transform-origin: 50% 90%; } }
+@keyframes sys-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+
+/* Public frame: the wine rail header and the Mochi hero scene, shared with the landing and sign-in pages. */
+.maintenance-page .sys-top { min-height: 56px; background: var(--k-rail-bg); border-block-end-color: var(--k-rail-line); }
+.maintenance-page .sys-brand, .maintenance-page .sys-brand .product-wordmark, .maintenance-page .sys-brand .product-wordmark > svg.kerjayaku-lockup { color: #fff; }
+.maintenance-page .sys-brand .product-wordmark > svg.kerjayaku-lockup { width: 120px; }
+.maintenance-page .sys-main { align-items: center; padding-block: clamp(40px, 8vh, 96px); background: radial-gradient(ellipse 70% 60% at 50% 100%, rgba(160, 40, 64, .45), transparent 72%), var(--k-rail-bg); color: var(--k-rail-ink); }
+.maintenance-page .sys-copy { width: min(640px, 100%); text-align: center; display: grid; justify-items: center; }
+.maintenance-page .sys-mochi { width: clamp(120px, 22vw, 180px); margin: 0 0 var(--k-4); filter: drop-shadow(0 18px 20px rgba(0, 0, 0, .5)); }
+.maintenance-page .sys-state { color: var(--k-gold); }
+.maintenance-page .sys-copy h1 { color: #fff; font-size: clamp(2.25rem, 6vw, 4rem); font-weight: 700; letter-spacing: -.05em; line-height: 1.02; }
+.maintenance-page .sys-message { color: var(--k-rail-muted); max-width: 34em; }
+.maintenance-page .sys-details { width: 100%; text-align: start; border-color: var(--k-rail-line); }
+.maintenance-page .sys-details > div + div { border-color: var(--k-rail-line); }
+.maintenance-page .sys-details dt { color: var(--k-rail-muted); }
+.maintenance-page .sys-details dd { color: var(--k-rail-ink); }
+.maintenance-page .sys-actions { justify-content: center; }
+.maintenance-page .sys-progress { color: var(--k-rail-muted); flex: 0 1 auto; }
+.maintenance-page .sys-button { min-height: 48px; padding: 0 24px; border-radius: 10px; background: #fff8f3; color: #2a1218; border-color: transparent; font-size: 1rem; font-weight: 600; }
+.maintenance-page .sys-foot { background: var(--k-rail-bg); color: var(--k-rail-muted); border-block-start: 1px solid var(--k-rail-line); }
+.maintenance-page .sys-progress-line { background: rgba(255, 248, 243, .12); }
+

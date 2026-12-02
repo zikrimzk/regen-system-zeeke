@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{LANGUAGE}}" data-commercial-appearance data-theme="light">
+<html lang="{{LANGUAGE}}" data-k-system data-commercial-appearance data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,24 +7,24 @@
   <meta name="robots" content="{{ROBOTS}}">
   {{CANONICAL}}
   {{LANDING_ALTERNATES}}
-  <meta name="theme-color" content="#f8f8f9">
+  <meta name="theme-color" content="#1b1418">
   <title>{{i18n.guide.title}} | {{BRAND_NAME}}</title>
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/site.css">
-  <script src="/js/privacy.js" defer></script>
+  <script src="/js/privacy.js" defer></script><script src="/js/public-nav.js" defer></script>
 </head>
-<body class="commercial-ui privacy-policy-page">
+<body class="pub pub-doc-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
-  {{PUBLIC_READING_HEADER}}
+  {{PUBLIC_HEADER}}
   <main id="main-content" tabindex="-1">
-    <section class="policy-intro product-stage-tone" aria-labelledby="policy-title">
-      <div class="site-container">
+    <section class="pub-pagehead" aria-labelledby="policy-title">
+      <div class="pub-wrap">
         <h1 id="policy-title">{{i18n.guide.title}}</h1>
-        <p>{{i18n.guide.intro}}</p>
+        <p class="pub-lede">{{i18n.guide.intro}}</p>
       </div>
     </section>
-    <div class="policy-layout site-container">
-      <nav class="policy-contents" aria-labelledby="policy-contents-title">
+    <div class="pub-doc-layout pub-wrap">
+      <nav class="pub-toc" aria-labelledby="policy-contents-title">
         <h2 id="policy-contents-title">{{i18n.privacyNotice.contents}}</h2>
         <ul>
           <li><a href="#internship">{{i18n.guide.internTitle}}</a></li>
@@ -35,7 +35,7 @@
           <li><a href="#review">{{i18n.guide.reviewTitle}}</a></li>
         </ul>
       </nav>
-      <div class="policy-body">
+      <div class="pub-doc">
         <section id="internship" aria-labelledby="internship-title">
           <h2 id="internship-title">{{i18n.guide.internTitle}}</h2>
           <dl class="policy-data">
@@ -48,7 +48,7 @@
           <p>{{i18n.guide.format}}</p>
           <p>{{i18n.guide.order}}</p>
           <p>{{i18n.guide.design}}</p>
-          <a class="product-link" href="/resume-templates">{{i18n.guide.templates}}</a>
+          <a class="pub-textlink" href="/resume-templates">{{i18n.guide.templates}}</a>
         </section>
         <section id="evidence" aria-labelledby="evidence-title">
           <h2 id="evidence-title">{{i18n.guide.evidenceTitle}}</h2>
@@ -69,13 +69,13 @@
           <h2 id="cover-letter-title">{{i18n.guide.letterTitle}}</h2>
           <p>{{i18n.guide.letter}}</p>
           <p>{{i18n.guide.letterCheck}}</p>
-          <a class="product-link" href="/cover-letters">{{i18n.studio.lettersTitle}}</a>
+          <a class="pub-textlink" href="/cover-letters">{{i18n.studio.lettersTitle}}</a>
         </section>
         <section id="review" aria-labelledby="review-title">
           <h2 id="review-title">{{i18n.guide.reviewTitle}}</h2>
           <p>{{i18n.guide.review}}</p>
           <p>{{i18n.guide.export}}</p>
-          <a class="product-link" href="/dashboard">{{i18n.landing.progressAction}}</a>
+          <a class="pub-textlink" href="/dashboard">{{i18n.landing.progressAction}}</a>
         </section>
       </div>
     </div>

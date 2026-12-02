@@ -5,7 +5,9 @@ namespace ReGen;
 
 final class PrivacyNoticeCopy
 {
-    public const TEXT = [
+    public const TEXT = self::POLICY + self::TERMS;
+
+    private const POLICY = [
         'privacyNotice.title' => ['Privacy policy', 'Dasar privasi'],
         'privacyNotice.intro' => [
             'Your career information is used to help you prepare applications and provide the services you choose. Kerjayaku does not sell personal data, use it for advertising or use it to train AI models.',
@@ -97,5 +99,41 @@ final class PrivacyNoticeCopy
         'privacyNotice.supportAction' => ['Contact Kerjayaku support', 'Hubungi sokongan Kerjayaku'],
         'privacyNotice.authority' => ['Malaysia Personal Data Protection Department', 'Jabatan Perlindungan Data Peribadi Malaysia'],
         'privacyNotice.changes' => ['We post changes to this policy here and update the date above.', 'Kami menyiarkan perubahan pada dasar ini di sini dan mengemas kini tarikh di atas.'],
+    ];
+
+    /** Draft Terms of Use. Items the owner and legal counsel must confirm are listed in docs/PUBLIC_EXPERIENCE_REPORT.md. */
+    private const TERMS = [
+        'terms.title' => ['Terms of Use', 'Terma Penggunaan'],
+        'terms.metaDescription' => ['The terms for using Kerjayaku, including accounts, your documents, AI suggestions, packages and payments.', 'Terma untuk menggunakan Kerjayaku, termasuk akaun, dokumen anda, cadangan AI, pakej dan pembayaran.'],
+        'terms.intro' => ['These terms explain how you can use Kerjayaku and what you can expect from us. Please read them before you create an account.', 'Terma ini menerangkan cara anda boleh menggunakan Kerjayaku dan apa yang boleh anda jangkakan daripada kami. Sila baca sebelum mendaftar akaun.'],
+        'terms.updated' => ['Last updated 2 December 2026', 'Dikemas kini 2 Disember 2026'],
+        'terms.draftTitle' => ['Draft for review', 'Draf untuk semakan'],
+        'terms.draft' => ['This version is prepared for review by Zeeke Software Solution and qualified legal counsel. It is not yet final and may change before it takes effect.', 'Versi ini disediakan untuk semakan Zeeke Software Solution dan penasihat undang-undang bertauliah. Ia belum muktamad dan mungkin berubah sebelum berkuat kuasa.'],
+        'terms.accountsTitle' => ['Accounts and eligibility', 'Akaun dan kelayakan'],
+        'terms.accounts' => ['You need an account to save documents. Give accurate details, keep your password private and tell us if you think someone else has used your account. You must be old enough to agree to these terms under Malaysian law, or have a parent or guardian agree for you.', 'Anda memerlukan akaun untuk menyimpan dokumen. Berikan butiran yang tepat, rahsiakan kata laluan dan beritahu kami jika anda rasa akaun anda telah digunakan orang lain. Anda mesti cukup umur untuk bersetuju dengan terma ini di bawah undang-undang Malaysia, atau mendapat persetujuan ibu bapa atau penjaga.'],
+        'terms.contentTitle' => ['Your content', 'Kandungan anda'],
+        'terms.content' => ['Your resumes, cover letters, uploads and other content belong to you. You give Kerjayaku permission to store, process and display that content only to run the features you use, such as previews, exports, support and AI help you request. You are responsible for making sure your content is accurate, lawful and yours to share.', 'Resume, surat iringan, muat naik dan kandungan lain anda adalah milik anda. Anda memberi kebenaran kepada Kerjayaku untuk menyimpan, memproses dan memaparkan kandungan itu hanya bagi menjalankan ciri yang anda gunakan, seperti pratonton, eksport, sokongan dan bantuan AI yang anda minta. Anda bertanggungjawab memastikan kandungan anda tepat, sah dan hak anda untuk dikongsi.'],
+        'terms.aiTitle' => ['AI suggestions', 'Cadangan AI'],
+        'terms.ai' => ['Assist Me, Refine Me, Mochi and other AI features offer suggestions. They can be wrong or incomplete. Review every suggestion before you use it, and only include facts that are true about you. Kerjayaku does not guarantee interviews, job offers or any employer’s decision. How we handle information sent for AI help is explained in the privacy policy.', 'Assist Me, Refine Me, Mochi dan ciri AI lain menawarkan cadangan. Cadangan itu boleh tersilap atau tidak lengkap. Semak setiap cadangan sebelum menggunakannya dan masukkan hanya fakta yang benar tentang diri anda. Kerjayaku tidak menjamin temu duga, tawaran kerja atau keputusan mana-mana majikan. Cara kami mengendalikan maklumat yang dihantar untuk bantuan AI diterangkan dalam dasar privasi.'],
+        'terms.useTitle' => ['Acceptable use', 'Penggunaan yang dibenarkan'],
+        'terms.use' => ['Do not use Kerjayaku to break the law, to create false or misleading documents, to harm or harass others, to upload material you have no right to share, or to disrupt, probe or overload the service. Do not try to access another person’s account or data, or bypass limits, package access or security controls.', 'Jangan gunakan Kerjayaku untuk melanggar undang-undang, mencipta dokumen palsu atau mengelirukan, mencederakan atau mengganggu orang lain, memuat naik bahan yang anda tiada hak untuk kongsi, atau mengganggu, menguji atau membebankan perkhidmatan. Jangan cuba mengakses akaun atau data orang lain, atau memintas had, akses pakej atau kawalan keselamatan.'],
+        'terms.packagesTitle' => ['Packages, Coin and payments', 'Pakej, Coin dan pembayaran'],
+        'terms.packages' => ['Each package lists its price in Malaysian ringgit, what it includes, any usage limits and how long it lasts. Payments are completed through HitPay, and your package starts after payment is confirmed. Features, limits and prices can change. A change does not alter a package you have already paid for during its validity period.', 'Setiap pakej menyatakan harga dalam ringgit Malaysia, apa yang disertakan, had penggunaan dan tempoh sahlaku. Pembayaran dilengkapkan melalui HitPay dan pakej anda bermula selepas bayaran disahkan. Ciri, had dan harga boleh berubah. Perubahan tidak menjejaskan pakej yang telah anda bayar sepanjang tempoh sahlakunya.'],
+        'terms.refundsTitle' => ['Refunds and cancellation', 'Bayaran balik dan pembatalan'],
+        'terms.refunds' => ['Packages are digital and start when payment is confirmed. If you have a problem with a payment or a package, contact support with your order reference and we will review your request.', 'Pakej adalah digital dan bermula apabila bayaran disahkan. Jika anda menghadapi masalah dengan pembayaran atau pakej, hubungi sokongan dengan rujukan pesanan anda dan kami akan menyemak permintaan anda.'],
+        'terms.availabilityTitle' => ['Availability and changes', 'Ketersediaan dan perubahan'],
+        'terms.availability' => ['We work to keep Kerjayaku available, but it may be unavailable during maintenance or because of problems outside our control. We may add, change or remove features. When we plan maintenance we show a notice and ask you to come back later.', 'Kami berusaha memastikan Kerjayaku sentiasa tersedia, tetapi perkhidmatan mungkin tidak tersedia semasa penyelenggaraan atau kerana masalah di luar kawalan kami. Kami boleh menambah, mengubah atau membuang ciri. Apabila penyelenggaraan dirancang, kami akan memaparkan notis dan meminta anda kembali kemudian.'],
+        'terms.endingTitle' => ['Suspension and ending your account', 'Penggantungan dan penamatan akaun'],
+        'terms.ending' => ['You can delete your account from Profile at any time. We may suspend or close an account that breaks these terms or puts the service or other people at risk. The privacy policy explains what happens to your data when an account is deleted.', 'Anda boleh memadam akaun daripada Profil pada bila-bila masa. Kami boleh menggantung atau menutup akaun yang melanggar terma ini atau membahayakan perkhidmatan atau orang lain. Dasar privasi menerangkan apa yang berlaku kepada data anda apabila akaun dipadam.'],
+        'terms.ipTitle' => ['Our intellectual property', 'Harta intelek kami'],
+        'terms.ip' => ['The Kerjayaku name, logo, Mochi, templates, software and site design belong to Zeeke Software Solution or its licensors. You may use the templates to create your own documents. Do not copy, resell or redistribute them.', 'Nama Kerjayaku, logo, Mochi, templat, perisian dan reka bentuk laman adalah milik Zeeke Software Solution atau pemberi lesennya. Anda boleh menggunakan templat untuk mencipta dokumen anda sendiri. Jangan salin, jual semula atau edarkan semula.'],
+        'terms.liabilityTitle' => ['Limits of responsibility', 'Had tanggungjawab'],
+        'terms.liability' => ['Kerjayaku is provided as available. To the extent the law allows, we are not responsible for indirect or consequential loss, or for outcomes of job applications. Nothing in these terms limits rights you have under Malaysian consumer or other law that cannot be limited.', 'Kerjayaku disediakan sebagaimana ada. Setakat yang dibenarkan undang-undang, kami tidak bertanggungjawab atas kerugian tidak langsung atau berbangkit, atau keputusan permohonan kerja. Tiada apa dalam terma ini mengehadkan hak anda di bawah undang-undang pengguna Malaysia atau undang-undang lain yang tidak boleh dihadkan.'],
+        'terms.lawTitle' => ['Governing law', 'Undang-undang terpakai'],
+        'terms.law' => ['These terms are governed by the laws of Malaysia. Disputes are handled by the Malaysian courts, unless the law gives you the right to go elsewhere.', 'Terma ini ditadbir oleh undang-undang Malaysia. Pertikaian dikendalikan oleh mahkamah Malaysia, kecuali undang-undang memberi anda hak untuk ke tempat lain.'],
+        'terms.changesTitle' => ['Changes to these terms', 'Perubahan pada terma ini'],
+        'terms.changes' => ['If we change these terms, we will post the new version here with its date. If you keep using Kerjayaku after a change takes effect, you accept the updated terms.', 'Jika kami mengubah terma ini, kami akan menyiarkan versi baharu di sini beserta tarikhnya. Jika anda terus menggunakan Kerjayaku selepas perubahan berkuat kuasa, anda menerima terma yang dikemas kini.'],
+        'terms.contactTitle' => ['Contact us', 'Hubungi kami'],
+        'terms.contact' => ['Kerjayaku is operated by Zeeke Software Solution in Malaysia. For questions about these terms, contact support.', 'Kerjayaku dikendalikan oleh Zeeke Software Solution di Malaysia. Untuk soalan tentang terma ini, hubungi sokongan.'],
     ];
 }

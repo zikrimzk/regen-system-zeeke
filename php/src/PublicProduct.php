@@ -37,15 +37,7 @@ final class PublicProduct
     {
         return match ($file) {
             'landing.html' => [
-                '{{MARKETING_LAPTOP}}' => self::mockup($root, 'LAPTOP', $locale, 620),
-                '{{MARKETING_PHONE}}' => self::mockup($root, 'PHONE', $locale),
-                '{{MARKETING_STUDIO_PHONE}}' => self::mockup($root, 'STUDIO_SECTIONS', $locale, lazy: true),
-                '{{MARKETING_LETTER_PHONE}}' => self::mockup($root, 'LETTER_PHONE', $locale, lazy: true),
-                '{{MARKETING_AI}}' => self::mockup($root, 'AI', $locale, lazy: true),
-                '{{MARKETING_MOCHI}}' => self::mockup($root, 'MOCHI', $locale, 620, true, 'MOCHI_PHONE'),
                 '{{MARKETING_PROGRESS}}' => self::mockup($root, 'PROGRESS', $locale, lazy: true),
-                '{{MARKETING_TEMPLATE_LAPTOP}}' => self::mockup($root, 'TEMPLATE_LAPTOP', $locale, 620, true),
-                '{{MARKETING_TEMPLATE_PHONE}}' => self::mockup($root, 'TEMPLATE_PHONE', $locale, lazy: true),
             ],
             'login.html', 'register.html' => [
                 '{{MARKETING_AUTH}}' => self::mockup($root, 'AUTH', $locale, 820),

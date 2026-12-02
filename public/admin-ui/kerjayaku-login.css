@@ -23,7 +23,7 @@
 .admin-login-head { display: flex; align-items: center; justify-content: space-between; gap: var(--k-3); margin-block-end: var(--k-8); }
 .admin-login-brand { display: inline-flex; color: var(--k-ink); }
 .admin-login-brand .product-wordmark { min-height: 0; color: var(--k-ink); }
-.admin-login-brand .product-wordmark > svg.kerjayaku-lockup { display: block; width: 104px; height: auto; }
+.admin-login-brand .product-wordmark > svg.kerjayaku-lockup { display: block; width: 120px; height: auto; }
 .admin-login-badge { padding: 1px 8px; border: 1px solid var(--k-line); border-radius: 999px; color: var(--k-muted); font-size: 11.5px; font-weight: var(--k-weight-medium); }
 body.admin-login-page .admin-login-card h1 { margin: 0; color: var(--k-ink); font-size: 1.25rem; font-weight: var(--k-weight-strong); line-height: 1.25; letter-spacing: -.015em; }
 .admin-login-card h1:focus { outline: none; }

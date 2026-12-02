@@ -11,6 +11,7 @@ use ReGen\RateLimiter;
 use ReGen\RecaptchaService;
 use ReGen\Sanitizer;
 use ReGen\Session;
+use ReGen\TermsConsent;
 use PDOException;
 
 trait AuthActions
@@ -128,6 +129,9 @@ trait AuthActions
         if ($data['password'] !== $confirm) {
             $errors[] = 'Passwords do not match.';
         }
+        if (($body['acceptTerms'] ?? false) !== true) {
+            $errors[] = 'Read and accept the Terms of Use and Privacy Notice to create an account.';
+        }
         if ($errors !== []) {
             Http::json(['success' => false, 'errors' => $errors], 400);
         }
@@ -161,6 +165,11 @@ trait AuthActions
                 $this->registrationAccepted();
             }
             throw $error;
+        }
+        try {
+            (new TermsConsent($this->db))->record((int) $user['id'], 'register');
+        } catch (PDOException $error) {
+            error_log('[Terms] Could not record sign-up acceptance; apply migration 042.');
         }
         $delivered = $this->emailVerification->send(
             (string) $user['email'],
@@ -461,8 +470,26 @@ trait AuthActions
             'userName' => (string) ($_SESSION['userName'] ?? ''),
             'avatarUrl' => $this->resumes->accountPhoto(Session::userId()) !== '' ? '/api/profile/photo' : '',
             'packageName' => $this->activePackageName(Session::userId()),
+            'termsAccepted' => (new TermsConsent($this->db))->accepted(Session::userId()),
             'csrfToken' => Session::csrfToken(),
         ]);
+    }
+
+    private function acceptTerms(): never
+    {
+        $this->requireAuth();
+        $body = Http::jsonBody();
+        if (($body['acceptTerms'] ?? false) !== true) {
+            Http::json(['success' => false, 'message' => 'Accept the Terms of Use and Privacy Notice to continue.'], 400);
+        }
+        try {
+            (new TermsConsent($this->db))->record(Session::userId(), 'post_login');
+        } catch (PDOException $error) {
+            error_log('[Terms] Could not record acceptance.');
+            Http::json(['success' => false, 'message' => 'We could not save your choice. Try again.'], 503);
+        }
+        $this->audit->log('auth.terms_accepted', 'user', Session::userId(), ['version' => TermsConsent::VERSION]);
+        Http::json(['success' => true, 'termsAccepted' => true]);
     }
 
     /** The sidebar account row only labels the plan; a lookup failure must not break sign-in state. */

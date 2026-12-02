@@ -1145,3 +1145,24 @@ CREATE TABLE IF NOT EXISTS feature_downtimes (
   FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL,
   FOREIGN KEY (cancelled_by) REFERENCES admins(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_terms_acceptances (
+  id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id       INT          NOT NULL,
+  terms_version VARCHAR(20)  NOT NULL,
+  source        VARCHAR(20)  NOT NULL,
+  accepted_at   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_user_terms_version (user_id, terms_version),
+  CONSTRAINT fk_user_terms_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS landing_source_daily (
+  day DATE NOT NULL,
+  source VARCHAR(80) NOT NULL,
+  medium VARCHAR(24) NOT NULL,
+  campaign VARCHAR(80) NOT NULL DEFAULT '',
+  page_views INT UNSIGNED NOT NULL DEFAULT 0,
+  visitors INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, source, medium, campaign),
+  INDEX idx_landing_source_day (day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

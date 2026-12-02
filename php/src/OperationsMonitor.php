@@ -61,6 +61,12 @@ final class OperationsMonitor
             $this->db->prepare('INSERT INTO landing_daily (day,page_views,visitors) VALUES (?,1,?) ON DUPLICATE KEY UPDATE page_views=page_views+1,visitors=visitors+VALUES(visitors)')->execute([$day,$unique]);
             $this->db->commit();
         } catch(\Throwable $e) { if($this->db->inTransaction())$this->db->rollBack(); throw $e; }
+        try {
+            $own = strtolower((string) preg_replace('/^www\./', '', (string) parse_url((string) Config::get('app.url', ''), PHP_URL_HOST)));
+            $from = TrafficSource::classify($_GET, (string) ($_SERVER['HTTP_REFERER'] ?? ''), $own);
+            $this->db->prepare('INSERT INTO landing_source_daily (day,source,medium,campaign,page_views,visitors) VALUES (?,?,?,?,1,?) ON DUPLICATE KEY UPDATE page_views=page_views+1,visitors=visitors+VALUES(visitors)')
+                ->execute([$day, $from['source'], $from['medium'], $from['campaign'], $unique]);
+        } catch(\Throwable) { /* Source counts are optional; the page and the daily totals must never fail because of them. */ }
         if(random_int(1,100)===1)$this->db->exec('DELETE FROM landing_visitors WHERE day<UTC_DATE()-INTERVAL 30 DAY LIMIT 1000');
     }
 }

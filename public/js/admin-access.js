@@ -148,9 +148,13 @@ window.ReGenAdminAccess = context => {
     root.innerHTML = `<div class="card custom-card k-narrow"><div class="card-body k-stack">
       <ol class="k-steps">
         <li><h2>${safe(t('stepApp'))}</h2><p class="k-muted">${safe(t('stepAppHelp'))}</p></li>
-        <li><h2>${safe(t('stepKey'))}</h2><p class="k-muted">${safe(t('stepKeyHelp', {account: setup.account}))}</p>
-          <div class="k-secret"><code id="k-secret">${safe(setup.secret)}</code><button type="button" class="btn btn-secondary" id="k-copy-secret">${safe(t('copyKey'))}</button></div>
-          <a class="k-link k-touch-only" href="${safe(setup.uri)}">${safe(t('openApp'))}</a></li>
+        <li><h2>${safe(t('stepScan'))}</h2><p class="k-muted">${safe(t('stepScanHelp'))}</p>
+          <div class="k-qr" id="k-qr" role="img" aria-label="${safe(t('qrAlt'))}"></div>
+          <a class="k-link k-touch-only" href="${safe(setup.uri)}">${safe(t('openApp'))}</a>
+          <details class="k-manual"><summary>${safe(t('cantScan'))}</summary>
+            <p class="k-muted">${safe(t('stepKeyHelp', {account: setup.account}))}</p>
+            <div class="k-secret"><code id="k-secret">${safe(setup.secret)}</code><button type="button" class="btn btn-secondary" id="k-copy-secret">${safe(t('copyKey'))}</button></div>
+          </details></li>
         <li><h2>${safe(t('stepCode'))}</h2>
           <form id="k-enrol-form" class="k-inline-form" novalidate>
             <div><label class="form-label" for="k-enrol-code">${safe(t('codeLabel'))}</label>
@@ -158,6 +162,13 @@ window.ReGenAdminAccess = context => {
             <button class="btn btn-primary" type="submit">${safe(t('turnOn'))}</button>
           </form><p class="k-error" role="alert" id="k-enrol-error"></p></li>
       </ol></div></div>`;
+    // The code is drawn in this browser; the setup key never leaves the page.
+    try {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(setup.uri);
+      qr.make();
+      document.getElementById('k-qr').innerHTML = qr.createSvgTag({cellSize: 5, margin: 4, scalable: true});
+    } catch { document.getElementById('k-qr').hidden = true; document.querySelector('.k-manual').open = true; }
     document.getElementById('k-copy-secret').onclick = event => copy(setup.secret.replace(/\s/g, ''), event.currentTarget);
     const form = document.getElementById('k-enrol-form');
     form.onsubmit = async event => {

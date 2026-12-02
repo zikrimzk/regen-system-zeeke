@@ -296,3 +296,34 @@
 }
 .store-presentation-intro h2 { margin: 0; color: var(--text); font-size: var(--type-section); overflow-wrap: anywhere; }
 .store-presentation-intro p { max-width: 65ch; margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+
+/* Package cards in the store share the landing page's structure: plan name above a large price, a quiet badge, a rounded action. */
+.k-store-main .store-product.token-package,.k-store-main .token-package.store-product{position:relative;gap:0;padding:clamp(22px,2.6vw,28px);border-radius:24px}
+.k-store-main .store-product .token-package-top{position:static;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.k-store-main .store-product .token-package-markers{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:0}
+.k-store-main .store-product .store-product-title{margin-bottom:14px}
+.k-store-main .store-product .token-package h3,.k-store-main .store-product h3{font-size:1.0625rem;font-weight:650;color:var(--text-2)}
+.k-store-main .store-product .token-package-price{display:grid;gap:4px;margin-bottom:18px}
+.k-store-main .store-product .token-package-price strong{font-size:clamp(2rem,3.4vw,2.75rem);font-weight:680;letter-spacing:-.05em;line-height:1}
+.k-store-main .store-product .token-package-badge{padding:4px 10px;border-radius:99px;font-size:var(--type-meta);font-weight:var(--weight-strong)}
+.k-store-main .store-product .token-package-benefits{gap:10px;padding-top:16px}
+.k-store-main .store-product .token-package-validity{margin-top:auto;padding-top:12px}
+.k-store-main .store-product .btn{margin-top:16px;min-height:50px;border-radius:12px}
+.store-benefits-more summary{list-style:none;display:flex;align-items:center}
+.store-benefits-more summary::-webkit-details-marker{display:none}
+.store-benefits-more summary::after{content:"";width:7px;height:7px;margin-left:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.store-benefits-more[open] summary::after{transform:rotate(-135deg)}
+
+/* Sale effects chosen in the admin panel (none, glow, shine) show on every card, in the store and on the landing page. */
+@keyframes pk-glow{50%{box-shadow:0 0 0 4px rgba(214,58,75,.16),0 22px 44px -14px rgba(180,35,50,.4)}}
+@media (prefers-reduced-motion:no-preference){
+  :is(.k-store-main,.public-store-cards) .token-package.motion-glow{animation:pk-glow 3.2s ease-in-out infinite}
+  :is(.k-store-main,.public-store-cards) .token-package.motion-shine::after{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:linear-gradient(110deg,transparent 30%,rgba(245,222,156,.14) 48%,transparent 66%);background-size:250% 100%;animation:package-shine 6s ease-in-out infinite}
+  :is(.k-store-main,.public-store-cards) .motion-shine .regen-coin::after{animation:coin-lustre 7s ease-in-out infinite}
+}
+/* Calm markers: a soft fill, no coloured outline, and a single row where there is room */
+:is(.k-store-main,.public-store-cards) .token-package-owned,:is(.k-store-main,.public-store-cards) .token-package-badge{border:0;border-radius:99px;padding:4px 10px;font-size:var(--type-meta,.75rem);font-weight:650}
+.k-store-main .store-product .token-package-markers{flex-direction:row;justify-content:flex-end;align-items:center}
+.k-store-main .btn:disabled{opacity:.72}
+/* The Coin balance panel is a dark feature panel in both themes; its light text needs the dark fill in light mode too. */
+:root[data-k-system] body.candidate-ui:not(.k-auth) .k-store-main .token-wallet:not(.token-wallet-compact){background:var(--ui-feature-panel);color:#fafbff}

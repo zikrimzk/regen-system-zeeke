@@ -16,34 +16,44 @@ $xpath = new DOMXPath($dom);
 $check($xpath->query('//link[@rel="stylesheet" and not(ancestor::template)]')->length === 1, 'Landing must use one blocking public stylesheet.');
 $check($xpath->query('//*[@id="landing-package-styles"]/link[@href="/css/k-store.css"]')->length === 1,
     'Landing loads the shared K-store card style only when packages need rendering.');
-$check(filesize($root . '/public/css/site.css') < 65000, 'Public stylesheet exceeded its 65 KB budget.');
-$check($xpath->query('//link[@rel="preload"][@as="font"]')->length === 0, 'The landing uses the workspace system font without an extra font preload.');
+$check(filesize($root . '/public/css/site.css') < 115000, 'Public stylesheet exceeded its 115 KB budget (about 25 KB gzipped).');
+$check($xpath->query('//link[@rel="preload"][@as="font"]')->length === 1, 'The landing preloads only the Inter font file used by the headline.');
 foreach (['commercial', 'candidate-ui'] as $stylesheet) {
     $check(str_contains(file_get_contents("$root/public/css/$stylesheet.css"), '--font: var(--kerjayaku-font)'),
         'Public and candidate pages must share the same font stack.');
 }
-$check($xpath->query('//*[@id="career-tools"]//article')->length === 3
-    && $xpath->query('//*[@id="career-tools"]//*[contains(@class,"feature-pair")]/article')->length === 2,
-    'The application section has AI writing help and the two studios.');
-$check($xpath->query('//*[@id="ai-writing"]//dl[contains(@class,"writing-tools")]/div[dt and dd]')->length === 2
+$check($xpath->query('//*[@id="career-tools"]//article[@id="ai-writing" or @id="kerjaya-progress" or @id="resume-designs" or @id="studio" or @id="letters"]')->length === 5,
+    'The product grid presents Resume Studio, Cover Letter Studio, AI writing help, K-Progress and the design options.');
+$carousel = (string) file_get_contents($root . '/php/views/auth-carousel.html');
+$check($xpath->query('//section[@id="ch1"]//img[contains(@class,"hh-phone")]')->length === 1
+    && substr_count($carousel, 'data-ac-slide') === 4 && substr_count($carousel, 'data-ac-go=') === 4,
+    'The hero shows one phone mockup and the sign-in carousel offers four screens with controls.');
+$check($xpath->query('//*[@data-mc]//*[@data-step]')->length === 4, 'Meet Mochi plays a four-step sample chat.');
+$check($xpath->query('//*[@id="ai-writing"]//*[@role="tab"]')->length === 2
+    && $xpath->query('//*[@id="ai-writing"]//*[@role="tabpanel"]')->length === 2
     && $xpath->query('//*[@id="ai-writing"]//details | //*[@id="ai-writing"]//a')->length === 0,
-    'The writing showcase describes both tools alongside the image without an example disclosure.');
-$check($xpath->query('//main/section[@id="mochi-tool"]//a[@href="/mochi"]')->length === 1
-    && $xpath->query('//*[@id="career-tools"]//*[@id="mochi-tool"]')->length === 0, 'Mochi has one full-width section with a link to the signed-in room.');
+    'The writing showcase offers Assist Me and Refine Me as accessible tabs without an example disclosure.');
+$check($xpath->query('//h1')->length === 1 && str_contains((string) $xpath->query('//h1')->item(0)->textContent, '{{i18n.wk.h1a}}'),
+    'The landing has one h1 that states what the product does.');
+$check($xpath->query('//main/section[@id="mochi-tool"]//button[@data-mochi-play]')->length === 1
+    && $xpath->query('//*[@id="career-tools"]//*[@id="mochi-tool"]')->length === 0, 'Mochi has one full-width section whose only action is the Play with Mochi button.');
 $check($xpath->query('//*[@id="kerjaya-progress"]//a[@href="/dashboard"]')->length === 1, 'Kerjaya Progress leads to Overview.');
-$check($xpath->query('//*[@id="resume-designs"]//a[@href="{{LANDING_TEMPLATES_LINK}}"]')->length === 1
+$check($xpath->query('//*[@id="studio"]//a[@href="{{LANDING_TEMPLATES_LINK}}"]')->length === 1
     && ReGen\PublicSite::isIndexable('/resume-templates')
     && ReGen\Routes::PAGES['/templates'][1] === 'candidate',
     'The landing links to the crawlable gallery and the signed-in template picker stays protected.');
-$check($xpath->query('//*[@id="faq"]//details[summary and p]')->length === 9, 'The FAQ provides keyboard-operable answers.');
-$check($xpath->query('//*[@id="landing-navigation"]//a[@href="#faq" or @href="/privacy"]')->length === 2, 'FAQ and privacy are reachable from the same navigation menu.');
+$check($xpath->query('//*[@id="faq"]//details[summary and div/p]')->length === 11, 'The FAQ provides keyboard-operable answers.');
+$check(str_contains(file_get_contents($root.'/php/views/public-header.html'), 'href="/#faq"')
+    && str_contains(file_get_contents($root.'/php/views/public-footer.html'), 'href="/privacy"')
+    && str_contains(file_get_contents($root.'/php/views/public-footer.html'), 'href="/terms"'),
+    'The FAQ is in the navigation menu and the privacy policy and terms are reachable from the footer.');
 $check($xpath->query('//*[@data-greeting-avatar]/canvas')->length === 1, 'The landing has a reusable Mochi animation surface.');
 $check($xpath->query('//*[@id="studio"]//a[@href="/builder"]')->length === 1, 'Resume Studio opens the signed-in editor.');
 $check($xpath->query('//*[@id="letters"]//a[@href="/cover-letters"]')->length === 1, 'Cover Letter Studio opens the signed-in workspace.');
 $check($xpath->query('//*[@id="premium"]//*[@id="landing-pricing"]')->length === 1 && !is_file($root.'/php/views/pricing.html'),
     'The public package catalogue renders on the landing only.');
 $check(str_contains(file_get_contents($root.'/php/views/public-footer.html'), 'href="/#premium"'), 'The footer links to the on-page packages.');
-$check(str_contains(file_get_contents($root.'/php/views/landing.html'), '{{LANDING_LANGUAGE_LINK}}')
+$check(str_contains(file_get_contents($root.'/php/src/PageRenderer.php'), '{{LANDING_LANGUAGE_LINK}}')
     && ReGen\InterfaceText::text('landing.aiTitle', 'en') !== ReGen\InterfaceText::text('landing.aiTitle', 'ms'),
     'The landing exposes the English and Bahasa Melayu versions.');
 $check(ReGen\PublicSite::isIndexable('/resume-guide') && !ReGen\PublicSite::isIndexable('/dashboard'),

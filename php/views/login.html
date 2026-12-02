@@ -21,7 +21,10 @@
   <link rel="stylesheet" href="/css/appearance.css?v=20261105r15">
   <link rel="stylesheet" href="/css/privacy.css?v=20261105r15">
   <script src="/js/privacy.js?v=20261105r15" defer></script>
+  <script src="/js/mochi-avatar.js" defer></script>
   <script src="/js/mochi-auth.js" defer></script>
+  <script src="/js/auth-stage.js" defer></script>
+  <script src="/js/auth-carousel.js" defer></script>
   <link rel="apple-touch-startup-image" href="/img/launch/launch-375-667-2-portrait-light.png" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
   <link rel="apple-touch-startup-image" href="/img/launch/launch-375-667-2-landscape-light.png" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: light)">
   <link rel="apple-touch-startup-image" href="/img/launch/launch-375-812-3-portrait-light.png" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
@@ -75,6 +78,7 @@
   <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/k-tokens.css?v=r10">
   <link rel="stylesheet" href="/css/k-auth.css?v=r7">
+  <link rel="stylesheet" href="/css/auth-stage.css">
 </head>
 <body class="k-auth commercial-ui auth-journey-page auth-showcase-page user-workspace auth-page auth-login-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
@@ -133,14 +137,15 @@
         </div>
       </form>
     </div>
-    <aside class="auth-mochi-guide product-stage-tone" id="auth-mochi-guide" data-auth-mood="welcome">
-      <div class="auth-poster-copy">
-        <h2>{{i18n.commercial.authStageTitle}}</h2>
-      </div>
-      <div class="auth-poster-device">{{MARKETING_AUTH}}</div>
-      <div class="auth-guide-message">
-        <img src="/img/mochi-coach.webp" width="56" height="56" alt="" id="auth-mochi-avatar">
-        <p id="auth-mochi-speech-text">{{i18n.auth.mochiWelcome}}</p>
+    <aside class="auth-mochi-guide kv-auth" id="auth-mochi-guide" data-auth-mood="welcome">
+      <p class="kv-auth-title"><span>{{i18n.wk.h1a}}</span> <em>{{i18n.wk.h1b}}</em></p>
+      {{AUTH_CAROUSEL}}
+      <div class="kv-auth-mochi">
+        <div class="kv-auth-art" id="auth-mochi-stage" aria-hidden="true">
+          <img id="auth-mochi-avatar" src="/img/mochi-coach.webp" alt="" width="240" height="240" decoding="async">
+          <canvas></canvas>
+        </div>
+        <p id="auth-mochi-speech-text" class="kv-auth-bubble" role="status" aria-live="polite">{{i18n.auth.mochiWelcome}}</p>
       </div>
     </aside>
   </main>

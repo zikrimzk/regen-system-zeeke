@@ -60,6 +60,7 @@ final class ActivityCatalogue
         // Candidate sign-in and account
         'auth.login_success' => ['sign_in', 'success', '{actor} signed in', '{actor} log masuk'],
         'auth.google_login_success' => ['sign_in', 'success', '{actor} signed in with Google', '{actor} log masuk dengan Google'],
+        'auth.terms_accepted' => ['sign_in', 'success', '{actor} accepted the Terms of Use and Privacy Notice', '{actor} menerima Terma Penggunaan dan Notis Privasi'],
         'auth.login_failed' => ['sign_in', 'denied', 'A sign-in attempt failed', 'Cubaan log masuk gagal'],
         'auth.login_blocked' => ['sign_in', 'denied', 'A sign-in attempt was blocked', 'Cubaan log masuk disekat'],
         'auth.logout' => ['sign_in', 'success', '{actor} signed out', '{actor} log keluar'],

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="{{LANGUAGE}}" data-k-system data-commercial-appearance data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="{{i18n.terms.metaDescription}}">
+  <meta name="robots" content="{{ROBOTS}}">
+  {{CANONICAL}}
+  {{TERMS_ALTERNATES}}
+  <meta name="theme-color" content="#1b1418">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{BRAND_NAME}}">
+  <meta property="og:title" content="{{i18n.terms.title}} | {{BRAND_NAME}}">
+  <meta property="og:description" content="{{i18n.terms.metaDescription}}">
+  <title>{{i18n.terms.title}} | {{BRAND_NAME}}</title>
+  <link rel="icon" href="/img/app-icon-192.png" type="image/png">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/privacy.js" defer></script><script src="/js/public-nav.js" defer></script>
+</head>
+<body class="pub pub-doc-page">
+  <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
+  {{PUBLIC_HEADER}}
+
+  <main id="main-content" tabindex="-1">
+    <section class="pub-pagehead" aria-labelledby="terms-title">
+      <div class="pub-wrap">
+        <h1 id="terms-title">{{i18n.terms.title}}</h1>
+        <p class="pub-lede">{{i18n.terms.intro}}</p>
+        <p class="pub-meta">{{i18n.terms.updated}}</p>
+        {{TERMS_DRAFT_NOTICE}}
+      </div>
+    </section>
+    <div class="pub-doc-layout pub-wrap">
+      <nav class="pub-toc" aria-labelledby="terms-contents-title">
+        <h2 id="terms-contents-title">{{i18n.privacyNotice.contents}}</h2>
+        <ul>
+          <li><a href="#accounts">{{i18n.terms.accountsTitle}}</a></li>
+          <li><a href="#content">{{i18n.terms.contentTitle}}</a></li>
+          <li><a href="#ai">{{i18n.terms.aiTitle}}</a></li>
+          <li><a href="#use">{{i18n.terms.useTitle}}</a></li>
+          <li><a href="#packages">{{i18n.terms.packagesTitle}}</a></li>
+          <li><a href="#refunds">{{i18n.terms.refundsTitle}}</a></li>
+          <li><a href="#availability">{{i18n.terms.availabilityTitle}}</a></li>
+          <li><a href="#ending">{{i18n.terms.endingTitle}}</a></li>
+          <li><a href="#ip">{{i18n.terms.ipTitle}}</a></li>
+          <li><a href="#liability">{{i18n.terms.liabilityTitle}}</a></li>
+          <li><a href="#law">{{i18n.terms.lawTitle}}</a></li>
+          <li><a href="#changes">{{i18n.terms.changesTitle}}</a></li>
+          <li><a href="#contact">{{i18n.terms.contactTitle}}</a></li>
+        </ul>
+      </nav>
+      <div class="pub-doc">
+        <section id="accounts" aria-labelledby="accounts-title"><h2 id="accounts-title">{{i18n.terms.accountsTitle}}</h2><p>{{i18n.terms.accounts}}</p></section>
+        <section id="content" aria-labelledby="content-title"><h2 id="content-title">{{i18n.terms.contentTitle}}</h2><p>{{i18n.terms.content}}</p></section>
+        <section id="ai" aria-labelledby="ai-title"><h2 id="ai-title">{{i18n.terms.aiTitle}}</h2><p>{{i18n.terms.ai}}</p><p><a href="/privacy#ai">{{i18n.privacyNotice.title}}</a></p></section>
+        <section id="use" aria-labelledby="use-title"><h2 id="use-title">{{i18n.terms.useTitle}}</h2><p>{{i18n.terms.use}}</p></section>
+        <section id="packages" aria-labelledby="packages-title"><h2 id="packages-title">{{i18n.terms.packagesTitle}}</h2><p>{{i18n.terms.packages}}</p><p><a href="/#premium">{{i18n.public.packages}}</a></p></section>
+        <section id="refunds" aria-labelledby="refunds-title"><h2 id="refunds-title">{{i18n.terms.refundsTitle}}</h2><p>{{i18n.terms.refunds}}</p></section>
+        <section id="availability" aria-labelledby="availability-title"><h2 id="availability-title">{{i18n.terms.availabilityTitle}}</h2><p>{{i18n.terms.availability}}</p></section>
+        <section id="ending" aria-labelledby="ending-title"><h2 id="ending-title">{{i18n.terms.endingTitle}}</h2><p>{{i18n.terms.ending}}</p></section>
+        <section id="ip" aria-labelledby="ip-title"><h2 id="ip-title">{{i18n.terms.ipTitle}}</h2><p>{{i18n.terms.ip}}</p></section>
+        <section id="liability" aria-labelledby="liability-title"><h2 id="liability-title">{{i18n.terms.liabilityTitle}}</h2><p>{{i18n.terms.liability}}</p></section>
+        <section id="law" aria-labelledby="law-title"><h2 id="law-title">{{i18n.terms.lawTitle}}</h2><p>{{i18n.terms.law}}</p></section>
+        <section id="changes" aria-labelledby="changes-title"><h2 id="changes-title">{{i18n.terms.changesTitle}}</h2><p>{{i18n.terms.changes}}</p></section>
+        <section id="contact" aria-labelledby="contact-title">
+          <h2 id="contact-title">{{i18n.terms.contactTitle}}</h2>
+          <p>{{i18n.terms.contact}}</p>
+          <p>{{i18n.privacyNotice.registration}} {{PUBLIC_REGISTRATION}}</p>
+          <ul class="pub-contacts"><li>{{TERMS_CONTACT}}</li><li><a href="/support">{{i18n.nav.support}}</a></li></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+  {{PUBLIC_FOOTER}}
+</body>
+</html>

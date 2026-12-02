@@ -9,6 +9,11 @@ final class Brand
     public const PRODUCT = 'Kerjayaku';
     public const REGISTRATION = 'AS0482253-X';
     public const COMPANY = 'Zeeke Software Solution';
+    /** The owner has approved the Terms of Use (December 2026). Set back to false to show the draft notice again. */
+    public const LEGAL_REVIEWED = true;
+    public const SUPPORT_EMAIL = 'support@kerjayaku.my';
+    public const INSTAGRAM = 'https://www.instagram.com/kerjayaku.my';
+    public const THREADS = 'https://www.threads.com/@kerjayaku.my';
 
     public static function wordmark(): string
     {

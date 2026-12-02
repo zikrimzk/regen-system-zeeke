@@ -257,7 +257,7 @@ body.user-workspace.candidate-ui :is(input, textarea, select):focus {
 
 /* The wordmark is a signature, not a headline. */
 .candidate-ui .workspace-sidebar .product-wordmark > svg.kerjayaku-lockup { width: 120px; }
-.candidate-ui .workspace-header .product-wordmark > svg.kerjayaku-lockup { width: 108px; }
+.candidate-ui .workspace-header .product-wordmark > svg.kerjayaku-lockup { width: 120px; }
 .candidate-ui .workbench-header .product-wordmark > svg.kerjayaku-lockup { width: 88px; }
 
 @media (min-width: 981px) {
@@ -379,7 +379,7 @@ body.candidate-ui.studio-workbench #step-content > * { max-width: 760px; }
 }
 
 /* Sign-in and sign-up: full-bleed on phones, like a native sign-in screen. */
-.candidate-ui .auth-header .product-wordmark > svg.kerjayaku-lockup { width: 112px; }
+.candidate-ui .auth-header .product-wordmark > svg.kerjayaku-lockup { width: 120px; }
 .candidate-ui .auth-card-title { font-family: var(--font-display); font-weight: 700; letter-spacing: -.022em; }
 @media (max-width: 560px) {
   body.candidate-ui.auth-journey-page .auth-body { padding-inline: 0; }

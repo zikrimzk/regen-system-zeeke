@@ -39,7 +39,7 @@ html[data-k-system]:root body.k-auth .auth-header {
 }
 html[data-k-system]:root body.k-auth .auth-home { display: inline-flex; align-items: center; color: var(--k-ink); border-radius: 6px; }
 html[data-k-system]:root body.k-auth .auth-home .product-wordmark { min-height: 0; color: var(--k-ink); }
-html[data-k-system]:root body.k-auth .auth-home .product-wordmark > svg.kerjayaku-lockup { display: block; width: 112px; height: auto; color: var(--k-ink); }
+html[data-k-system]:root body.k-auth .auth-home .product-wordmark > svg.kerjayaku-lockup { display: block; width: 120px; height: auto; color: var(--k-ink); }
 html[data-k-system]:root body.k-auth .auth-home:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 4px; }
 html[data-k-system]:root body.k-auth .auth-header .language-link {
   display: inline-flex; align-items: center; min-height: 34px; margin-inline-start: auto; padding: 0 10px;

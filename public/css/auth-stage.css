@@ -1,0 +1,124 @@
+/* Sign-in and sign-up stage: a gentle carousel of phone screens, so people meet the product they are about to open.
+   Loaded after k-auth.css, so selectors carry the same weight as the rules they replace. */
+
+html[data-k-system]:root body.k-auth .auth-card-title{font-weight:700;font-size:clamp(2rem,3.6vw,2.75rem);line-height:1.05;letter-spacing:-.045em}
+
+html[data-k-system]:root body.k-auth aside.kv-auth{position:relative;top:auto;align-self:center;justify-self:center;width:min(100%,460px);display:flex;flex-direction:column;justify-content:center;gap:14px;height:auto;min-height:0;padding:28px 28px 24px;overflow:hidden;border-radius:20px;color:var(--k-rail-ink);isolation:isolate;
+  background:radial-gradient(ellipse 80% 55% at 50% 100%,rgba(160,40,64,.55),transparent 72%),var(--k-rail-bg)}
+html[data-k-system]:root body.k-auth .kv-auth-title{margin:0;font-size:clamp(1.75rem,2.6vw,2.25rem);font-weight:700;letter-spacing:-.05em;line-height:1;color:#fff}
+html[data-k-system]:root body.k-auth .kv-auth-title span,html[data-k-system]:root body.k-auth .kv-auth-title em{display:block}
+html[data-k-system]:root body.k-auth .kv-auth-title em{font-style:normal;color:var(--k-gold)}
+/* phone carousel: the current screen sits in front, its neighbours peek behind and shuffle through */
+.ac{flex:none;display:grid;grid-template-rows:auto auto auto;justify-items:center;gap:10px}
+.ac-stage{position:relative;width:100%;height:300px;perspective:1200px}
+.ac-slide{position:absolute;top:0;bottom:0;left:50%;width:auto;aspect-ratio:560/1147;max-width:70%;margin:0;transform:translateX(-50%);opacity:0;pointer-events:none;transition:transform .6s var(--pub-ease,cubic-bezier(.2,.8,.2,1)),opacity .5s,filter .5s;will-change:transform}
+.ac-slide img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 30px 40px rgba(0,0,0,.55))}
+.ac:not([data-live]) .ac-slide:first-child{opacity:1}
+.ac-slide[data-pos=now]{opacity:1;z-index:3}
+.ac-slide[data-pos=next]{opacity:.45;z-index:2;filter:blur(1px);transform:translateX(18%) scale(.84) rotateY(-12deg)}
+.ac-slide[data-pos=prev]{opacity:.45;z-index:2;filter:blur(1px);transform:translateX(-118%) scale(.84) rotateY(12deg)}
+.ac-slide[data-pos=far]{opacity:0;z-index:1;transform:translateX(-50%) scale(.7)}
+.ac-caption{margin:0;font:650 1.0625rem/1.2 var(--k-font);letter-spacing:-.015em;color:#fff;text-align:center}
+.ac-ctl{display:flex;align-items:center;gap:2px}
+.ac-dot,.ac-toggle{position:relative;width:28px;height:28px;border:0;background:none;cursor:pointer}
+.ac-dot::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:999px;background:rgba(255,248,243,.35);transform:translate(-50%,-50%);transition:width .3s,background .3s}
+.ac-dot[aria-current=true]::after{width:22px;background:var(--k-gold)}
+.ac-toggle{margin-left:6px;border-radius:50%;background:center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 2v8M8.5 2v8' stroke='%23fff8f3' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");opacity:.75}
+.ac-toggle.is-paused{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 1.8l7 4.2-7 4.2z' fill='%23fff8f3'/%3E%3C/svg%3E")}
+.ac-toggle:hover{opacity:1}
+.ac-dot:focus-visible,.ac-toggle:focus-visible{outline:2px solid var(--k-gold);outline-offset:1px;border-radius:50%}
+@media (prefers-reduced-motion:reduce){.ac-slide{transition:none}}
+.kv-auth-mochi{display:flex;align-items:center;gap:14px}
+.kv-auth-art{position:relative;flex:none;width:80px;aspect-ratio:1}
+.kv-auth-art img,.kv-auth-art canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.kv-auth-art canvas{pointer-events:none}
+.kv-auth-art:not([data-mochi-renderer=webgl]) canvas{visibility:hidden}
+.kv-auth-art[data-mochi-renderer=webgl] img{visibility:hidden}
+.kv-auth-art::after{content:"";position:absolute;left:14%;right:14%;bottom:-2%;height:8%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),transparent 70%);z-index:-1}
+html[data-k-system]:root body.k-auth .kv-auth-bubble{margin:0;max-width:19em;padding:11px 16px;border-radius:16px 16px 16px 4px;background:#fff8f3;color:#2a1218;font:600 .9375rem/1.32 var(--k-font);box-shadow:0 14px 34px -12px rgba(0,0,0,.6)}
+html[data-k-system]:root body.k-auth aside.kv-auth[data-auth-mood=error] .kv-auth-bubble{background:#ffe3e6}
+html[data-k-system]:root body.k-auth aside.kv-auth[data-auth-mood=success] .kv-auth-bubble{background:#e3f6d8}
+
+/* Tablet and phone: a compact greeting strip above the form (most people sign up on a phone). */
+@media (max-width:1023.98px){
+  html[data-k-system]:root body.k-auth .auth-body{display:flex;flex-direction:column;align-items:stretch}
+  html[data-k-system]:root body.k-auth aside.kv-auth{order:-1;position:relative;top:auto;display:flex;flex-direction:row;align-items:center;height:auto;min-height:0;margin:8px 16px 0;padding:10px 14px 10px 8px;border-radius:16px;overflow:hidden}
+  .kv-auth-title,.kv-auth .ac{display:none}
+  .kv-auth-mochi{width:100%;gap:10px}
+  .kv-auth-art{width:84px}
+  html[data-k-system]:root body.k-auth .kv-auth-bubble{flex:1;max-width:none;font-size:.875rem}
+  html[data-k-system]:root body.k-auth .auth-card{padding-top:clamp(16px,3vw,28px)}
+}
+
+/* ---------- Refinement pass 8: one framed surface on desktop, form first on phones ---------- */
+@media (min-width:1024px){
+  html[data-k-system]:root body.k-auth .auth-body{width:min(1120px,100% - 64px);max-width:1120px;min-height:0;margin:8px auto 32px;padding:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--k-line);border-radius:28px;overflow:hidden;background:var(--k-surface);box-shadow:0 40px 80px -50px rgba(27,20,24,.5)}
+  html[data-k-system]:root body.k-auth .auth-card{width:min(400px,100%);padding:56px 24px}
+  html[data-k-system]:root body.k-auth aside.kv-auth{width:100%;align-self:stretch;justify-content:center;gap:20px;padding:48px 40px;border-radius:0}
+  .ac-stage{height:clamp(320px,44vh,420px)}
+  html[data-k-system]:root body.k-auth .kv-auth-title{font-size:clamp(2rem,2.8vw,2.5rem)}
+}
+@media (max-width:1023.98px){
+  html[data-k-system]:root body.k-auth .auth-card{width:min(440px,100%);padding:20px 20px 28px}
+  html[data-k-system]:root body.k-auth .auth-card-title{font-size:clamp(1.75rem,7.6vw,2.125rem)}
+  /* the greeting moves below the form: the task comes first */
+  html[data-k-system]:root body.k-auth aside.kv-auth{order:1;width:calc(100% - 40px);max-width:440px;margin:4px auto 20px;padding:10px 14px 10px 6px;border-radius:18px}
+  .kv-auth-art{width:64px}
+  html[data-k-system]:root body.k-auth .kv-auth-bubble{font-size:.8125rem;padding:9px 13px}
+  html[data-k-system]:root body.k-auth .auth-body{min-height:0}
+}
+html[data-k-system]:root body.k-auth .auth-home .product-wordmark > svg.kerjayaku-lockup{width:120px}
+
+/* ---------- Pass 10: the card page scrolls under the pointer, light mode has a visible card, consent row ---------- */
+html[data-k-system]:root body.k-auth .auth-body{overscroll-behavior:auto}
+@media (min-width:1024px){
+  html[data-k-system]:root body.k-auth .auth-body{overflow:clip;width:min(1180px,100% - 64px);max-width:1180px;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+  html[data-k-system]:root body.k-auth .auth-card.auth-card-wide{width:min(540px,100%)}
+}
+:root[data-theme=light] body.k-auth{background:#efedf1}
+:root[data-theme=light] body.k-auth .auth-body{background:#fff;border-color:#d9d6dd;box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 2px 4px rgba(27,20,24,.06),0 40px 80px -40px rgba(27,20,24,.35)}
+@media (max-width:1023.98px){:root[data-theme=light] body.k-auth .auth-body{background:transparent;border:0;box-shadow:none}:root[data-theme=light] body.k-auth .auth-card{margin:0 auto;border:1px solid #d9d6dd;border-radius:20px;background:#fff;box-shadow:0 20px 40px -28px rgba(27,20,24,.3)}}
+.auth-consent{display:grid;gap:6px;margin-top:2px}
+.auth-check{display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.5;color:var(--k-ink-2,inherit);cursor:pointer}
+.auth-check input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--k-accent)}
+.auth-check a{color:var(--k-accent-ink,var(--k-accent));font-weight:600}
+html[data-k-system]:root body.k-auth .auth-consent.has-error .auth-field-error{display:block}
+.auth-consent.has-error .auth-check input{outline:2px solid var(--k-danger,#c0262d);outline-offset:2px}
+
+/* Sign-up uses the same two columns as sign-in, so the illustration keeps the same width and space. */
+@media (min-width:1024px){
+  html[data-k-system]:root body.k-auth.auth-register-page .auth-body{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:stretch;gap:0}
+}
+@media (min-width:1024px){html[data-k-system]:root body.k-auth.auth-register-page aside.kv-auth{justify-content:flex-start;padding-top:72px}}
+html[data-k-system]:root body.k-auth [tabindex="-1"]:focus{outline:none}
+
+/* ---------- Pass 13: one checkbox, a help note that opens in the flow ---------- */
+html[data-k-system]:root body.k-auth :is(.auth-remember,.auth-check) input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;margin:0;border:1.5px solid var(--k-switch-off,#8d8993);border-radius:6px;background:var(--k-surface);cursor:pointer;transition:background-color .14s,border-color .14s,box-shadow .14s}
+html[data-k-system]:root body.k-auth :is(.auth-remember,.auth-check) input[type=checkbox]:hover{border-color:var(--k-accent)}
+html[data-k-system]:root body.k-auth :is(.auth-remember,.auth-check) input[type=checkbox]:checked{border-color:var(--k-accent);background:var(--k-accent) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.4' d='m4 8.5 2.5 2.5L12 5.5'/%3e%3c/svg%3e") center/14px no-repeat}
+html[data-k-system]:root body.k-auth :is(.auth-remember,.auth-check) input[type=checkbox]:focus-visible{outline:none;box-shadow:var(--k-focus-ring)}
+html[data-k-system]:root body.k-auth .auth-remember{min-height:44px;gap:10px}
+html[data-k-system]:root body.k-auth .auth-check{align-items:flex-start;gap:14px;padding:14px 16px;border:1px solid var(--k-line-strong);border-radius:14px;background:var(--k-surface);font-size:14px;line-height:1.5;transition:border-color .14s,background-color .14s}
+html[data-k-system]:root body.k-auth .auth-check:hover{border-color:var(--k-accent)}
+html[data-k-system]:root body.k-auth .auth-check:has(input:checked){border-color:var(--k-accent);background:color-mix(in srgb,var(--k-accent) 6%,var(--k-surface))}
+html[data-k-system]:root body.k-auth .auth-check input[type=checkbox]{margin-top:1px}
+html[data-k-system]:root body.k-auth .auth-consent.has-error .auth-check{border-color:var(--k-danger,#c0262d)}
+html[data-k-system]:root body.k-auth .auth-consent.has-error .auth-check input{outline:none}
+html[data-k-system]:root body.k-auth .auth-reset-help[open]{flex:1 1 100%;order:3}
+html[data-k-system]:root body.k-auth .auth-reset-help[open] p{position:static;inset:auto;width:auto;margin-top:6px;padding:12px 14px;border:1px solid var(--k-line);border-radius:12px;background:var(--k-subtle);box-shadow:none;color:var(--k-ink-2);font-size:13.5px;line-height:1.5}
+html[data-k-system]:root body.k-auth .auth-reset-help summary{display:inline-flex;align-items:center;min-height:44px}
+
+/* Tablet: a centred card with its own surface, the greeting strip beneath it, nothing pushed to one side */
+@media (max-width:1023.98px){
+  html[data-k-system]:root body.k-auth .auth-card{margin-inline:auto;align-self:center}
+}
+@media (min-width:600px) and (max-width:1023.98px){
+  html[data-k-system]:root body.k-auth .auth-body{padding:8px 24px 32px;justify-content:flex-start}
+  html[data-k-system]:root body.k-auth .auth-card,:root[data-theme=light] body.k-auth .auth-card{width:min(520px,100%);padding:36px 40px;border:1px solid var(--k-line-strong,var(--k-line));border-radius:24px;background:var(--k-surface);box-shadow:0 30px 60px -40px rgba(27,20,24,.45)}
+  html[data-k-system]:root body.k-auth .auth-card.auth-card-wide{width:min(640px,100%)}
+  html[data-k-system]:root body.k-auth aside.kv-auth{width:min(520px,100%);max-width:none;margin:16px auto 0}
+}
+@media (max-width:1023.98px){
+  html[data-k-system]:root body.k-auth.auth-register-page .auth-body{width:100%;max-width:none;margin-inline:0}
+}
+@media (min-width:600px) and (max-width:1023.98px){html[data-k-system]:root body.k-auth.auth-register-page aside.kv-auth{width:min(640px,100%)}}

@@ -97,7 +97,7 @@ window.ReGenCommerce=(()=>{
     const headline=item.offer_headline||(has('cover_letters')&&has('resume_editor')?'Build your resume and cover letter':has('cover_letters')?'Prepare your next cover letter':has('pdf_download')?'Get more PDF downloads':has('ai_assist')||has('ai_refine')?'Get help writing your resume':item.name);
     if (options.catalog) {
       const featuredLabel = featured ? `<span class="store-featured-label">${safe(storeText('featuredBadge','Featured'))}</span>` : '';
-      return `<article class="token-package package-showcase store-product${featured?' is-highlighted':''}${isClaim?' is-claim':''}">
+      return `<article class="token-package package-showcase store-product${featured?' is-highlighted':''}${motion}${isClaim?' is-claim':''}">
         <div class="token-package-top">${coin('medium',item.coin_color)}<div class="token-package-markers">${featuredLabel}${owned}${badge}</div></div>
         <div class="store-product-title"><h3>${safe(item.name)}</h3>${item.offer_headline && item.offer_headline !== item.name ? '<p>' + safe(item.offer_headline) + '</p>' : ''}</div>
         <div class="token-package-price">${amount}<span>${safe(isClaim ? text('singleClaim','One claim per account') : text('oneTime','One-time package'))}</span></div>

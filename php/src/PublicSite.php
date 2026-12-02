@@ -5,11 +5,24 @@ namespace ReGen;
 
 final class PublicSite
 {
-    private const INDEXABLE = ['/', '/resume-templates', '/resume-guide', '/privacy'];
+    private const INDEXABLE = ['/', '/resume-templates', '/resume-guide', '/privacy', '/terms'];
+
+    /** Whether the admin has switched the Mochi preview on for visitors; the landing section and its menu link follow it. */
+    public static function mochiVisible(): bool
+    {
+        static $visible = null;
+        if ($visible !== null) return $visible;
+        try {
+            $mochi = (new MochiPolicy(Database::connection()))->settings();
+            return $visible = (bool) ($mochi['enabled'] && $mochi['preview']);
+        } catch (\Throwable) {
+            return $visible = true;
+        }
+    }
 
     public static function isIndexable(string $path): bool
     {
-        return in_array($path, self::INDEXABLE, true);
+        return in_array($path, self::INDEXABLE, true) && ($path !== '/terms' || Brand::LEGAL_REVIEWED);
     }
 
     public static function landingLanguage(): string
@@ -59,28 +72,52 @@ final class PublicSite
             Http::redirect('/' . (in_array($language, ['en', 'ms'], true) ? '?lang=' . $language : '') . '#premium', 301);
         }
         if ($path === '/resume-templates') {
+            $language = InterfaceText::language();
             try { $templates = (new TemplateManagement(Database::connection()))->catalogue(); }
             catch (\Throwable) { $templates = []; }
             $cards = '';
+            $listed = [];
             foreach ($templates as $template) {
                 $id = $escape($template['id']);
                 $name = $escape($template['name']);
                 $premium = $template['tier'] === 'premium';
-                $cards .= '<article class="public-template" data-tier="' . ($premium ? 'premium' : 'basic') . '">'
-                    . '<img src="/img/templates/' . $id . '-320.webp" srcset="/img/templates/' . $id . '-320.webp 320w, /img/templates/' . $id . '-640.webp 640w" sizes="(min-width: 900px) 265px, (min-width: 600px) 42vw, 80vw" width="320" height="453" alt="" loading="lazy">'
-                    . '<div><h2>' . $name . '</h2>' . ($premium ? '<p class="public-premium">' . InterfaceText::html('public.designPremium') . '</p>' : '')
-                    . '<a class="text-link" href="/demo/templates/' . $id . '" aria-label="' . InterfaceText::html('common.preview') . ' ' . $name . '">' . InterfaceText::html('common.preview') . '</a>'
-                    . ' <a class="text-link" href="/samples/' . $id . '.pdf" aria-label="PDF: ' . $name . '">PDF</a></div></article>';
+                $tierLabel = InterfaceText::html($premium ? 'kx.templates.premium' : 'kx.templates.basic', $language);
+                $fit = ($language === 'en' && !empty($template['recommendedFor']))
+                    ? '<p class="pub-gfit"><span>' . InterfaceText::html('kx.gallery.best', $language) . '</span> ' . $escape((string) $template['recommendedFor']) . '</p>' : '';
+                $search = $escape(strtolower($template['name'] . ' ' . ($language === 'en' ? ($template['recommendedFor'] ?? '') : '')));
+                $listed[] = $template['name'];
+                $cards .= '<li class="pub-gitem" data-tier="' . ($premium ? 'premium' : 'basic') . '" data-search="' . $search . '">'
+                    . '<a class="pub-gpreview" href="/demo/templates/' . $id . '" aria-label="' . InterfaceText::html('common.preview', $language) . ' ' . $name . '">'
+                    . '<img src="/img/templates/' . $id . '-640.webp" srcset="/img/templates/' . $id . '-320.webp 320w, /img/templates/' . $id . '-640.webp 640w, /img/templates/' . $id . '-1280.webp 1280w" sizes="(min-width: 1100px) 280px, (min-width: 700px) 30vw, 46vw" width="640" height="905" alt="" loading="lazy" decoding="async"></a>'
+                    . '<div class="pub-ginfo"><div class="pub-gtitle"><h2>' . $name . '</h2><span class="pub-tier" data-tier="' . ($premium ? 'premium' : 'basic') . '">' . $tierLabel . '</span></div>'
+                    . $fit
+                    . '<p class="pub-gactions"><a class="pub-textlink" href="/demo/templates/' . $id . '">' . InterfaceText::html('common.preview', $language) . '<span class="sr-only"> ' . $name . '</span></a>'
+                    . '<a class="pub-textlink" href="/samples/' . $id . '.pdf">' . InterfaceText::html('kx.gallery.pdf', $language) . '<span class="sr-only"> ' . $name . '</span></a></p></div></li>';
             }
-            PageRenderer::render($root, 'templates-gallery.html', $metadata + [
-                '{{PUBLIC_TEMPLATE_CARDS}}' => $cards ?: '<p role="status">' . InterfaceText::html('public.heroUnavailable') . '</p>',
+            $malay = $language === 'ms';
+            $pageUrl = $base . $path . ($malay ? '?lang=ms' : '');
+            $schema = $base === '' ? '' : '<script type="application/ld+json">' . json_encode([
+                '@context' => 'https://schema.org',
+                '@graph' => array_values(array_filter([
+                    self::breadcrumbs($base, [[InterfaceText::text('common.home', $language), $malay ? '/?lang=ms' : '/'], [InterfaceText::text('kx.gallery.title', $language), $path . ($malay ? '?lang=ms' : '')]]),
+                    $listed === [] ? null : ['@type' => 'ItemList', 'name' => InterfaceText::text('kx.gallery.meta', $language), 'url' => $pageUrl,
+                        'numberOfItems' => count($listed), 'itemListElement' => array_map(static fn(string $name, int $i): array => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $name], $listed, array_keys($listed))],
+                ])),
+            ], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . '</script>';
+            PageRenderer::render($root, 'templates-gallery.html', [
+                '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($pageUrl) . '">',
+                '{{PAGE_ALTERNATES}}' => self::alternateLinks($base, $path, $escape),
+                '{{PAGE_SCHEMA}}' => $schema,
+                '{{PUBLIC_TEMPLATE_CARDS}}' => $cards ?: '<li class="pub-gnone" role="status">' . InterfaceText::html('public.heroUnavailable', $language) . '</li>',
                 '{{PUBLIC_TEMPLATE_FILTER_STATE}}' => $cards === '' ? ' hidden' : '',
-            ]);
+                '{{PUBLIC_TEMPLATE_COUNT}}' => (string) count($listed),
+            ] + $metadata);
         }
         if ($path === '/') {
             $settings = [];
             $showMochi = true;
             $templateCount = count(TemplateCatalog::all());
+            $catalogue = [];
             try { $database = Database::connection(); }
             catch (\Throwable) { $database = null; }
             if ($database !== null) {
@@ -91,7 +128,7 @@ final class PublicSite
                     $showMochi = $mochi['enabled'] && $mochi['preview'];
                 }
                 catch (\Throwable) { /* The supplied product mockup works without live services. */ }
-                try { $templateCount = count((new TemplateManagement($database))->catalogue()); }
+                try { $catalogue = (new TemplateManagement($database))->catalogue(); $templateCount = count($catalogue); }
                 catch (\Throwable) { /* Use the bundled catalogue when visibility settings are unavailable. */ }
             }
             $brand = Brand::display(trim((string) ($settings['appName'] ?? '')), Brand::NAME);
@@ -103,38 +140,7 @@ final class PublicSite
             $locale = $language . '-MY';
             $socialImage = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png');
             $siteId = $englishUrl . '#website';
-            $siteSchema = $base === '' ? '' : '<script type="application/ld+json">' . json_encode([
-                '@context' => 'https://schema.org',
-                '@graph' => [
-                    [
-                        '@type' => 'Organization',
-                        '@id' => $englishUrl . '#organization',
-                        'name' => Brand::PRODUCT,
-                        'legalName' => Brand::COMPANY,
-                        'url' => $englishUrl,
-                        'logo' => $base . '/img/app-icon-512.png',
-                    ],
-                    [
-                        '@type' => 'WebSite',
-                        '@id' => $siteId,
-                        'name' => Brand::PRODUCT,
-                        'alternateName' => Brand::NAME,
-                        'url' => $englishUrl,
-                        'inLanguage' => ['en-MY', 'ms-MY'],
-                        'publisher' => ['@id' => $englishUrl . '#organization'],
-                    ],
-                    [
-                        '@type' => 'WebPage',
-                        '@id' => $landingUrl . '#webpage',
-                        'url' => $landingUrl,
-                        'name' => InterfaceText::text('landing.meta', $language),
-                        'description' => InterfaceText::text('landing.metaDescription', $language),
-                        'inLanguage' => $locale,
-                        'isPartOf' => ['@id' => $siteId],
-                        'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $socialImage, 'width' => 1200, 'height' => 630],
-                    ],
-                ],
-            ], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . '</script>';
+            $siteSchema = $base === '' ? '' : self::landingSchema($base, $englishUrl, $landingUrl, $siteId, $socialImage, $language, $locale);
             header('Content-Language: ' . $language . '-MY');
             header('Cache-Control: ' . (isset($_GET['lang']) ? 'private, no-store' : 'public, max-age=0, must-revalidate'));
             header_remove('Pragma');
@@ -155,6 +161,7 @@ final class PublicSite
                 '{{LANDING_EXPLORE_LINK}}' => $showMochi ? '#mochi-tool' : '#ai-writing',
                 '{{LANDING_INTRO}}' => InterfaceText::html($showMochi ? 'landing.intro' : 'landing.introAi', $language),
                 '{{LANDING_TEMPLATE_TITLE}}' => InterfaceText::html($templateCount >= 15 ? 'landing.templateTitleCount' : 'landing.templateTitle', $language),
+                '{{LANDING_TEMPLATE_SHOWCASE}}' => self::templateShowcase($catalogue, $escape, $language),
                 '{{LANDING_TEMPLATES_LINK}}' => $malay ? '/resume-templates?lang=ms' : '/resume-templates',
                 '{{SITE_URL}}' => $escape($landingUrl),
                 '{{SOCIAL_IMAGE}}' => $escape($socialImage),
@@ -171,7 +178,18 @@ final class PublicSite
         }
         if ($path === '/privacy') {
             header('Cache-Control: private, no-store');
-            PageRenderer::render($root, 'privacy.html', $metadata);
+            PageRenderer::render($root, 'privacy.html', $metadata + ['{{PAGE_ALTERNATES}}' => self::alternateLinks($base, '/privacy', $escape)]);
+        }
+        if ($path === '/terms') {
+            header('Cache-Control: private, no-store');
+            $notice = Brand::LEGAL_REVIEWED ? '' : '<aside class="pub-notice" role="note"><strong>' . InterfaceText::html('terms.draftTitle') . '</strong><p>' . InterfaceText::html('terms.draft') . '</p></aside>';
+            PageRenderer::render($root, 'terms.html', [
+                '{{ROBOTS}}' => Brand::LEGAL_REVIEWED ? $metadata['{{ROBOTS}}'] : 'noindex,nofollow',
+                '{{TERMS_DRAFT_NOTICE}}' => $notice,
+            ] + $metadata + [
+                '{{TERMS_CONTACT}}' => '<a href="mailto:' . Brand::SUPPORT_EMAIL . '">' . Brand::SUPPORT_EMAIL . '</a>',
+                '{{TERMS_ALTERNATES}}' => self::alternateLinks($base, '/terms', $escape),
+            ]);
         }
         if ($path === '/site/pricing.json') {
             header('Cache-Control: no-store');
@@ -217,17 +235,135 @@ final class PublicSite
             header('Content-Type: application/xml; charset=utf-8');
             header('Cache-Control: public, max-age=3600');
             echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-            echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+            echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">';
             if ($base !== '' && Config::get('app.env') === 'production') {
+                $xml = static fn(string $value): string => htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
                 foreach (self::INDEXABLE as $publicPath) {
-                    echo '<url><loc>' . htmlspecialchars($base . $publicPath, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
+                    if (!self::isIndexable($publicPath)) continue;
+                    $english = $base . $publicPath;
+                    $malay = $english . '?lang=ms';
+                    $alternates = '<xhtml:link rel="alternate" hreflang="en-MY" href="' . $xml($english) . '"/>'
+                        . '<xhtml:link rel="alternate" hreflang="ms-MY" href="' . $xml($malay) . '"/>'
+                        . '<xhtml:link rel="alternate" hreflang="x-default" href="' . $xml($english) . '"/>';
+                    foreach ([$english, $malay] as $location) {
+                        echo '<url><loc>' . $xml($location) . '</loc>' . $alternates . '</url>';
+                    }
                 }
-                echo '<url><loc>' . htmlspecialchars($base . '/?lang=ms', ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
-                echo '<url><loc>' . htmlspecialchars($base . '/resume-guide?lang=ms', ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
             }
             echo '</urlset>';
             exit;
         }
+    }
+
+    private static function landingSchema(string $base, string $englishUrl, string $landingUrl, string $siteId, string $socialImage, string $language, string $locale): string
+    {
+        $offers = [];
+        try {
+            $data = self::pricing();
+            if (($data['success'] ?? false) && ($data['policy']['enabled'] ?? false) && ($data['policy']['showOnLanding'] ?? false)) {
+                foreach (array_merge($data['sections']['hero']['items'] ?? [], $data['sections']['row']['items'] ?? []) as $item) {
+                    $minor = (int) ($item['display_price_minor'] ?? $item['price_minor'] ?? 0);
+                    if (empty($item['name'])) continue;
+                    $offers[] = ['@type' => 'Offer', 'name' => (string) $item['name'], 'price' => number_format($minor / 100, 2, '.', ''),
+                        'priceCurrency' => (string) ($item['currency'] ?? 'MYR'), 'availability' => 'https://schema.org/InStock',
+                        'url' => $englishUrl . '#premium'];
+                }
+            }
+        } catch (\Throwable) { /* Offers are optional. */ }
+        $application = [
+            '@type' => 'WebApplication',
+            '@id' => $englishUrl . '#application',
+            'name' => Brand::PRODUCT,
+            'url' => $englishUrl,
+            'applicationCategory' => 'BusinessApplication',
+            'operatingSystem' => 'Any',
+            'browserRequirements' => 'Requires a modern web browser',
+            'description' => InterfaceText::text('kx.metaDescription', $language),
+            'inLanguage' => ['en-MY', 'ms-MY'],
+            'publisher' => ['@id' => $englishUrl . '#organization'],
+            'audience' => ['@type' => 'Audience', 'audienceType' => 'Interns, fresh graduates and working professionals in Malaysia', 'geographicArea' => ['@type' => 'Country', 'name' => 'Malaysia']],
+            'featureList' => ['Resume Studio', 'Cover Letter Studio', 'Assist Me and Refine Me AI writing help', 'K-Progress resume checklist', 'Resume templates with colour and typeface options', 'Mochi career companion', 'Resume and cover letter preview and PDF export'],
+        ];
+        if ($offers !== []) $application['offers'] = $offers;
+        $faq = [];
+        foreach (['Who', 'Price', 'Ai', 'Mochi', 'Phone', 'Pdf', 'Payment', 'Privacy', 'Delete'] as $topic) {
+            $faq[] = ['@type' => 'Question', 'name' => InterfaceText::text('landing.faq' . $topic . 'Q', $language),
+                'acceptedAnswer' => ['@type' => 'Answer', 'text' => InterfaceText::text('landing.faq' . $topic . 'A', $language)]];
+        }
+        return '<script type="application/ld+json">' . json_encode([
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'Organization',
+                    '@id' => $englishUrl . '#organization',
+                    'name' => Brand::PRODUCT,
+                    'legalName' => Brand::COMPANY,
+                    'url' => $englishUrl,
+                    'logo' => $base . '/img/app-icon-512.png',
+                    'email' => Brand::SUPPORT_EMAIL,
+                    'sameAs' => [Brand::INSTAGRAM, Brand::THREADS],
+                    'contactPoint' => [['@type' => 'ContactPoint', 'contactType' => 'customer support', 'email' => Brand::SUPPORT_EMAIL,
+                        'availableLanguage' => ['en', 'ms']]],
+                ],
+                [
+                    '@type' => 'WebSite',
+                    '@id' => $siteId,
+                    'name' => Brand::PRODUCT,
+                    'alternateName' => Brand::NAME,
+                    'url' => $englishUrl,
+                    'inLanguage' => ['en-MY', 'ms-MY'],
+                    'publisher' => ['@id' => $englishUrl . '#organization'],
+                ],
+                $application,
+                ['@type' => 'FAQPage', '@id' => $landingUrl . '#faq', 'inLanguage' => $locale, 'mainEntity' => $faq],
+                [
+                    '@type' => 'WebPage',
+                    '@id' => $landingUrl . '#webpage',
+                    'url' => $landingUrl,
+                    'name' => InterfaceText::text('kx.meta', $language),
+                    'description' => InterfaceText::text('kx.metaDescription', $language),
+                    'inLanguage' => $locale,
+                    'isPartOf' => ['@id' => $siteId],
+                    'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $socialImage, 'width' => 1200, 'height' => 630],
+                ],
+            ],
+        ], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . '</script>';
+    }
+
+    /** Server-rendered template shelf so the designs are readable without JavaScript. */
+    private static function templateShowcase(array $catalogue, callable $escape, string $language): string
+    {
+        if ($catalogue === []) return '';
+        $byId = [];
+        foreach ($catalogue as $template) $byId[$template['id']] = $template;
+        $preferred = ['graduate', 'clarity', 'classic', 'executive', 'editorial', 'keystone'];
+        $chosen = [];
+        foreach ($preferred as $id) if (isset($byId[$id])) $chosen[] = $byId[$id];
+        foreach ($catalogue as $template) {
+            if (count($chosen) >= 6) break;
+            if (!in_array($template, $chosen, true)) $chosen[] = $template;
+        }
+        $html = '';
+        foreach (array_slice($chosen, 0, 6) as $template) {
+            $id = $escape((string) $template['id']);
+            $name = $escape((string) $template['name']);
+            $premium = ($template['tier'] ?? '') === 'premium';
+            $tier = InterfaceText::html($premium ? 'kx.templates.premium' : 'kx.templates.basic', $language);
+            $html .= '<li class="kx-tpl" data-tier="' . ($premium ? 'premium' : 'basic') . '">'
+                . '<a href="/demo/templates/' . $id . '" aria-label="' . InterfaceText::html('common.preview', $language) . ' ' . $name . '">'
+                . '<img src="/img/templates/' . $id . '-320.webp" srcset="/img/templates/' . $id . '-320.webp 320w, /img/templates/' . $id . '-640.webp 640w" sizes="(min-width: 1100px) 150px, 42vw" width="320" height="453" alt="" loading="lazy" decoding="async">'
+                . '<span class="kx-tpl-name">' . $name . '</span><span class="kx-tpl-tier">' . $tier . '</span></a></li>';
+        }
+        return $html;
+    }
+
+    private static function breadcrumbs(string $base, array $trail): array
+    {
+        $items = [];
+        foreach ($trail as $index => [$name, $path]) {
+            $items[] = ['@type' => 'ListItem', 'position' => $index + 1, 'name' => $name, 'item' => $base . $path];
+        }
+        return ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
     }
 
     private static function alternateLinks(string $base, string $path, callable $escape): string
@@ -235,7 +371,7 @@ final class PublicSite
         if ($base === '') return '';
         $url = $base . $path;
         $links = '';
-        foreach (['en-MY'=>$url, 'ms-MY'=>$url . '?lang=ms', 'x-default'=>$url] as $locale => $alternate) {
+        foreach (['en'=>$url, 'en-MY'=>$url, 'ms-MY'=>$url . '?lang=ms', 'x-default'=>$url] as $locale => $alternate) {
             $links .= '<link rel="alternate" hreflang="' . $locale . '" href="' . $escape($alternate) . '">' . "\n  ";
         }
         return $links;

@@ -110,7 +110,9 @@
       if (open) {
         const rect=toggle.getBoundingClientRect();
         panel.style.left=Math.max(12,Math.min(innerWidth-236,rect.right-224))+'px';
-        panel.style.top=(rect.bottom+8)+'px';
+        // Near the bottom of the screen (the mobile menu sheet) the panel opens upwards so every choice stays reachable.
+        const room=innerHeight-rect.bottom-16, height=panel.offsetHeight||190;
+        panel.style.top=(room>=height?rect.bottom+8:Math.max(12,rect.top-height-8))+'px';
         panel.style.setProperty('--appearance-top',panel.style.top);
         panel.querySelector('[aria-checked="true"]')?.focus();
       }

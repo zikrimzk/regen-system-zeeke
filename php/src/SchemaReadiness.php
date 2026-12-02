@@ -32,7 +32,7 @@ final class SchemaReadiness
         'email_verification_tokens' => '', 'ai_usage_windows' => '', 'admin_permissions' => 'effect',
         'feature_controls' => 'message_ms', 'operations_settings' => '', 'support_messages' => '', 'support_attachments' => '',
         'email_outbox' => '', 'notification_campaigns' => 'title_ms body_ms segment_id scheduled_at cancelled_at', 'recovery_snapshots' => '', 'password_reset_tokens' => '',
-        'document_generations' => '', 'landing_daily' => '', 'landing_visitors' => '', 'security_blocks' => '',
+        'document_generations' => '', 'landing_daily' => '', 'landing_visitors' => '', 'landing_source_daily' => '', 'user_terms_acceptances' => '', 'security_blocks' => '',
         'ai_bonus_wallets' => '', 'ai_bonus_ledger' => '', 'user_feedback' => '', 'feedback_rewards' => '',
         'feedback_reviews' => '', 'admin_access_assignments' => '', 'admin_notification_preferences' => '',
         'security_incidents' => '', 'template_controls' => '', 'template_selection_events' => '',

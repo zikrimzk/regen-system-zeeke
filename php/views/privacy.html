@@ -1,32 +1,37 @@
 <!DOCTYPE html>
-<html lang="{{LANGUAGE}}" data-commercial-appearance data-theme="light">
+<html lang="{{LANGUAGE}}" data-k-system data-commercial-appearance data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="{{i18n.privacyNotice.intro}}">
   <meta name="robots" content="{{ROBOTS}}">
   {{CANONICAL}}
-  <meta name="theme-color" content="#f8f8f9">
+  {{PAGE_ALTERNATES}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{BRAND_NAME}}">
+  <meta property="og:title" content="{{i18n.privacyNotice.title}} | {{BRAND_NAME}}">
+  <meta property="og:description" content="{{i18n.privacyNotice.intro}}">
+  <meta name="theme-color" content="#1b1418">
   <title>{{i18n.privacyNotice.title}} | {{BRAND_NAME}}</title>
   <link rel="icon" href="/img/app-icon-192.png" type="image/png">
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/site.css">
-  <script src="/js/privacy.js" defer></script>
+  <script src="/js/privacy.js" defer></script><script src="/js/public-nav.js" defer></script>
 </head>
-<body class="commercial-ui privacy-policy-page">
+<body class="pub pub-doc-page">
   <a class="skip-link" href="#main-content">{{i18n.common.skip}}</a>
-  {{PUBLIC_READING_HEADER}}
+  {{PUBLIC_HEADER}}
 
   <main id="main-content" tabindex="-1">
-    <section class="policy-intro product-stage-tone" aria-labelledby="policy-title">
-      <div class="site-container">
+    <section class="pub-pagehead" aria-labelledby="policy-title">
+      <div class="pub-wrap">
         <h1 id="policy-title">{{i18n.privacyNotice.title}}</h1>
-        <p>{{i18n.privacyNotice.intro}}</p>
-        <time datetime="2026-11-27">{{i18n.privacyNotice.updated}}</time>
+        <p class="pub-lede">{{i18n.privacyNotice.intro}}</p>
+        <time class="pub-meta" datetime="2026-11-27">{{i18n.privacyNotice.updated}}</time>
       </div>
     </section>
-    <div class="policy-layout site-container">
-      <nav class="policy-contents" aria-labelledby="policy-contents-title">
+    <div class="pub-doc-layout pub-wrap">
+      <nav class="pub-toc" aria-labelledby="policy-contents-title">
         <h2 id="policy-contents-title">{{i18n.privacyNotice.contents}}</h2>
         <ul>
           <li><a href="#collection">{{i18n.privacyNotice.collect}}</a></li>
@@ -39,7 +44,7 @@
           <li><a href="#contact">{{i18n.privacyNotice.contact}}</a></li>
         </ul>
       </nav>
-      <div class="policy-body">
+      <div class="pub-doc">
         <section id="collection" aria-labelledby="collection-title">
           <h2 id="collection-title">{{i18n.privacyNotice.collect}}</h2>
           <dl class="policy-data">
@@ -58,12 +63,12 @@
           <p>{{i18n.privacyNotice.aiCopy}}</p>
           <p>{{i18n.privacyNotice.aiChoiceCopy}}</p>
           <p>{{i18n.privacyNotice.aiRetentionCopy}}</p>
-          <a class="product-link" href="https://developers.openai.com/api/docs/guides/your-data">{{i18n.privacyNotice.aiSource}}</a>
+          <a class="pub-textlink" href="https://developers.openai.com/api/docs/guides/your-data">{{i18n.privacyNotice.aiSource}}</a>
         </section>
         <section id="providers" aria-labelledby="providers-title">
           <h2 id="providers-title">{{i18n.privacyNotice.providers}}</h2>
           <p>{{i18n.privacyNotice.paymentCopy}}</p>
-          <a class="product-link" href="https://hitpayapp.com/privacy-policy">{{i18n.privacyNotice.paymentSource}}</a>
+          <a class="pub-textlink" href="https://hitpayapp.com/privacy-policy">{{i18n.privacyNotice.paymentSource}}</a>
           <p>{{i18n.privacyNotice.otherProvidersCopy}}</p>
         </section>
         <section id="retention" aria-labelledby="retention-title">
@@ -75,18 +80,18 @@
           <h2 id="rights-title">{{i18n.privacyNotice.rights}}</h2>
           <p>{{i18n.privacyNotice.rightsCopy}}</p>
           <p>{{i18n.privacyNotice.deleteCopy}}</p>
-          <a class="product-link" href="/profile">{{i18n.privacyNotice.profileAction}}</a>
+          <a class="pub-textlink" href="/profile">{{i18n.privacyNotice.profileAction}}</a>
         </section>
         <section id="cookies" aria-labelledby="cookies-title">
           <h2 id="cookies-title">{{i18n.privacyNotice.cookies}}</h2>
           <p>{{i18n.privacyNotice.cookiesCopy}}</p>
-          <button class="product-link" type="button" data-privacy-choices>{{i18n.public.cookies}}</button>
+          <button class="pub-textlink" type="button" data-privacy-choices>{{i18n.public.cookies}}</button>
         </section>
         <section id="contact" aria-labelledby="contact-title">
           <h2 id="contact-title">{{i18n.privacyNotice.contact}}</h2>
           <p>{{i18n.privacyNotice.contactCopy}}</p>
           <p>{{i18n.privacyNotice.registration}} {{PUBLIC_REGISTRATION}}</p>
-          <ul class="policy-contacts">
+          <ul class="pub-contacts">
             <li>{{PRIVACY_CONTACT}}</li>
             <li><a href="https://www.pdp.gov.my/en/data-subject-rights/">{{i18n.privacyNotice.authority}}</a></li>
           </ul>

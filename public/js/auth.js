@@ -602,6 +602,15 @@ document.addEventListener('DOMContentLoaded', () => {
         errBox.classList.add('visible');
         return;
       }
+      const terms = document.getElementById('acceptTerms');
+      if (terms && !terms.checked) {
+        terms.closest('.auth-consent').classList.add('has-error');
+        terms.setAttribute('aria-invalid', 'true');
+        errBox.textContent = window.ReGenText?.get('terms.required', 'Tick the box to confirm you have read the Terms of Use and Privacy Notice.');
+        errBox.classList.add('visible');
+        terms.focus();
+        return;
+      }
       if (!validateRegistrationPostcode()) {
         errBox.textContent = authCopy('authCheckLocation', 'Check the state and postcode.');
         errBox.classList.add('visible');
@@ -623,6 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ),
         password:        pwd,
         confirmPassword: cpwd,
+        acceptTerms:     true,
       };
 
       let navigating = false;

@@ -568,3 +568,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-k-system] body.candidate-ui:not(.k-auth) :is(.btn, button):active:not(:disabled) { transform: none; }
 }
+@media (max-width: 560px) {
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+  :root[data-k-system] body.candidate-ui:not(.k-auth) .notification-actions .notification-read { width: 44px; height: 44px; border: 1px solid var(--k-line); }
+}

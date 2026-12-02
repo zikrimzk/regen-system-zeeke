@@ -176,6 +176,9 @@ final class Application
         if ($path === '/api/auth/me' && $method === 'GET') {
             $this->me();
         }
+        if ($path === '/api/auth/terms' && $method === 'POST') {
+            $this->acceptTerms();
+        }
         if ($path === '/api/auth/activity' && $method === 'POST') {
             $this->requireAuth();
             Session::recordUserActivity();

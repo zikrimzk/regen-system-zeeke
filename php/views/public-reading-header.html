@@ -1,7 +1,15 @@
-<header class="site-header product-header public-reading-header">
+<header class="site-header kx-header kx-reading-header public-reading-header">
   <a class="site-brand" href="{{READING_HOME}}" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a>
-  <nav class="policy-languages" aria-label="{{i18n.privacyNotice.languages}}">
-    <a href="{{READING_EN_URL}}" hreflang="en-MY" lang="en" data-language-switch{{READING_EN_CURRENT}}>English</a>
-    <a href="{{READING_MS_URL}}" hreflang="ms-MY" lang="ms" data-language-switch{{READING_MS_CURRENT}}>Bahasa Melayu</a>
+  <nav class="kx-reading-nav" aria-label="{{i18n.landing.exploreNav}}">
+    <a href="/resume-templates">{{i18n.kx.nav.templates}}</a>
+    <a href="/privacy">{{i18n.privacyNotice.title}}</a>
+    <a href="/terms">{{i18n.kx.footer.terms}}</a>
   </nav>
+  <div class="kx-reading-tools">
+    <nav class="policy-languages" aria-label="{{i18n.privacyNotice.languages}}">
+      <a href="{{READING_EN_URL}}" hreflang="en-MY" lang="en" data-language-switch{{READING_EN_CURRENT}}>English</a>
+      <a href="{{READING_MS_URL}}" hreflang="ms-MY" lang="ms" data-language-switch{{READING_MS_CURRENT}}>Bahasa Melayu</a>
+    </nav>
+    <a class="kx-button kx-button-primary kx-header-cta" href="/register">{{i18n.commercial.start}}</a>
+  </div>
 </header>

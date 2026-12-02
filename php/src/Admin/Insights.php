@@ -270,11 +270,17 @@ final class Insights
         $q->execute([$p['from'], $p['to']]);
         $views = [];
         foreach ($q->fetchAll() as $r) $views[$r['day']] = $r;
+        $sources = [];
+        try {
+            $s = $this->db->prepare('SELECT source, medium, campaign, SUM(page_views) AS views, SUM(visitors) AS visitors FROM landing_source_daily WHERE day>=? AND day<=? GROUP BY source, medium, campaign ORDER BY visitors DESC, views DESC LIMIT 50');
+            $s->execute([$p['from'], $p['to']]);
+            $sources = array_map(static fn(array $r): array => ['source' => (string) $r['source'], 'medium' => (string) $r['medium'], 'campaign' => (string) $r['campaign'], 'views' => (int) $r['views'], 'visitors' => (int) $r['visitors']], $s->fetchAll());
+        } catch (\Throwable) { /* Migration 043 not applied yet: show the totals without sources. */ }
         $registrations = $this->daily("SELECT {day} AS day, COUNT(*) FROM users WHERE created_at>=? AND created_at<? GROUP BY day", 'created_at', $p);
         $daily = array_map(static fn(string $d): array => ['day' => $d, 'views' => (int) ($views[$d]['page_views'] ?? 0), 'visitors' => (int) ($views[$d]['visitors'] ?? 0), 'registrations' => $registrations[$d] ?? 0], $p['days']);
         $visitors = array_sum(array_column($daily, 'visitors'));
         $reg = array_sum(array_column($daily, 'registrations'));
-        return ['period' => $this->public($p), 'daily' => $daily, 'totals' => ['views' => array_sum(array_column($daily, 'views')), 'visitors' => $visitors, 'registrations' => $reg,
+        return ['period' => $this->public($p), 'sources' => $sources, 'daily' => $daily, 'totals' => ['views' => array_sum(array_column($daily, 'views')), 'visitors' => $visitors, 'registrations' => $reg,
             'conversion' => $visitors ? round(100 * $reg / $visitors, 1) : null]];
     }
 

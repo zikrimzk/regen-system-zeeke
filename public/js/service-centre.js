@@ -93,6 +93,38 @@ document.addEventListener('DOMContentLoaded', async () => {
   const isWorkspace=workspacePage;
   if(!isWorkspace)return;
   const me=await accountRequest;if(me.csrfToken)csrf=me.csrfToken;if(!me.success){if(page)message(me.message||'Sign in to continue.',true);return;}
+  if(me.termsAccepted===false)showTermsGate();
+  function showTermsGate() {
+    if(document.getElementById('terms-gate'))return;
+    const text=(key,fallback)=>window.ReGenText?.get('terms.'+key,fallback)||fallback;
+    const dialog=document.createElement('dialog');dialog.id='terms-gate';dialog.className='terms-gate';dialog.setAttribute('aria-labelledby','terms-gate-title');
+    dialog.innerHTML='<form method="dialog" class="terms-gate-card" novalidate><h2 id="terms-gate-title"></h2><p class="terms-gate-body"></p>'
+      +'<label class="terms-gate-check"><input type="checkbox" id="terms-gate-box"><span></span></label>'
+      +'<p class="terms-gate-error" role="alert" hidden></p>'
+      +'<div class="terms-gate-actions"><button type="button" class="terms-gate-out"></button><button type="submit" class="terms-gate-accept"></button></div></form>';
+    const $=selector=>dialog.querySelector(selector);
+    $('#terms-gate-title').textContent=text('gateTitle','Before you continue');
+    $('.terms-gate-body').textContent=text('gateBody','Please read and accept our Terms of Use and Privacy Notice to use your account.');
+    const label=$('.terms-gate-check span');
+    label.append(text('agreeLead','I have read and agree to the')+' ');
+    for(const [href,key,fallback,glue] of [['/terms','linkTerms','Terms of Use',' '+text('and','and')+' '],['/privacy','linkPrivacy','Privacy Notice','.']]) {
+      const link=document.createElement('a');link.href=href;link.target='_blank';link.rel='noopener';link.textContent=text(key,fallback);label.append(link,glue);
+    }
+    $('.terms-gate-out').textContent=text('gateSignOut','Sign out');
+    const accept=$('.terms-gate-accept');accept.textContent=text('gateAccept','Accept and continue');
+    const error=$('.terms-gate-error');const box=$('#terms-gate-box');
+    dialog.addEventListener('cancel',event=>event.preventDefault());
+    $('.terms-gate-out').addEventListener('click',async()=>{await request('/api/auth/logout','POST');location.assign('/login');});
+    dialog.querySelector('form').addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(!box.checked){error.textContent=text('required','Tick the box to continue.');error.hidden=false;box.focus();return;}
+      accept.disabled=true;error.hidden=true;
+      const result=await request('/api/auth/terms','POST',{acceptTerms:true});
+      if(result.success){dialog.close();dialog.remove();return;}
+      accept.disabled=false;error.textContent=result.message||text('gateError','We could not save your choice. Try again.');error.hidden=false;
+    });
+    document.body.append(dialog);dialog.showModal();box.focus();
+  }
   window.ReGenFeedback?.start(request);
   window.addEventListener('regen:campaign-error',event=>message(event.detail?.message||'This announcement could not load.',true));
   window.addEventListener('regen:campaigns-updated',()=>{notificationChanged();if(page==='notifications')notifications();});

@@ -19,6 +19,7 @@ final class PageRenderer
                 $language = $publicLocale ? PublicSite::landingLanguage() : InterfaceText::language();
                 $readingPath = match ($file) {
                     'privacy.html' => '/privacy',
+                    'terms.html' => '/terms',
                     'resume-guide.html' => '/resume-guide',
                     'templates-gallery.html' => '/resume-templates',
                     default => null,
@@ -32,6 +33,25 @@ final class PageRenderer
                         '{{READING_EN_CURRENT}}' => $language === 'en' ? ' aria-current="page"' : '',
                         '{{READING_MS_CURRENT}}' => $language === 'ms' ? ' aria-current="page"' : '',
                     ];
+                }
+                if (str_contains($html, '{{AUTH_CAROUSEL}}')) {
+                    $html = str_replace('{{AUTH_CAROUSEL}}', (string) file_get_contents($directory . 'auth-carousel.html'), $html);
+                }
+                if (str_contains($html, '{{PUBLIC_HEADER}}')) {
+                    $header = (string) file_get_contents($directory . 'public-header.html');
+                    $isLanding = $file === 'landing.html';
+                    $header = strtr($header, [
+                        '{{MOCHI_NAV}}' => PublicSite::mochiVisible() ? '' : ' hidden',
+                        '{{HEADER_HOME}}' => $isLanding ? '{{LANDING_HOME}}' : ($readingPath !== null ? '{{READING_HOME}}' : ($language === 'ms' ? '/?lang=ms' : '/')),
+                        '{{HEADER_LANG}}' => $isLanding ? '{{LANDING_LANGUAGE_LINK}}' : ($readingPath !== null
+                            ? '<nav class="policy-languages" aria-label="{{i18n.privacyNotice.languages}}"><a href="{{READING_EN_URL}}" hreflang="en-MY" lang="en" data-language-switch{{READING_EN_CURRENT}}>EN</a><a href="{{READING_MS_URL}}" hreflang="ms-MY" lang="ms" data-language-switch{{READING_MS_CURRENT}}>BM</a></nav>'
+                            : '{{LANGUAGE_LINK}}'),
+                    ]);
+                    if ($language === 'ms') {
+                        $header = str_replace(['href="/#', 'href="/resume-templates"', 'href="/resume-guide"'],
+                            ['href="/?lang=ms#', 'href="/resume-templates?lang=ms"', 'href="/resume-guide?lang=ms"'], $header);
+                    }
+                    $html = str_replace('{{PUBLIC_HEADER}}', $header, $html);
                 }
                 if (str_contains($html, '{{PUBLIC_FOOTER}}')) {
                     $footer = (string) file_get_contents($directory . 'public-footer.html');
@@ -63,7 +83,7 @@ final class PageRenderer
                 if ($file === 'admin-login.html') {
                     $replacements['{{CANDIDATE_ORIGIN}}'] = DeploymentSurface::candidatePath('');
                 }
-                if (!in_array($file,['offline.html','not-found.html','privacy.html','resume-guide.html'],true)) $html=str_replace('</head>','<script src="/js/realtime.js" defer></script></head>',$html);
+                if (!in_array($file,['offline.html','not-found.html','privacy.html','terms.html','resume-guide.html'],true)) $html=str_replace('</head>','<script src="/js/realtime.js" defer></script></head>',$html);
                 if (str_contains($html,'/js/pdf-pages.js'))$html=str_replace('</head>','<link rel="stylesheet" href="/css/pdf-pages.css"></head>',$html);
                 if (str_contains($html,'{{WORKSPACE_HEADER}}')) {
                     $destination = Navigation::workspaceActive($file);
@@ -102,7 +122,7 @@ final class PageRenderer
                 if(in_array($file,['dashboard.html','notifications.html'],true)) {
                     $html=str_replace('</head>','<link rel="stylesheet" href="/css/campaigns.css"><script src="/js/campaigns.js" defer></script></head>',$html);
                 }
-                if (!str_starts_with($file, 'admin') && !in_array($file, ['design-system.html','offline.html','not-found.html','unavailable.html','maintenance.html','privacy.html','resume-guide.html'], true)) {
+                if (!str_starts_with($file, 'admin') && !in_array($file, ['design-system.html','offline.html','not-found.html','unavailable.html','maintenance.html','privacy.html','terms.html','resume-guide.html'], true)) {
                     $html = str_replace('</head>', '<link rel="stylesheet" href="/css/service-centre.css?v=' . self::assetVersion($root,'css/service-centre.css') . '"><link rel="stylesheet" href="/css/feedback.css?v='.self::assetVersion($root,'css/feedback.css').'"><script src="/js/feedback.js?v='.self::assetVersion($root,'js/feedback.js').'" defer></script><script src="/js/service-centre.js?v=' . self::assetVersion($root,'js/service-centre.js') . '" defer></script></head>', $html);
                 }
                 if (str_contains($html, '{{PREVIEW_VERSION}}')) {
@@ -117,7 +137,7 @@ final class PageRenderer
                         $html = str_replace('</head>', '<link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/interface.css"></head>', $html);
                     }
                     $html = str_replace('</head>', '<script type="application/json" id="regen-interface-text">'
-                        . InterfaceText::dictionary($publicLocale || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'privacy.html'], true), $language) . '</script><script src="/js/interface.js" defer></script></head>', $html);
+                        . InterfaceText::dictionary($publicLocale || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'privacy.html', 'terms.html'], true), $language) . '</script><script src="/js/interface.js" defer></script></head>', $html);
                 }
                 if (isset($destination)) {
                     $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-workspace.css"><script src="/js/candidate-navigation.js" defer></script></head>', $html);

@@ -299,6 +299,14 @@ window.ReGenAdminReports = context => {
   }
 
   /* ---------- Traffic ---------- */
+  // Where visits come from: tagged links, search, social apps, other sites or direct. Only names are stored, never addresses.
+  const sources = (rows, totalViews) => {
+    const head = `<h3 class="k-subtitle mb-0">${safe(t('sources'))}</h3><p class="k-muted">${safe(t('sourcesHelp'))}</p>`;
+    if (!rows.length) return head + `<div class="k-empty"><p><strong>${safe(t('noSources'))}</strong></p><p class="k-muted mb-0">${safe(t('noSourcesHelp'))}</p><code class="k-link-example">?utm_source=instagram&amp;utm_medium=bio&amp;utm_campaign=launch</code></div>`;
+    const total = Math.max(1, rows.reduce((sum, r) => sum + r.views, 0) || totalViews || 1);
+    return head + table([t('source'), t('medium'), t('campaign'), t('visitors'), t('pageViews'), t('share')], rows.map(r => [
+      r.source, ReGenText.get('ins.medium_' + r.medium, r.medium), r.campaign || '—', number(r.visitors), number(r.views), Math.round(100 * r.views / total) + '%']));
+  };
   async function analytics() {
     const period = readPeriod();
     const data = await api(`/api/admin/insights/traffic?from=${period.from}&to=${period.to}`);
@@ -307,8 +315,9 @@ window.ReGenAdminReports = context => {
     const tt = data.totals;
     root.innerHTML = periodBar(period, 'traffic')
       + card(stats([[t('visitors'), number(tt.visitors), t('visitorsHelp')], [t('pageViews'), number(tt.views)], [t('newAccounts'), number(tt.registrations)], [t('conversion'), tt.conversion === null ? '—' : tt.conversion + '%', t('conversionHelp')]]))
-      + `<div class="k-split">${card(chart(t('visitors'), data.daily, 'visitors'))}${card(chart(t('newAccounts'), data.daily, 'registrations', {type: 'bar'}))}</div>
-      <p class="k-muted">${safe(t('trafficHelp'))}</p>`;
+      + `<div class="k-split">${card(chart(t('visitors'), data.daily, 'visitors'))}${card(chart(t('newAccounts'), data.daily, 'registrations', {type: 'bar'}))}</div>`
+      + card(sources(data.sources || [], tt.views))
+      + `<p class="k-muted">${safe(t('trafficHelp'))}</p>`;
     bindPeriod(analytics);
     drawAll();
     context.stamp();

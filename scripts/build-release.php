@@ -38,7 +38,7 @@ if ($zip->open($temporary, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true)
 $map = ['public' => '', 'php' => '_app/', 'vendor' => '_app/vendor/', 'database' => '_app/database/'];
 $adminScripts = [
     'campaigns.js', 'interface.js', 'maintenance.js', 'mobile-viewport.js',
-    'privacy.js', 'realtime.js', 'support-attachments.js', 'theme.js', 'ui.js',
+    'privacy.js', 'qrcode-generator.js', 'realtime.js', 'support-attachments.js', 'theme.js', 'ui.js',
 ];
 $adminStyles = [
     'appearance.css', 'campaigns.css', 'interface.css', 'k-tokens.css', 'main.css', 'maintenance.css', 'privacy.css', 'product.css', 'support-attachments.css', 'tokens.css',
@@ -178,16 +178,18 @@ $zip->addFromString('release.json', json_encode([
     'builtAt' => gmdate(DATE_ATOM),
     'runtime' => 'PHP',
     'surface' => $surface,
-    'latestMigration' => '029_kerjayaku_package_names.sql',
+    'latestMigration' => '043_landing_sources.sql',
     'privateConfiguration' => $includeEnv,
     'sourceRevision' => trim((string) shell_exec('git rev-parse --short HEAD')),
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 $required = [
     'index.php', '.htaccess', '_app/.htaccess', '_app/bootstrap.php', '_app/vendor/autoload.php', '_app/database/schema.sql',
     '_app/src/DeploymentSurface.php', '_app/src/CampaignService.php', '_app/src/HitPay.php', '_app/src/PaymentOrders.php',
+    '_app/src/TermsConsent.php', '_app/src/TrafficSource.php',
     'js/campaigns.js', 'css/campaigns.css', 'css/k-tokens.css', 'js/realtime.js', 'js/ui.js', 'js/support-attachments.js',
 ];
 if ($surface !== 'candidate') array_push($required,
+    'js/qrcode-generator.js',
     '_app/views/admin.html', '_app/views/admin-login.html', 'js/admin.js',
     'js/admin-kit.js', 'js/admin-settings.js', 'js/admin-account.js', 'js/admin-sales.js', 'admin-ui/kerjayaku-login.css',
     'admin-ui/bootstrap.min.css', 'admin-ui/kerjayaku-admin.css', 'admin-ui/admin-shell.js', 'admin-ui/kerjayaku-overview.css', 'admin-ui/kerjayaku-controls.css', 'admin-ui/kerjayaku-notifications.css', 'js/admin-shell-ui.js', 'js/admin-enhance.js',

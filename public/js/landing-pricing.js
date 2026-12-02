@@ -133,8 +133,8 @@ document.addEventListener('DOMContentLoaded', () => {
     data = next;
     const policy = next.policy;
     const show = Boolean(next.success && policy.enabled && policy.showOnLanding && next.total > 0);
-    title.textContent = show && policy.title ? policy.title : defaultTitle;
-    introduction.textContent = show ? policy.description?.trim() || defaultIntro : '';
+    title.textContent = defaultTitle;
+    introduction.textContent = '';
     introduction.hidden = !introduction.textContent;
     availability.textContent = show ? policy.notice || '' : '';
     availability.hidden = !availability.textContent;
@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
       + '<div class="token-offer-list">' + rowItems.map(item => storeCard(item, next.prices)).join('') + '</div>'
       + footer('row', row.total) + '</section>' : '';
     carouselObserver?.disconnect();
-    host.innerHTML = packages + offers + '<p class="plan-terms">' + safe(copy('planTerms')) + '</p>';
+    host.innerHTML = packages + offers;
     if (activeId) {
       const replacement = host.querySelector('.landing-package-rail');
       const position = [...(replacement?.children || [])].findIndex(plan=>plan.dataset.planId===activeId);

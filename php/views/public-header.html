@@ -1,0 +1,24 @@
+<header class="site-header pub-header" data-pub-header>
+  <a class="pub-brand site-brand" href="{{HEADER_HOME}}" aria-label="{{i18n.common.home}}">{{PRODUCT_WORDMARK}}</a>
+  <button type="button" class="pub-menu-toggle landing-menu-toggle" aria-label="{{i18n.landing.menu}}" aria-controls="landing-navigation" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+  </button>
+  <div class="pub-scrim" aria-hidden="true"></div>
+  <div id="landing-navigation" class="pub-nav-wrap landing-navigation">
+    <button type="button" class="pub-sheet-grab" aria-label="{{i18n.common.close}}"></button>
+    <nav class="pub-nav" aria-label="{{i18n.landing.exploreNav}}">
+      <a href="/#mochi-tool"{{MOCHI_NAV}}>{{i18n.kx.nav.mochi}}</a>
+      <a href="/#career-tools">{{i18n.landing.features}}</a>
+      <a href="/resume-templates">{{i18n.kx.nav.templates}}</a>
+      <a href="/#premium">{{i18n.public.packages}}</a>
+      <a href="/#faq">{{i18n.landing.faqNav}}</a>
+      <a href="/resume-guide">{{i18n.kv.nav.guide}}</a>
+    </nav>
+    <div class="pub-tools">
+      {{HEADER_LANG}}
+      <div data-appearance-slot></div>
+      <a class="pub-signin" href="/login">{{i18n.common.signIn}}</a>
+      <a class="pub-btn pub-btn-primary pub-btn-sm" href="/register">{{i18n.commercial.start}}</a>
+    </div>
+  </div>
+</header>

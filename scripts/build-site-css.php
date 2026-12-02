@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $root = dirname(__DIR__);
 $parts = [];
-foreach (['tokens','main','landing','site-controls','privacy','public-interface','commercial','commercial-pricing','privacy-policy','public-footer'] as $name) {
+foreach (['tokens','k-tokens','main','site-controls','privacy','commercial-pricing','public','landing','public-footer'] as $name) {
     $parts[]=file_get_contents($root . '/public/css/' . $name . '.css');
 }
 // Whitespace is compacted only outside strings; calc() operator spacing is preserved.
