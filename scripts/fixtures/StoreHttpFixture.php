@@ -47,6 +47,8 @@ final class StoreHttpFixture
 
         // Legacy pricing tests opt into open access explicitly; strict-access tests reset these rules.
         $this->db->exec("UPDATE feature_prices SET mode='free',token_cost=0,version=0");
+        // Other checks use finished accounts; check-onboarding.php removes this row to exercise the welcome steps.
+        $this->db->exec("INSERT INTO operations_settings (setting_key,payload) VALUES ('onboarding','{\"enabled\":false}')");
 
         $users = new UserRepository($this->db);
         $user = $users->create(['firstName'=>'Amina','lastName'=>'Rahman','email'=>'amina@qa.regen.local','password'=>'New-Password-567890']);

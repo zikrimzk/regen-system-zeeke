@@ -1,0 +1,76 @@
+/* Welcome steps (/welcome) on the Kerjayaku tokens, plus the claim bar in K-Store and the Overview card. */
+.k-welcome-page { display: flex; flex-direction: column; min-height: 100dvh; margin: 0; background: var(--k-canvas); color: var(--k-ink); font-family: var(--k-font); font-size: 1rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.k-welcome-page *, .k-welcome-page *::before, .k-welcome-page *::after { box-sizing: border-box; }
+.k-welcome-page [hidden] { display: none !important; }
+.k-welcome-page :focus-visible { outline: 2px solid var(--k-focus); outline-offset: 3px; }
+.k-welcome-page h1:focus { outline: none; }
+.k-welcome-skip { position: absolute; inset-inline-start: var(--k-2); top: -80px; padding: var(--k-2) var(--k-3); background: var(--k-surface); color: var(--k-ink); border-radius: var(--k-radius-control); }
+.k-welcome-skip:focus { top: var(--k-2); z-index: 5; }
+.k-welcome-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--k-3); padding: max(var(--k-3), env(safe-area-inset-top)) max(var(--k-4), env(safe-area-inset-right)) var(--k-3) max(var(--k-4), env(safe-area-inset-left)); }
+.k-welcome-brand svg.kerjayaku-lockup { display: block; width: 120px; height: auto; color: var(--k-ink); }
+.k-welcome-tools { display: flex; align-items: center; gap: var(--k-2); }
+.k-welcome-tools .language-link, .k-welcome-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--k-3); border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-ink-2); font: inherit; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.k-welcome { display: flex; flex: 1; flex-direction: column; align-items: center; width: 100%; padding: var(--k-2) max(var(--k-4), env(safe-area-inset-right)) 0 max(var(--k-4), env(safe-area-inset-left)); }
+.k-welcome:focus { outline: none; }
+.k-welcome-card { width: min(600px, 100%); min-width: 0; }
+.k-welcome-progress p { margin: 0 0 var(--k-2); color: var(--k-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.k-welcome-progress progress { display: block; width: 100%; height: 4px; margin-bottom: var(--k-6); overflow: hidden; border: 0; border-radius: var(--k-radius-pill); appearance: none; background: var(--k-subtle); }
+.k-welcome-progress progress::-webkit-progress-bar { background: var(--k-subtle); }
+.k-welcome-progress progress::-webkit-progress-value { background: var(--k-accent); transition: width var(--k-standard) var(--k-ease); }
+.k-welcome-progress progress::-moz-progress-bar { background: var(--k-accent); }
+.k-welcome fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.k-welcome legend { padding: 0; }
+.k-welcome h1 { margin: 0 0 var(--k-2); font-size: 1.5rem; font-weight: var(--k-weight-heavy); letter-spacing: var(--k-tracking-title); line-height: var(--k-leading-tight); overflow-wrap: anywhere; }
+.k-welcome p { margin: 0 0 var(--k-4); }
+.k-welcome-note { color: var(--k-muted); font-size: 0.875rem; }
+.k-welcome-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--k-2); margin-bottom: var(--k-4); }
+@media (min-width: 600px) { .k-welcome-choices.is-long { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.k-welcome-choice { display: flex; align-items: center; gap: var(--k-3); min-height: 52px; padding: var(--k-3) var(--k-4); border: 1px solid var(--k-control-line); border-radius: var(--k-radius-control); background: var(--k-surface); cursor: pointer; scroll-margin-block: 96px; transition: background-color var(--k-quick) var(--k-ease), border-color var(--k-quick) var(--k-ease); }
+.k-welcome-choice:hover { background: var(--k-hover); }
+.k-welcome-choice:has(input:checked) { border-color: var(--k-accent); background: var(--k-accent-soft); box-shadow: inset 0 0 0 1px var(--k-accent); }
+.k-welcome-choice:has(input:focus-visible) { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+.k-welcome-choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--k-accent); }
+.k-welcome-choice input:focus-visible { outline: none; }
+.k-welcome-choice span { min-width: 0; overflow-wrap: anywhere; }
+.k-welcome-choice a { color: var(--k-accent-ink); }
+.k-welcome-detail { display: grid; gap: var(--k-2); margin-bottom: var(--k-4); }
+.k-welcome-detail label { font-size: 0.875rem; font-weight: var(--k-weight-medium); }
+.k-welcome-detail input { width: 100%; min-height: 48px; padding: var(--k-3) var(--k-4); border: 1px solid var(--k-control-line); border-radius: var(--k-radius-control); background: var(--k-surface); color: var(--k-ink); font: inherit; font-size: 1rem; scroll-margin-block: 96px; }
+.k-welcome .k-welcome-error { margin: 0 0 var(--k-3); padding: var(--k-3) var(--k-4); border-radius: var(--k-radius-control); background: var(--k-danger-soft); color: var(--k-ink); }
+.k-welcome-offer { margin-bottom: var(--k-6); padding: var(--k-4); border: 1px solid var(--k-line); border-radius: var(--k-radius-panel); background: var(--k-surface); overflow-wrap: anywhere; }
+.k-welcome-offer p { margin: var(--k-2) 0 0; color: var(--k-muted); font-size: 0.875rem; }
+/* In normal flow and sticky, never fixed: it stays above an open keyboard and never covers the last answer. */
+.k-welcome-actions { position: sticky; bottom: 0; display: flex; gap: var(--k-3); padding: var(--k-3) 0 max(var(--k-4), env(safe-area-inset-bottom)); background: var(--k-canvas); }
+.k-welcome-actions.is-stacked { position: static; flex-direction: column; }
+.k-welcome-primary, .k-welcome-secondary { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 48px; padding: var(--k-3) var(--k-5); border: 1px solid transparent; border-radius: var(--k-radius-control); font: inherit; font-weight: var(--k-weight-strong); text-align: center; text-decoration: none; cursor: pointer; }
+.k-welcome-primary { background: var(--k-accent); color: var(--k-on-accent); }
+.k-welcome-primary:hover { background: var(--k-accent-hover); color: var(--k-on-accent); }
+.k-welcome-primary:active { background: var(--k-accent-pressed); }
+.k-welcome-secondary { flex: 0 1 auto; border-color: var(--k-control-line); background: var(--k-surface); color: var(--k-ink); }
+.k-welcome-secondary:hover { background: var(--k-hover); }
+.k-welcome-primary:disabled, .k-welcome-secondary:disabled { opacity: .6; cursor: progress; }
+.k-welcome-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--k-2); }
+@media (max-height: 500px) { .k-welcome-actions { position: static; } }
+@media (min-width: 700px) and (min-height: 700px) {
+  .k-welcome { padding-top: var(--k-8); padding-bottom: var(--k-12); }
+  .k-welcome-card { padding: var(--k-8) var(--k-8) var(--k-4); border: 1px solid var(--k-line); border-radius: var(--k-radius-dialog); background: var(--k-surface); box-shadow: var(--k-shadow-2); }
+  .k-welcome-actions { background: var(--k-surface); }
+}
+@media (prefers-reduced-motion: reduce) { .k-welcome-page * { transition: none !important; } }
+
+/* K-Store claim bar and Overview card. */
+.k-onboard-bar, .k-onboard-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--k-line, #d9d7da); border-radius: 12px; background: var(--k-surface, #fff); color: var(--k-ink, #1c1a1e); }
+.k-onboard-bar, .k-onboard-card { margin-bottom: 16px; }
+.k-onboard-bar.is-done, .k-onboard-bar.is-error { position: sticky; bottom: 12px; z-index: 91; margin-top: 16px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); }
+.k-onboard-bar p, .k-onboard-card p { flex: 1 1 220px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.k-onboard-card h2 { flex: 1 1 100%; margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.k-onboard-bar.is-done { border-color: var(--k-success, #0a7350); }
+.k-onboard-bar.is-error { border-color: var(--k-danger, #b42332); }
+.k-onboard-bar .k-onboard-actions:empty { display: none; }
+.k-onboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.k-onboard-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.has-mobile-nav .k-onboard-bar { bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (min-width: 981px) { .has-mobile-nav .k-onboard-bar { bottom: 12px; } }
+@media (max-width: 520px) { .k-onboard-actions, .k-onboard-actions .btn { width: 100%; } }
+.store-catalog-item, .package-offers-anchor { scroll-margin-top: 96px; }
+.store-catalog-item.is-onboarding-target > .token-package { outline: 2px solid var(--k-accent, #b42332); outline-offset: 3px; }

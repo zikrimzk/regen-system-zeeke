@@ -82,7 +82,9 @@ trait CommerceActions
                 RateLimiter::enforce('package-claim',(string)Session::userId(),12,60);
                 $version=filter_var(Http::jsonBody()['version']??null,FILTER_VALIDATE_INT);
                 if($version===false)throw new \DomainException('Review the package before claiming.');
-                Http::json(['success'=>true,...(new \ReGen\PackageClaims($this->db))->claim((int)$m[1],Session::userId(),$version)]);
+                $claim=(new \ReGen\PackageClaims($this->db))->claim((int)$m[1],Session::userId(),$version);
+                (new \ReGen\Onboarding($this->db))->claimCompleted(Session::userId());
+                Http::json(['success'=>true,...$claim]);
             }
             if ($path === '/api/store/activity' && $method === 'GET') Http::json(['success'=>true,...$store->activity(Session::userId(),(int)($_GET['page'] ?? 1)),'balance'=>$store->balance(Session::userId()),'prices'=>$pricing->all(Session::userId()),'grants'=>(new PackageAccess($this->db))->grants(Session::userId())]);
             if ($path === '/api/store/usage' && $method === 'GET') Http::json(['success'=>true,

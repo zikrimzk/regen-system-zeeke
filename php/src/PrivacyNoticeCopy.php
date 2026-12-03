@@ -13,7 +13,7 @@ final class PrivacyNoticeCopy
             'Your career information is used to help you prepare applications and provide the services you choose. Kerjayaku does not sell personal data, use it for advertising or use it to train AI models.',
             'Maklumat kerjaya anda digunakan untuk membantu anda menyediakan permohonan dan menyediakan perkhidmatan yang anda pilih. Kerjayaku tidak menjual data peribadi, menggunakannya untuk pengiklanan atau menggunakannya untuk melatih model AI.',
         ],
-        'privacyNotice.updated' => ['Last updated 27 November 2026', 'Dikemas kini pada 27 November 2026'],
+        'privacyNotice.updated' => ['Last updated 3 December 2026', 'Dikemas kini pada 3 Disember 2026'],
         'privacyNotice.languages' => ['Policy languages', 'Bahasa dasar'],
         'privacyNotice.contents' => ['On this page', 'Pada halaman ini'],
         'privacyNotice.collect' => ['What we collect', 'Maklumat yang kami kumpulkan'],
@@ -31,6 +31,11 @@ final class PrivacyNoticeCopy
         'privacyNotice.serviceCopy' => [
             'Package access, Coin and feature usage, and payment status or transaction references. We obtain this information from your activity or the provider you use.',
             'Akses pakej, penggunaan Coin dan ciri, serta status pembayaran atau rujukan transaksi. Kami memperoleh maklumat ini daripada aktiviti anda atau penyedia yang anda gunakan.',
+        ],
+        'privacyNotice.setup' => ['Setup answers', 'Jawapan persediaan akaun'],
+        'privacyNotice.setupCopy' => [
+            'Your answers to the short setup questions, such as how you heard about Kerjayaku, your career stage and what you want to do first, with any optional note you add. We also record your progress through setup, including whether you claimed or skipped a free package offered there. We use this to suggest your next step and to understand and improve Kerjayaku. Authorised staff can see your answers and overall totals. When setup is on, you need to answer its questions before using the career tools. Your profile, support and payment pages remain available. These answers are included in your data download and removed when you delete your account.',
+            'Jawapan anda kepada soalan ringkas persediaan akaun, seperti cara anda mengetahui tentang Kerjayaku, tahap kerjaya anda dan perkara yang ingin anda lakukan dahulu, bersama nota pilihan yang anda tambah. Kami juga merekod kemajuan persediaan anda, termasuk sama ada anda menuntut atau melangkau pakej percuma yang ditawarkan di situ. Kami menggunakan maklumat ini untuk mencadangkan langkah anda yang seterusnya serta untuk memahami dan menambah baik Kerjayaku. Kakitangan yang dibenarkan boleh melihat jawapan anda dan jumlah keseluruhan. Apabila persediaan akaun dihidupkan, anda perlu menjawab soalannya sebelum menggunakan alat kerjaya. Halaman profil, sokongan dan pembayaran anda kekal tersedia. Jawapan ini disertakan dalam muat turun data anda dan dibuang apabila anda memadamkan akaun.',
         ],
         'privacyNotice.use' => ['How we use it', 'Cara kami menggunakan maklumat'],
         'privacyNotice.useCopy' => [

@@ -117,6 +117,11 @@ const Api = (() => {
     return result;
   };
   const getMe    = () => _fetch('/api/auth/me');
+  const acceptTerms = () => _fetch('/api/auth/terms', { method: 'POST', body: JSON.stringify({ acceptTerms: true }) });
+  const getOnboarding = () => _fetch('/api/onboarding');
+  const saveOnboardingAnswer = (data) => _fetch('/api/onboarding/answers', { method: 'POST', body: JSON.stringify(data) });
+  const declineOnboarding = () => _fetch('/api/onboarding/decline', { method: 'POST' });
+  const dismissOnboardingSuggestion = () => _fetch('/api/onboarding/dismiss-suggestion', { method: 'POST' });
   const getProfile = () => _fetch('/api/profile');
   const updateProfile = (data) => _fetch('/api/profile', { method: 'PATCH', body: JSON.stringify(data) });
   const changePassword = (data) => _fetch('/api/profile/password', { method: 'PUT', body: JSON.stringify(data) });
@@ -305,7 +310,7 @@ const Api = (() => {
     claimPackage:(id,version)=>_fetch(`/api/store/packages/${Number(id)}/claim`,{method:'POST',body:JSON.stringify({version})}),
     purchaseFeatureAccess:data=>_fetch('/api/store/access',{method:'POST',body:JSON.stringify(data)}),
     refundFeatureCredit:id=>_fetch(`/api/store/credits/${id}/refund`,{method:'POST',body:'{}'}),
-    login, register, getRecaptchaConfig, verifyEmail, resendEmailVerification, logout, getMe,
+    login, register, getRecaptchaConfig, verifyEmail, resendEmailVerification, logout, getMe, acceptTerms, getOnboarding, saveOnboardingAnswer, declineOnboarding, dismissOnboardingSuggestion,
     getProfile, updateProfile, changePassword, changeEmail, revokeSession, getSessions, clearSessionHistory, deleteAccount, parseDate,
     listResumes, getOverview, createResume, renameResume, deleteResume,
     getTemplates, listCoverLetters, getLetterStudio, getCoverLetter, saveCoverLetter, deleteCoverLetter, suggestCoverLetter,

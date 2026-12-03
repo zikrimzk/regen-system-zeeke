@@ -106,8 +106,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('#terms-gate-title').textContent=text('gateTitle','Before you continue');
     $('.terms-gate-body').textContent=text('gateBody','Please read and accept our Terms of Use and Privacy Notice to use your account.');
     const label=$('.terms-gate-check span');
-    label.append(text('agreeLead','I have read and agree to the')+' ');
-    for(const [href,key,fallback,glue] of [['/terms','linkTerms','Terms of Use',' '+text('and','and')+' '],['/privacy','linkPrivacy','Privacy Notice','.']]) {
+    label.append(text('agreeLead','I agree to the')+' ');
+    for(const [href,key,fallback,glue] of [['/terms','linkTerms','Terms of Use',' '+text('and','and confirm that I have read the')+' '],['/privacy','linkPrivacy','Privacy Notice','.']]) {
       const link=document.createElement('a');link.href=href;link.target='_blank';link.rel='noopener';link.textContent=text(key,fallback);label.append(link,glue);
     }
     $('.terms-gate-out').textContent=text('gateSignOut','Sign out');

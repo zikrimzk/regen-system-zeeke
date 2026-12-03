@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{{LANGUAGE}}" data-k-system>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f8f8f9">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{{i18n.welcome.title}} | {{BRAND_NAME}}</title>
+  <link rel="icon" href="/img/app-icon-192.png" type="image/png">
+  <script src="/js/theme.js"></script>
+  <link rel="preload" href="/fonts/Inter-Latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/k-tokens.css">
+  <link rel="stylesheet" href="/css/onboarding.css">
+  <script src="/js/api.js" defer></script>
+  <script src="/js/welcome.js" defer></script>
+</head>
+<body class="candidate-ui k-welcome-page">
+  <a class="k-welcome-skip" href="#main-content">{{i18n.common.skip}}</a>
+  <header class="k-welcome-header">
+    <span class="k-welcome-brand">{{PRODUCT_WORDMARK}}</span>
+    <div class="k-welcome-tools">
+      {{LANGUAGE_LINK}}
+      <button type="button" class="k-welcome-quiet" id="welcome-signout">{{i18n.terms.gateSignOut}}</button>
+    </div>
+  </header>
+  <main id="main-content" tabindex="-1" class="k-welcome">
+    <div class="k-welcome-card">
+      <div class="k-welcome-progress" id="welcome-progress" hidden>
+        <p id="welcome-step"></p>
+        <progress id="welcome-bar" max="1" value="0" aria-labelledby="welcome-step"></progress>
+      </div>
+      <div id="welcome-content" aria-busy="true"><p class="k-welcome-note" role="status">{{i18n.welcome.loading}}</p></div>
+      <noscript><p class="k-welcome-note">{{i18n.welcome.needsScript}}</p></noscript>
+    </div>
+  </main>
+</body>
+</html>

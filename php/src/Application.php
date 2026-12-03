@@ -26,6 +26,7 @@ final class Application
     use Actions\AdminInsightActions;
     use Actions\CommerceActions;
     use Actions\PaymentActions;
+    use Actions\OnboardingActions;
 
     private const ATS_REVIEW_VERSION = '2026-10-30.2';
     private const AI_SECTION_MAX_BYTES = 40 * 1024;
@@ -223,6 +224,7 @@ final class Application
             $this->adminPromotionRoutes($path, $method);
             $this->adminEmailRoutes($path, $method);
             $this->adminInsightRoutes($path, $method);
+            $this->adminOnboardingRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);
@@ -265,6 +267,7 @@ final class Application
 
         if (str_starts_with($path, '/api/')) {
             $this->requireAuth();
+            $this->onboardingRoutes($path, $method);
             if (str_starts_with($path, '/api/mochi/')) $this->mochiRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
@@ -757,6 +760,7 @@ final class Application
                 Session::rememberCandidateReturn((string) ($_SERVER['REQUEST_URI'] ?? $path));
                 Http::redirect('/login');
             }
+            $this->enforceOnboardingPage($path);
             $this->enforceTokenAccess($path, Http::method());
         } elseif ($authenticated && in_array($path, ['/login', '/register'], true)) {
             Http::redirect('/dashboard');

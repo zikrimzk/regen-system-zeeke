@@ -11,6 +11,7 @@ final class Routes
         '/register' => ['register.html', 'auth'],
         '/verify-email' => ['verify-email.html', 'auth'],
         '/reset-password' => ['reset-password.html', 'auth'],
+        '/welcome' => ['welcome.html', 'candidate'],
         '/dashboard' => ['dashboard.html', 'candidate'],
         '/builder' => ['builder.html', 'candidate'],
         '/templates' => ['templates.html', 'candidate'],
@@ -36,7 +37,7 @@ final class Routes
     private const LEGACY_PAGES = [
         '/index.html' => '/', '/admin-login.html' => '/admin/login', '/admin.html' => '/admin',
         '/login.html' => '/login', '/register.html' => '/register', '/verify-email.html' => '/verify-email',
-        '/reset-password.html' => '/reset-password', '/dashboard.html' => '/dashboard',
+        '/reset-password.html' => '/reset-password', '/welcome.html' => '/welcome', '/dashboard.html' => '/dashboard',
         '/resumes.html' => '/dashboard', '/resumes' => '/dashboard', '/settings.html' => '/profile', '/settings' => '/profile',
         '/tailor.html' => '/tailor', '/jobs/saved.html' => '/jobs/saved',
         '/applications.html' => '/applications', '/interview.html' => '/interview',

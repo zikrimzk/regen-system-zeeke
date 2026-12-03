@@ -173,6 +173,10 @@ final class ActivityCatalogue
         'admin.recovery_policy_updated' => ['system', 'success', '{actor} changed the recovery policy', '{actor} mengubah dasar pemulihan'],
         'admin.activity_retention_updated' => ['system', 'success', '{actor} changed how long activity is kept', '{actor} mengubah tempoh aktiviti disimpan'],
 
+        'admin.onboarding_settings_updated' => ['system', 'success', '{actor} changed onboarding settings', '{actor} mengubah tetapan orientasi pengguna'],
+        'admin.onboarding_question_saved' => ['system', 'success', '{actor} saved onboarding question {target}', '{actor} menyimpan soalan orientasi {target}'],
+        'admin.onboarding_reordered' => ['system', 'success', '{actor} reordered onboarding questions', '{actor} menyusun semula soalan orientasi'],
+
         // Email and notifications
         'admin.mail_configuration_updated' => ['email', 'success', '{actor} changed the email sender settings', '{actor} mengubah tetapan penghantar e-mel'],
         'admin.email_delivery_tested' => ['email', 'success', '{actor} sent a test email', '{actor} menghantar e-mel ujian'],

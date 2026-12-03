@@ -178,14 +178,14 @@ $zip->addFromString('release.json', json_encode([
     'builtAt' => gmdate(DATE_ATOM),
     'runtime' => 'PHP',
     'surface' => $surface,
-    'latestMigration' => '043_landing_sources.sql',
+    'latestMigration' => '044_onboarding.sql',
     'privateConfiguration' => $includeEnv,
     'sourceRevision' => trim((string) shell_exec('git rev-parse --short HEAD')),
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 $required = [
     'index.php', '.htaccess', '_app/.htaccess', '_app/bootstrap.php', '_app/vendor/autoload.php', '_app/database/schema.sql',
     '_app/src/DeploymentSurface.php', '_app/src/CampaignService.php', '_app/src/HitPay.php', '_app/src/PaymentOrders.php',
-    '_app/src/TermsConsent.php', '_app/src/TrafficSource.php',
+    '_app/src/TermsConsent.php', '_app/src/Onboarding.php', '_app/src/TrafficSource.php',
     'js/campaigns.js', 'css/campaigns.css', 'css/k-tokens.css', 'js/realtime.js', 'js/ui.js', 'js/support-attachments.js',
 ];
 if ($surface !== 'candidate') array_push($required,

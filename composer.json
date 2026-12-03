@@ -43,6 +43,7 @@
             "@php scripts/check-product-controls.php",
             "@php scripts/check-care.php",
             "@php scripts/check-insights.php",
+            "@php scripts/check-onboarding.php",
             "@php scripts/check-cutover.php",
       "@php scripts/check-site.php",
       "@php scripts/check-templates.php",

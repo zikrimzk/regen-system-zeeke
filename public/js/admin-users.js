@@ -193,7 +193,7 @@ window.ReGenAdminUsers = context => {
   }
 
   /* ---------- Profile ---------- */
-  const TABS = ['overview', 'packages', 'ai', 'documents', 'devices', 'support', 'activity', 'notes'];
+  const TABS = ['overview', 'onboarding', 'packages', 'ai', 'documents', 'devices', 'support', 'activity', 'notes'];
   async function profile(id) {
     const [data, detail] = await Promise.all([api(`/api/admin/users/${id}/profile`), api(`/api/admin/users/${id}`)]);
     if (context.active() !== 'users' || profileId() !== id) return;
@@ -231,6 +231,7 @@ window.ReGenAdminUsers = context => {
     const loaded = new Set();
     const loaders = {
       overview: () => overviewPanel(panels.overview, data, id),
+      onboarding: () => onboardingPanel(panels.onboarding, u),
       packages: () => packagesPanel(panels.packages, u),
       ai: () => aiPanel(panels.ai, detail, u),
       documents: () => documentsPanel(panels.documents, detail, u),
@@ -331,6 +332,21 @@ window.ReGenAdminUsers = context => {
         view.close(); toast(t('deleted')); history.pushState(null, '', '/admin/users'); meta = null; show('users');
       };
     });
+  }
+
+  async function onboardingPanel(panel, u) {
+    const o = (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll('{' + name + '}', String(value)), ReGenText.get('onb.' + key, key));
+    panel.innerHTML = `<p class="k-muted" role="status">${safe(o('loading'))}</p>`;
+    const result = await api(`/api/admin/users/${u.id}/onboarding`);
+    if (!panel.isConnected) return;
+    if (!result.success) { panel.innerHTML = `<p class="k-error" role="alert">${safe(result.message || o('failed'))}</p>`; return; }
+    const malay = ReGenText.locale.startsWith('ms');
+    const tone = {claimed: 'success', waiting: 'warning', declined: 'warning', answering: 'info'}[result.status] || 'neutral';
+    panel.innerHTML = `<section class="card custom-card"><div class="card-body k-stack">
+      <p>${badge(o('status_' + result.status), tone)} ${result.claimed ? badge(o('hasClaimed'), 'success') : badge(o('hasNotClaimed'), 'neutral')}</p>
+      ${result.startedAt ? `<p class="k-muted">${safe(o('startedAt', {date: formatDate(result.startedAt)}))}${result.completedAt ? ' · ' + safe(o('completedAt', {date: formatDate(result.completedAt)})) : ''}</p>` : ''}
+      ${result.answers.length ? `<ul class="k-list">${result.answers.map(a => `<li><div><p class="k-muted">${safe(malay ? a.titleMs : a.titleEn)}</p><strong>${safe(a.answer)}</strong>${a.detail ? `<p>${safe(a.detail)}</p>` : ''}</div></li>`).join('')}</ul>` : `<p class="k-muted">${safe(o('noAnswers'))}</p>`}
+    </div></section>`;
   }
 
   function overviewPanel(panel, data, id) {

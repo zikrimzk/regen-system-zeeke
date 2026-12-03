@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     pricing:'<path d="m20 13-7 7L3 10V3h7l10 10Z"/><circle cx="7.5" cy="7.5" r="1"/>',
     store:'<circle cx="12" cy="12" r="9"/><path d="M9 17V7h5a3 3 0 0 1 0 6H9m4 0 4 4"/>',
+    onboarding:'<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
     feedback:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
     profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
     templates:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
@@ -146,6 +147,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     campaigns:['Announcements', 'Communication & rewards', 'Announcements on the dashboard and in Notifications, with optional Coin rewards and linked offers.'],
     profile: ['My profile', 'Your account', 'Your name, password, notifications, sign-in protection and devices.'],
     templates: ['Resume templates', 'Collection management', 'Curate visibility, recommendations and the designs your users use.'],
+    onboarding: ['Onboarding', 'People', 'Welcome questions, answers and the free package step.'],
     reports: ['Reports', 'Insights', 'Growth, revenue, usage, retention and care for any period, in Malaysia time.'],
     feedback: ['User Feedback', 'User experience', 'Listen to real experiences and keep improvement work visible.'],
     alerts: ['Notifications', 'Your inbox', 'Updates for the areas you look after.'],
@@ -525,6 +527,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const shared={root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,admin:()=>currentAdmin,can:capability=>capabilities.includes(capability),sheet:access.sheet,stepUp:access.stepUp,refreshAlerts:alertChanged};
     const account = window.ReGenAdminAccount(shared);
     Object.assign(modules.views, window.ReGenAdminSettings(shared).views, account.views); modules.notePanel = account.panel;
+    Object.assign(modules.views, window.ReGenAdminOnboarding(shared).views);
     const sales = window.ReGenAdminSales(shared);
     Object.assign(modules.views, sales.views); modules.userPackages = sales.userPackages;
     Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);

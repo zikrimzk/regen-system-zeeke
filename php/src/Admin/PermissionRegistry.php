@@ -31,6 +31,7 @@ final class PermissionRegistry
         'audit' => ['Activity log', 'Recorded administrator and user actions'],
         'pricing' => ['Pricing and store', 'Packages, prices and payments'],
         'promotions' => ['Promotions', 'Coupons and automatic offers'],
+        'onboarding' => ['Onboarding', 'Welcome questions, free package step and totals'],
     ];
 
     private const ACTIONS = [

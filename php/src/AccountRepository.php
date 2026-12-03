@@ -223,7 +223,9 @@ final class AccountRepository
         $resumes->execute([$userId]);
         $letters = $this->db->prepare('SELECT id,company,role,recipient,recipient_address,letter_date,company_details,job_description,body,created_at,updated_at FROM cover_letters WHERE user_id=?');
         $letters->execute([$userId]);
-        return ['resumes' => $resumes->fetchAll(), 'coverLetters' => $letters->fetchAll()];
+        try { $onboarding = (new Onboarding($this->db))->forUser($userId); }
+        catch (\PDOException) { $onboarding = null; } // Before migration 044.
+        return ['resumes' => $resumes->fetchAll(), 'coverLetters' => $letters->fetchAll(), 'onboarding' => $onboarding];
     }
 
     public function deleteAccount(int $userId): void

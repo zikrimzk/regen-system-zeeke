@@ -39,6 +39,7 @@ final class Navigation
             'support' => ['nav.support', 'support', 'support'],
             'feedback' => ['admin.feedback', 'feedback', 'feedback'],
             'campaigns' => ['admin.campaigns', 'campaigns', 'campaigns'],
+            'onboarding' => ['admin.onboarding', 'onboarding', 'onboarding'],
         ],
         'admin.product' => [
             'templates' => ['nav.templates', 'templates', 'templates'],

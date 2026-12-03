@@ -8,6 +8,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const activity = document.body.dataset.tokenView === 'activity';
   const feature = new URLSearchParams(location.search).get('feature') || '';
   const pages = {activity: 1, hero: 1, row: 1, owned: 1};
+  // The welcome steps link straight to one free package, which may sit on a later page of its list.
+  const target = new URLSearchParams(location.search);
+  const claimTarget = Number(target.get('claim')) || 0;
+  if (claimTarget && ['hero', 'row'].includes(target.get('layout'))) pages[target.get('layout')] = Math.max(1, Math.min(10000, Number(target.get('page')) || 1));
   const sessionReady = Api.getMe();
   const recovery = document.createElement('div');
   recovery.className = 'store-load-recovery';
@@ -76,7 +80,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return `<section class="token-section" id="${layout === 'hero' ? 'token-packages' : 'token-quick-offers'}">
         <div class="token-section-head"><h2>${title}</h2></div>
         <div class="${layout === 'hero' ? 'token-package-grid' : 'token-offer-list'}">${group.items.map(item =>
-          `<div class="store-catalog-item" id="package-offer-${Number(item.id)}">${card(item, response.prices, false, {catalog: true})}</div>`
+          `<div class="store-catalog-item${Number(item.id) === claimTarget ? ' is-onboarding-target' : ''}" id="package-offer-${Number(item.id)}">${card(item, response.prices, false, {catalog: true,
+            claimLabel: Number(item.id) === claimTarget ? t('welcome.claimButton') : ''})}</div>`
         ).join('')}</div>
         ${pagination(layout, group.page, Math.ceil(group.total / group.pageSize), title)}
       </section>`;
@@ -534,6 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.dispatchEvent(new CustomEvent('regen:wallet-changed'));
     } catch (error) {
       announce(error.message);
+      if (claim) window.dispatchEvent(new CustomEvent('regen:claim-failed', {detail: {message: error.message}}));
     } finally {
       await load();
       if (button.isConnected) button.disabled = false;
