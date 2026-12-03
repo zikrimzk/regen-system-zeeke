@@ -36,12 +36,17 @@ final class TemplateManagement
 
     public function report(): array
     {
-        $query = $this->db->query("SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.resume_data,'$.templateId')),'classic') AS template_id,COUNT(DISTINCT r.user_id) AS users
-            FROM resumes r WHERE NOT EXISTS (SELECT 1 FROM resumes newer WHERE newer.user_id=r.user_id AND
-            (newer.updated_at>r.updated_at OR (newer.updated_at=r.updated_at AND newer.id>r.id))) GROUP BY template_id");
-        $current = $query->fetchAll(PDO::FETCH_KEY_PAIR);
+        // Counted here, not with GROUP BY: MySQL carries each whole resume (portrait included) into the
+        // sort buffer when grouping on a JSON value, and fails with "Out of sort memory" (error 1038).
+        $query = $this->db->query("SELECT id,user_id,updated_at,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(resume_data,'$.templateId')),'classic') AS template_id FROM resumes");
+        $saved = $latest = [];
+        while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
+            $saved[$row['template_id']] = ($saved[$row['template_id']] ?? 0) + 1;
+            $newest = $latest[$row['user_id']] ?? null;
+            if ($newest === null || [$row['updated_at'], (int) $row['id']] > [$newest['updated_at'], (int) $newest['id']]) $latest[$row['user_id']] = $row;
+        }
+        $current = array_count_values(array_column($latest, 'template_id'));
         $history = $this->db->query('SELECT template_id,COUNT(DISTINCT user_id) FROM template_selection_events GROUP BY template_id')->fetchAll(PDO::FETCH_KEY_PAIR);
-        $saved=$this->db->query("SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(resume_data,'$.templateId')),'classic') AS template_id,COUNT(*) AS total FROM resumes GROUP BY template_id")->fetchAll(PDO::FETCH_KEY_PAIR);
         return array_map(static fn(array $template): array => [...$template,
             'savedResumes' => (int)($saved[$template['id']]??0),
             'currentUsers' => (int) ($current[$template['id']] ?? 0),

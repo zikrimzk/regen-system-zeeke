@@ -17,6 +17,9 @@ const mobile=events({matches:true}),portrait=events({matches:true});
 const context={window,document,matchMedia:query=>query.includes('max-width')?mobile:portrait,requestAnimationFrame:fn=>{frames.set(++next,fn);return next;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)};
 const flush=()=>{for(const [id,fn] of [...frames]){frames.delete(id);fn();}for(const [id,fn] of [...timers]){timers.delete(id);fn();}};
 const check=(condition,message)=>{assert.ok(condition,message);count++;};
+// A later stylesheet once forced the studio header back with the keyboard open, splitting the editor into two columns.
+const experience=fs.readFileSync(new URL('../public/css/experience.css',import.meta.url),'utf8');
+check(/body\.candidate-ui\.studio-workbench:not\(\[data-keyboard-open="true"\]\) \.workbench-header \{\s*display: grid !important/.test(experience),'The phone studio header must stay hidden while the keyboard is open.');
 vm.runInNewContext(source,context);
 check(styles.get('--app-viewport-bottom')==='844px'&&body.dataset.keyboardOpen==='false','Full-height initial layout.');
 document.activeElement=field;viewport.height=400;document.fire('focusin');viewport.fire('resize');flush();

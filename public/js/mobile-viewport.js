@@ -8,7 +8,8 @@
   function reveal(){
     const field=document.activeElement;
     if(!mobile.matches||!editable(field)||(viewport&&Math.abs(viewport.scale-1)>.01))return;
-    const area=field.closest('dialog[open]')||field.closest('#step-content')||field.closest('.letter-editor')&&document.scrollingElement;
+    // Each studio scrolls inside its own pane; every other workspace page scrolls the document.
+    const area=field.closest('dialog[open]')||field.closest('#step-content')||field.closest('.cover-letter-page .workspace-main')||document.scrollingElement;
     if(!area)return;
     const bounds=area===document.scrollingElement?{top:0,bottom:window.innerHeight}:area.getBoundingClientRect(),rect=field.getBoundingClientRect();
     const top=Math.max(bounds.top,viewport?.offsetTop||0)+12;

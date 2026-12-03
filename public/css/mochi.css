@@ -293,6 +293,9 @@ body.dashboard-preview-open .mochi-panel { display: none !important; }
   pointer-events: none;
 }
 .mochi-pet:active { cursor: grabbing; }
+/* Dragging needs the browser to leave the gesture alone. The doubled class outranks the workspace-wide
+   `.candidate-ui :is(button, [role="button"]) { touch-action: manipulation }`, which turned drags into page scrolls. */
+:is(.mochi-float-stage,.mochi-den-stage) .mochi-pet.mochi-pet { touch-action: none; }
 .mochi-den-stage .mochi-pet.mochi-positioned,.mochi-float.mochi-positioned {
   position: fixed;
   inset: var(--mochi-y) auto auto var(--mochi-x);

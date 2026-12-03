@@ -520,8 +520,9 @@ body.candidate-ui.studio-workbench #step-content > * { max-width: 760px; }
 @media (max-width: 600px) {
   body.candidate-ui.studio-workbench [data-overflow-item] { display: none !important; }
   body.candidate-ui.studio-workbench .studio-more-toggle { display: inline-flex !important; }
-  body.candidate-ui.studio-workbench .workbench-header,
-  body.candidate-ui.studio-workbench.cover-letter-page:not([data-keyboard-open="true"]) .letter-workbench-header {
+  /* Never force the header back while the keyboard is open: editor-workbench.css hides it then and lets
+     the editor span every row, so a visible header pushes the editor into a second column. */
+  body.candidate-ui.studio-workbench:not([data-keyboard-open="true"]) .workbench-header {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;

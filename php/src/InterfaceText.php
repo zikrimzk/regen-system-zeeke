@@ -3796,10 +3796,15 @@ final class InterfaceText
         return htmlspecialchars(self::text($key, $language), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    public static function dictionary(bool $commercial = false, ?string $language = null): string
+    /** Key groups only the administration scripts read; every other page is spared downloading them. */
+    public const ADMIN_ONLY_GROUPS = ['access', 'acct', 'activity', 'admin', 'care', 'ins', 'kit', 'mail', 'pricing', 'prod', 'promo', 'sales', 'set', 'shell', 'users'];
+
+    public static function dictionary(bool $commercial = false, ?string $language = null, bool $admin = false): string
     {
         $index = ($language ?? self::language()) === 'ms' ? 1 : 0;
-        return json_encode(array_map(static fn(array $pair): string => $pair[$index], ($commercial ? self::TEXT + PublicProductCopy::TEXT : self::TEXT)),
+        $text = $commercial ? self::TEXT + PublicProductCopy::TEXT : self::TEXT;
+        if (!$admin) $text = array_filter($text, static fn(string $key): bool => !in_array(strstr($key, '.', true), self::ADMIN_ONLY_GROUPS, true), ARRAY_FILTER_USE_KEY);
+        return json_encode(array_map(static fn(array $pair): string => $pair[$index], $text),
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
     }
 

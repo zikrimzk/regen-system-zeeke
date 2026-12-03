@@ -137,7 +137,7 @@ final class PageRenderer
                         $html = str_replace('</head>', '<link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/interface.css"></head>', $html);
                     }
                     $html = str_replace('</head>', '<script type="application/json" id="regen-interface-text">'
-                        . InterfaceText::dictionary($publicLocale || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'privacy.html', 'terms.html'], true), $language) . '</script><script src="/js/interface.js" defer></script></head>', $html);
+                        . InterfaceText::dictionary($publicLocale || in_array($file, ['login.html', 'register.html', 'verify-email.html', 'privacy.html', 'terms.html'], true), $language, str_starts_with($file, 'admin')) . '</script><script src="/js/interface.js" defer></script></head>', $html);
                 }
                 if (isset($destination)) {
                     $html = str_replace('</head>', '<link rel="stylesheet" href="/css/candidate-workspace.css"><script src="/js/candidate-navigation.js" defer></script></head>', $html);
