@@ -176,6 +176,9 @@ final class ActivityCatalogue
 
         'admin.onboarding_settings_updated' => ['system', 'success', '{actor} changed onboarding settings', '{actor} mengubah tetapan orientasi pengguna'],
         'admin.onboarding_question_saved' => ['system', 'success', '{actor} saved onboarding question {target}', '{actor} menyimpan soalan orientasi {target}'],
+        'admin.telegram_settings_updated' => ['system', 'success', '{actor} changed Telegram notification settings', '{actor} mengubah tetapan pemberitahuan Telegram'],
+        'admin.telegram_tested' => ['system', 'success', '{actor} sent a Telegram test message', '{actor} menghantar mesej ujian Telegram'],
+        'admin.telegram_sent' => ['system', 'success', '{actor} sent Telegram messages from the settings page', '{actor} menghantar mesej Telegram daripada halaman tetapan'],
         'admin.onboarding_reordered' => ['system', 'success', '{actor} reordered onboarding questions', '{actor} menyusun semula soalan orientasi'],
 
         // Email and notifications

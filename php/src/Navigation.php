@@ -48,7 +48,7 @@ final class Navigation
             'mochi' => ['admin.mochi', 'mochi', 'system'],
         ],
         'admin.controls' => [
-            'configuration' => ['admin.system', 'system', ['features'=>['admin.visibility','features'], 'system'=>['admin.sessionSettings','system'], 'maintenance'=>['admin.maintenance','system'], 'uploads'=>['admin.uploads','system']]],
+            'configuration' => ['admin.system', 'system', ['features'=>['admin.visibility','features'], 'system'=>['admin.sessionSettings','system'], 'maintenance'=>['admin.maintenance','system'], 'uploads'=>['admin.uploads','system'], 'telegram'=>['admin.telegram','system']]],
             'mail' => ['admin.mail', 'email', ['broadcasts'=>['admin.broadcasts','notifications'], 'emailtemplates'=>['admin.emailTemplates','email'], 'deliverylog'=>['admin.deliveryLog','email'], 'email'=>['admin.mailSettings','email']]],
             'security' => ['admin.security', 'security', 'security'],
             'health' => ['admin.health', 'health', 'operations'],

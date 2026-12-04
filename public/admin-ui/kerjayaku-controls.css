@@ -95,6 +95,15 @@ form.is-dirty > .k-page-actions {
 form.is-dirty > .k-page-actions::before { content: attr(data-unsaved); align-self: center; margin-inline-end: var(--k-2); color: var(--k-muted); font-size: 13px; }
 @keyframes k-float-in { from { opacity: 0; transform: translateY(8px); } }
 
+/* Telegram: connection beside delivery settings, and message switches in even rows of four, two or one. */
+.k-tg-pair { display: grid; gap: var(--k-4); }
+.k-tg-pair > .card.custom-card, .k-tg > .card.custom-card, .k-tg form > .card.custom-card { min-width: 0; margin: 0; }
+.k-switch-grid.k-tg-switches { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .k-switch-grid.k-tg-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .k-tg-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .k-switch-grid.k-tg-switches { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .k-admin .k-tg .btn, .k-admin .k-tg .form-control { min-height: 44px; } .k-tg .k-actions { width: 100%; } .k-tg .k-actions .btn { flex: 1 1 100%; } }
+
 /* Settings pages: one readable column with cards that do not stretch across a wide screen. */
 .admin-view > form.k-stack.k-narrow { max-width: 880px; }
 

@@ -27,6 +27,7 @@ final class Application
     use Actions\CommerceActions;
     use Actions\PaymentActions;
     use Actions\OnboardingActions;
+    use Actions\AdminTelegramActions;
 
     private const ATS_REVIEW_VERSION = '2026-10-30.2';
     private const AI_SECTION_MAX_BYTES = 40 * 1024;
@@ -225,6 +226,7 @@ final class Application
             $this->adminEmailRoutes($path, $method);
             $this->adminInsightRoutes($path, $method);
             $this->adminOnboardingRoutes($path, $method);
+            $this->adminTelegramRoutes($path, $method);
             $this->paymentRoutes($path,$method);
             $this->commerceRoutes($path,$method);
             $this->workspaceRoutes($path,$method);

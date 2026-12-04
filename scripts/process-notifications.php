@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 $loader=require dirname(__DIR__).'/vendor/autoload.php';
 $releaseMap=dirname(__DIR__).'/autoload-map.php';
 if(is_file($releaseMap)){$loader->addPsr4('ReGen\\',dirname(__DIR__).'/src',true);$loader->addClassMap(require $releaseMap);}
-use ReGen\{Config,Database,EmailVerificationService,ManagedRealtime,MochiConversation,NotificationService,RealtimeEvents,SupportAttachments};
+use ReGen\{Config,Database,EmailVerificationService,ManagedRealtime,MochiConversation,NotificationService,RealtimeEvents,SupportAttachments,TelegramNotifier};
 $root=is_file(dirname(__DIR__).'/bootstrap.php')?dirname(__DIR__,2):dirname(__DIR__);
 $mode = $argv[1] ?? '';
 if ($argc > 2 || !in_array($mode, ['', '--status'], true)) {
@@ -33,6 +33,13 @@ try {
 catch (Throwable $error) {
     fwrite(STDERR, 'Notification worker failed: '.$error::class."\n");
     if (!isset($db) || $mode === '--status') exit(1);
+    $failed = true;
+}
+
+// Telegram runs on its own so a mail problem cannot hold it back.
+try { echo 'telegram '.json_encode((new TelegramNotifier($db, $root))->work(), JSON_THROW_ON_ERROR)."\n"; }
+catch (Throwable $error) {
+    fwrite(STDERR, 'Telegram notifications failed: '.$error::class."\n");
     $failed = true;
 }
 

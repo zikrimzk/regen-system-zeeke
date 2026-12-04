@@ -148,6 +148,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     profile: ['My profile', 'Your account', 'Your name, password, notifications, sign-in protection and devices.'],
     templates: ['Resume templates', 'Collection management', 'Curate visibility, recommendations and the designs your users use.'],
     onboarding: ['Onboarding', 'People', 'Welcome questions, answers and the free package step.'],
+    telegram: ['Telegram', 'Settings', 'Notifications and a daily report for your Telegram group.'],
     reports: ['Reports', 'Insights', 'Growth, revenue, usage, retention and care for any period, in Malaysia time.'],
     feedback: ['User Feedback', 'User experience', 'Listen to real experiences and keep improvement work visible.'],
     alerts: ['Notifications', 'Your inbox', 'Updates for the areas you look after.'],
@@ -348,6 +349,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       button.onclick = () => show(member, true);
       nav.append(button);
     }
+    // On a narrow screen the current page may sit past the edge of the strip.
+    const current = nav.querySelector('[aria-current]');
+    if (current) { const box = current.getBoundingClientRect(), frame = nav.getBoundingClientRect(); nav.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2; }
   }
   const locationView = () => { const match = location.pathname.match(/^\/admin\/([a-z]+)(?:\/[1-9][0-9]*)?$/); return match ? match[1] : new URL(location.href).searchParams.get('view'); };
   async function show(view, remember = false) {
@@ -528,6 +532,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const account = window.ReGenAdminAccount(shared);
     Object.assign(modules.views, window.ReGenAdminSettings(shared).views, account.views); modules.notePanel = account.panel;
     Object.assign(modules.views, window.ReGenAdminOnboarding(shared).views);
+    Object.assign(modules.views, window.ReGenAdminTelegram(shared).views);
     const sales = window.ReGenAdminSales(shared);
     Object.assign(modules.views, sales.views); modules.userPackages = sales.userPackages;
     Object.assign(modules.views, window.ReGenAdminUsers({root,api,safe,formatDate,toast,stamp,fail,openConfirmation,show,active:()=>activeView,can:capability=>capabilities.includes(capability),admin:()=>currentAdmin,sheet:access.sheet,stepUp:access.stepUp,userPackages:modules.userPackages}).views);
@@ -636,7 +641,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(changed(['support','feedback','security','email','pricing']))refreshWorkQueues();
     if(changed(['alerts']))refreshAlerts();
     if(changed(['profile','admins']))await updateAccess();
-    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],promotions:['pricing','store'],emailtemplates:['email'],broadcasts:['email'],deliverylog:['email'],schedules:['pricing','store'],uploads:['system']};
+    const related={overview:['overview'],reports:['reports'],analytics:['analytics'],users:['users'],templates:['templates'],campaigns:['campaigns'],ai:['ai','system'],mochi:['system'],system:['system'],features:['features','system'],maintenance:['system'],email:['email'],notifications:['email'],support:['support'],feedback:['feedback'],security:['security'],health:['operations'],operations:['operations'],recovery:['recovery'],audit:['audit'],admins:['admins'],alerts:['alerts'],store:['pricing'],pricing:['pricing','store'],sales:['pricing','store'],packages:['pricing','store'],featureprices:['pricing','store'],templateprices:['pricing','templates'],accesscheck:['pricing','store'],promotions:['pricing','store'],emailtemplates:['email'],broadcasts:['email'],deliverylog:['email'],schedules:['pricing','store'],uploads:['system'],telegram:['system']};
     if(!changed(related[activeView]||[]))return;
     if(activeView==='support')return modules.refreshSupport();
     if(root.querySelector('form[data-live-dirty="true"]')){
