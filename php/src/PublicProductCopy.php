@@ -8,7 +8,7 @@ final class PublicProductCopy
     public const LANDING = [
         'landing.meta' => ['Resume & Cover Letter Builder for Malaysia', 'Pembina Resume dan Surat Iringan Malaysia'],
         'landing.metaDescription' => ['Create a resume or CV and a matching cover letter for jobs and internships in Malaysia. Browse templates, get AI writing help and preview your PDF on any device.', 'Bina resume atau CV dan surat iringan untuk kerja dan latihan industri di Malaysia. Pilih templat, dapatkan bantuan penulisan AI dan pratonton PDF.'],
-        'landing.socialAlt' => ['Kerjayaku logo and a preview of the resume builder', 'Logo Kerjayaku dan pratonton pembina resume'],
+        'landing.socialAlt' => ['Your next move. Jom mula. Kerjayaku Resume Studio on a laptop and a phone.', 'Langkah seterusnya. Jom mula. Studio resume Kerjayaku pada komputer riba dan telefon.'],
         'landing.title' => ['Build your resume.', 'Bina resume anda.'],
         'landing.titleLocal' => ['Jom mohon.', 'Jom mohon.'],
         'landing.audience' => ['Made for job and internship applications in Malaysia.', 'Untuk permohonan kerja dan latihan industri di Malaysia.'],
@@ -104,6 +104,8 @@ final class PublicProductCopy
 
         // Premium public experience
         'kx.meta' => ['Resume Builder & Cover Letter Maker for Malaysia', 'Bina Resume & Surat Iringan Online di Malaysia'],
+        'kx.shareTitle' => ['Your next move. Jom mula.', 'Langkah seterusnya. Jom mula.'],
+        'kx.shareDescription' => ['Resume and cover letter builder for interns, fresh grads and working pros in Malaysia, with AI writing help.', 'Bina resume dan surat iringan untuk pelajar latihan industri, graduan baharu dan profesional, dengan bantuan penulisan AI.'],
         'kx.metaDescription' => ['Build a resume and cover letter for internships, first jobs or your next role in Malaysia, with AI writing help. In English or Bahasa Melayu.', 'Bina resume dan surat iringan untuk latihan industri, kerja pertama atau jawatan seterusnya, dengan bantuan penulisan AI. Dalam Bahasa Melayu atau English.'],
         'kx.hero.title' => ['Big ambitions. Better applications.', 'Cita-cita besar. Permohonan lebih mantap.'],
         'kx.hero.body' => ['Build a professional resume, write a cover letter that fits the role, and ask Mochi for help when the words won’t come. On your phone or your computer.', 'Bina resume profesional, tulis surat iringan yang sesuai dengan jawatan dan minta bantuan Mochi apabila idea buntu. Pada telefon atau komputer.'],

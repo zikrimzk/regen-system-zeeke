@@ -146,7 +146,7 @@ final class PublicSite
             $malayUrl = $englishUrl . '?lang=ms';
             $landingUrl = $malay ? $malayUrl : $englishUrl;
             $locale = $language . '-MY';
-            $socialImage = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png');
+            $socialImage = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png') . self::SOCIAL_IMAGE_VERSION;
             $siteId = $englishUrl . '#website';
             $siteSchema = $base === '' ? '' : self::landingSchema($base, $englishUrl, $landingUrl, $siteId, $socialImage, $language, $locale);
             header('Content-Language: ' . $language . '-MY');
@@ -277,6 +277,9 @@ final class PublicSite
         }
     }
 
+    /** Change when the sharing images change: social apps cache a preview by its address. */
+    private const SOCIAL_IMAGE_VERSION = '?v=20261204';
+
     private static function landingSchema(string $base, string $englishUrl, string $landingUrl, string $siteId, string $socialImage, string $language, string $locale): string
     {
         $offers = [];
@@ -392,7 +395,7 @@ final class PublicSite
             ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', $title], ['name', 'twitter:description', $description],
         ];
         if ($base !== '') {
-            $image = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png');
+            $image = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png') . self::SOCIAL_IMAGE_VERSION;
             array_push($tags, ['property', 'og:url', $url], ['property', 'og:image', $image], ['property', 'og:image:width', '1200'],
                 ['property', 'og:image:height', '630'], ['property', 'og:image:alt', InterfaceText::text('landing.socialAlt', $language)],
                 ['name', 'twitter:image', $image]);

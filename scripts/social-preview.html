@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Source of public/img/social-preview.png and social-preview-ms.png (1200x630): one headline, the product, space around both.
+     Rebuild: python scripts/render-social-preview.py -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: Inter; src: url(../public/fonts/Inter-Variable.woff2) format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, sans-serif; width: 1200px; height: 630px; overflow: hidden; }
+  img { display: block; }
+  main { position: relative; width: 1200px; height: 630px; overflow: hidden; text-align: center; color: #fff8f3;
+    background: radial-gradient(900px 400px at 50% 82%, rgba(180, 35, 50, .5), rgba(180, 35, 50, 0) 70%), #0b090a; }
+  .logo { position: absolute; left: 510px; top: 38px; width: 180px; }
+  h1 { position: absolute; left: 0; right: 0; top: 94px; font-size: 68px; line-height: 1.12; font-weight: 700; letter-spacing: -.043em; white-space: nowrap; }
+  h1 .gold { color: #f5de9c; }
+  [lang="ms"] h1 { font-size: 62px; }
+  .sub { position: absolute; left: 0; right: 0; top: 181px; font-size: 25px; font-weight: 450; letter-spacing: -.008em; color: #b9b1b4; }
+  .laptop { position: absolute; left: 228px; top: 231px; width: 660px; filter: drop-shadow(0 26px 34px rgba(0, 0, 0, .65)); }
+  .phone { position: absolute; left: 829px; top: 318px; width: 143px; filter: drop-shadow(-14px 22px 28px rgba(0, 0, 0, .7)); }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="../public/img/brand-wordmark-dark.png" alt="">
+  <h1><span data-t="first">Your next move.</span> <span class="gold">Jom mula.</span></h1>
+  <p class="sub" data-t="sub">Resumes and cover letters, with AI writing help.</p>
+  <img class="laptop" src="../public/img/stage/laptop-resume-preview.webp" alt="">
+  <img class="phone" src="../public/img/stage/phone-resume-preview.webp" alt="">
+</main>
+<script>
+  if (location.search === '?lang=ms') {
+    document.documentElement.lang = 'ms';
+    const ms = {first: 'Langkah seterusnya.', sub: 'Resume dan surat iringan, dengan bantuan penulisan AI.'};
+    document.querySelectorAll('[data-t]').forEach(node => { node.textContent = ms[node.dataset.t]; });
+  }
+</script>
+</body>
+</html>
