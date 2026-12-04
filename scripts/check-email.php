@@ -55,7 +55,7 @@ $check(str_contains(end($sent)['body'], 'RM 23.20') && str_contains(end($sent)['
 $service->sendNotification('ops@example.test', 'Queue stuck', 'Check the worker.', '/admin');
 $check(str_contains(end($sent)['body'], 'Open administration'), 'Administrator alerts are unchanged');
 $preview = $service->preview('welcome', 'ms');
-$check($preview['subject'] === 'Selamat datang ke Kerjayaku' && str_contains($preview['html'], 'Hubungi bantuan') && str_contains($preview['html'], 'Buka Resume Studio'), 'Malay preview with Malay footer');
+$check($preview['subject'] === 'Selamat datang ke Kerjayaku' && str_contains($preview['html'], 'Hubungi bantuan') && str_contains($preview['html'], 'Buka Studio Resume'), 'Malay preview with Malay footer');
 $check(str_contains($service->preview('announcement', 'en')['html'], 'Your weekly career tips'), 'Previews use example values');
 $check(EmailBroadcasts::textFor(['title' => 'Hi', 'body' => 'Hello', 'title_ms' => 'Hai', 'body_ms' => 'Helo'], 'ms') === ['Hai', 'Helo'] && EmailBroadcasts::textFor(['title' => 'Hi', 'body' => 'Hello', 'title_ms' => null, 'body_ms' => null], 'ms') === ['Hi', 'Hello'], 'Broadcast text by language, falling back to English');
 $check(EmailBroadcasts::state(['status' => 'queued', 'scheduled_at' => gmdate('Y-m-d H:i:s', time() + 600), 'recipient_count' => 0, 'last_user_id' => 0]) === 'scheduled'

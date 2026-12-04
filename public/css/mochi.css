@@ -232,17 +232,16 @@ body.dashboard-preview-open .mochi-panel { display: none !important; }
 .mochi-room-icon[aria-pressed="false"] .mochi-sound-on { display: none; }
 .mochi-room-toolbar .mochi-den-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
   gap: var(--space-1);
 }
+/* Longer Bahasa Melayu labels stay on one line inside the half-width columns. */
+.mochi-room-toolbar .mochi-den-actions .btn { padding-inline: var(--space-3); }
 .mochi-room-toolbar [data-mochi-room-support] { color: var(--text-2); }
 @media (min-width: 760px) {
   .mochi-room-scene { grid-template-columns: minmax(0, 1.3fr) minmax(292px, 1fr); }
   .mochi-room .mochi-den-stage { min-height: clamp(309px, 41svh, 430px); }
   .mochi-room .mochi-pet:not(.mochi-positioned) { width: min(68%, 292px); }
-}
-@media (min-width: 1120px) {
-  .mochi-room-toolbar .mochi-den-actions { grid-template-columns: minmax(0, 1fr) auto; }
 }
 .mochi-room-closed { margin:25px 0; }
 .mochi-play-prop { position:absolute;bottom:13%;inset-inline-start:26%;z-index:2;pointer-events:none;font-size:clamp(22px,5vw,58px);line-height:1;filter:drop-shadow(0 5px 5px #17221b31);animation:mochi-prop 2s ease-in-out infinite alternate; }

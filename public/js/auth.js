@@ -8,6 +8,7 @@
 /* AUTH.JS - HANDLES LOGIN AND REGISTRATION FORMS */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('auth.'+key,fallback)||fallback);
   const loginForm    = document.getElementById('login-form');
   const registerForm = document.getElementById('register-form');
   const verificationPage = document.getElementById('email-verification');
@@ -41,7 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'google-auth-retry';
-      button.textContent = 'Retry';
+      button.textContent = tx("retry","Retry");
       button.addEventListener('click', initializeGoogleAuth);
       status.append(button);
     }
@@ -106,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       block.hidden = false;
-      showGoogleStatus(block, shell, 'Loading secure Google sign-in…', true);
+      showGoogleStatus(block, shell, tx("googleLoading","Loading secure Google sign-in…"), true);
       await loadGoogleIdentityLibrary();
 
       if (!window.google?.accounts?.id) {
@@ -155,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
           showGoogleStatus(
             block,
             shell,
-            'Google sign-in is unavailable for this web address. Continue with email below.'
+            tx("googleAddress","Google sign-in is unavailable for this web address. Continue with email below.")
           );
         }
       }, 1500);
@@ -164,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showGoogleStatus(
         block,
         shell,
-        'Google sign-in is temporarily unavailable. Continue with email below.',
+        tx("googleDown","Google sign-in is temporarily unavailable. Continue with email below."),
         false,
         true
       );
@@ -660,7 +661,7 @@ document.addEventListener('DOMContentLoaded', () => {
           errBox.textContent = authCopy('authNetwork', "Connection interrupted. Try again when you're back online.");
         } else if (res.status === 429) {
           errBox.textContent = authCopy('authRate', 'Too many attempts. Please wait before trying again.');
-        } else if (res.errors?.length && document.documentElement.lang !== 'ms') {
+        } else if (res.errors?.length) {
           errBox.replaceChildren(...res.errors.flatMap((message, index) => {
             const nodes = [];
             if (index > 0) nodes.push(document.createElement('br'));
@@ -734,7 +735,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showPending() {
-      eyebrow.textContent = 'Verification email sent';
+      eyebrow.textContent = tx("verifySent","Verification email sent");
       title.textContent = authCopy('authVerify', 'Check your email to verify your account.');
       description.textContent = verificationCopy('verifyCopy', 'Open the verification link in your inbox to finish creating your account.');
       mark.textContent = '@';
@@ -748,7 +749,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showConfirmation() {
-      eyebrow.textContent = 'Confirm verification';
+      eyebrow.textContent = tx("verifyConfirmEyebrow","Confirm verification");
       title.textContent = verificationCopy('verifyButton', 'Verify email');
       description.textContent = verificationCopy('confirmLink', 'Confirm below to verify your email address.');
       mark.textContent = '@';
@@ -760,24 +761,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showVerified() {
-      eyebrow.textContent = 'Verification complete';
-      title.textContent = 'Email verified';
-      description.textContent = 'Your account is ready. You can now sign in.';
+      eyebrow.textContent = tx("verifyDoneEyebrow","Verification complete");
+      title.textContent = tx("verifiedTitle","Email verified");
+      description.textContent = tx("verifiedBody","Your account is ready. You can now sign in.");
       mark.textContent = '\u2713';
       mark.className = 'auth-status-mark is-success';
       confirmPanel.hidden = true;
       resendForm.hidden = true;
-      loginLink.textContent = 'Continue to sign in';
+      loginLink.textContent = tx("continueSignIn","Continue to sign in");
       loginLink.href = '/login?email_verified=1';
       showEmailHint('');
-      showStatus('Your email address has been verified.', 'success');
+      showStatus(tx("verifiedStatus","Your email address has been verified."), 'success');
       focusTitle();
     }
 
     function showInvalid() {
-      eyebrow.textContent = 'Verification unavailable';
-      title.textContent = 'Request a new link';
-      description.textContent = 'This verification link is invalid, expired, or has already been used.';
+      eyebrow.textContent = tx("verifyUnavailableEyebrow","Verification unavailable");
+      title.textContent = tx("newLinkTitle","Request a new link");
+      description.textContent = tx("invalidLink","This verification link is invalid, expired, or has already been used.");
       mark.textContent = '!';
       mark.className = 'auth-status-mark is-error';
       confirmPanel.hidden = true;
@@ -800,8 +801,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       verifyButton.disabled = true;
-      verifyButton.textContent = 'Verifying...';
-      showStatus('Verifying your email...', 'loading');
+      verifyButton.textContent = tx("verifying","Verifying...");
+      showStatus(tx("verifyingEmail","Verifying your email..."), 'loading');
 
       const result = await Api.verifyEmail(verificationToken);
       if (result.success) {
@@ -811,7 +812,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (result.status === 429) {
-        showStatus('Please wait before trying this verification link again.', 'error');
+        showStatus(tx("waitLink","Please wait before trying this verification link again."), 'error');
         verifyButton.disabled = false;
         verifyButton.textContent = verificationCopy('verifyButton', 'Verify email');
         return;
@@ -824,7 +825,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      showStatus(result.message || 'Verification could not be completed. Please try again.', 'error');
+      showStatus(result.message || tx("verifyFailed","Verification could not be completed. Please try again."), 'error');
       verifyButton.disabled = false;
       verifyButton.textContent = verificationCopy('verifyButton', 'Verify email');
     });
@@ -840,15 +841,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       resendButton.disabled = true;
-      resendButton.textContent = 'Sending...';
+      resendButton.textContent = tx("sending","Sending...");
       try {
         const payload = { email, ...await getRecaptcha('resend_verification') };
         const result = await Api.resendEmailVerification(payload);
         if (!result.success) {
           if (result.status === 429) {
-            showStatus('Please wait before requesting another verification email.', 'error');
+            showStatus(tx("waitEmail","Please wait before requesting another verification email."), 'error');
           } else {
-            showStatus(result.message || 'A new link could not be sent. Please try again.', 'error');
+            showStatus(result.message || tx("resendFailed","A new link could not be sent. Please try again."), 'error');
           }
           resendButton.disabled = false;
           resendButton.textContent = verificationCopy('resend', 'Resend verification email');
@@ -856,16 +857,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         rememberVerificationEmail(email);
-        showStatus('If this account needs verification, a new link is on its way. Check your inbox.', 'success');
-        resendButton.textContent = 'Verification email sent';
+        showStatus(tx("resendMaybe","If this account needs verification, a new link is on its way. Check your inbox."), 'success');
+        resendButton.textContent = tx("verifySent","Verification email sent");
         window.setTimeout(() => {
           resendButton.disabled = false;
           resendButton.textContent = verificationCopy('resend', 'Resend verification email');
         }, 30000);
       } catch (error) {
         showStatus(error?.code === 'RECAPTCHA_UNAVAILABLE'
-          ? 'Security verification could not be completed. Refresh the page and try again.'
-          : 'A new link could not be sent. Please try again.', 'error');
+          ? tx("captchaRefresh","Security verification could not be completed. Refresh the page and try again.")
+          : tx("resendFailed","A new link could not be sent. Please try again."), 'error');
         resendButton.disabled = false;
         resendButton.textContent = verificationCopy('resend', 'Resend verification email');
       }

@@ -3,6 +3,7 @@
  * Browser controls and operating-system capture tools cannot be fully blocked.
  */
 window.PreviewProtection = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('guard.'+key,fallback)||fallback);
   const surfaces = new Set();
   const protectedDocuments = new WeakSet();
   const blockedPointerEvents = ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'];
@@ -28,7 +29,7 @@ window.PreviewProtection = (() => {
     return Array.from(surfaces).filter(isActive);
   }
 
-  function obscure(surface, message = 'Preview hidden while the window is inactive.') {
+  function obscure(surface, message = tx("inactiveWindow","Preview hidden while the window is inactive.")) {
     if (!surface.container.isConnected) return;
     surface.container.dataset.previewProtectionMessage = message;
     surface.container.classList.add('is-preview-obscured');
@@ -80,14 +81,14 @@ window.PreviewProtection = (() => {
 
     if (key === 'printscreen') {
       cancelEvent(event);
-      obscureAll('Preview briefly hidden during a capture request.', 1400);
+      obscureAll(tx("capture","Preview briefly hidden during a capture request."), 1400);
       return;
     }
 
     if (!modified) return;
     if (key === 'p' || key === 's') {
       cancelEvent(event);
-      obscureAll('Printing and browser export are unavailable from preview.', 1100);
+      obscureAll(tx("noExport","Printing and browser export are unavailable from preview."), 1100);
       return;
     }
     if (['a', 'c', 'x'].includes(key) && surfaceForCopyShortcut()) cancelEvent(event);
@@ -98,15 +99,15 @@ window.PreviewProtection = (() => {
     globalListenersBound = true;
     document.addEventListener('keydown', handleShortcut, true);
     window.addEventListener('blur', () => {
-      obscureAll('Preview hidden while the window is inactive.');
+      obscureAll(tx("inactiveWindow","Preview hidden while the window is inactive."));
     });
     window.addEventListener('focus', scheduleReveal);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) obscureAll('Preview hidden while the page is inactive.');
+      if (document.hidden) obscureAll(tx("inactivePage","Preview hidden while the page is inactive."));
       else scheduleReveal();
     });
     window.addEventListener('beforeprint', () => {
-      obscureAll('Preview unavailable in print.');
+      obscureAll(tx("noPrintView","Preview unavailable in print."));
     });
     window.addEventListener('afterprint', scheduleReveal);
   }
@@ -157,10 +158,10 @@ window.PreviewProtection = (() => {
     try {
       target = new URL(url, window.location.href);
     } catch (error) {
-      return { success: false, message: 'Preview URL is invalid.' };
+      return { success: false, message: tx("badUrl","Preview URL is invalid.") };
     }
     if (target.origin !== window.location.origin) {
-      return { success: false, message: 'Cross-origin previews are not allowed.' };
+      return { success: false, message: tx("crossOrigin","Cross-origin previews are not allowed.") };
     }
 
     const controller = new AbortController();
@@ -174,10 +175,10 @@ window.PreviewProtection = (() => {
         signal: controller.signal,
       });
       if (response.status === 401) window.dispatchEvent(new CustomEvent('regen:session-expired'));
-      if (!response.ok) return { success: false, message: 'Preview is temporarily unavailable.' };
+      if (!response.ok) return { success: false, message: tx("unavailable","Preview is temporarily unavailable.") };
       const contentType = String(response.headers.get('content-type') || '').toLowerCase();
       if (contentType && !contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) {
-        return { success: false, message: 'Preview returned an unexpected response.' };
+        return { success: false, message: tx("unexpected","Preview returned an unexpected response.") };
       }
       const html = await response.text();
       if (typeof shouldCommit === 'function' && !shouldCommit()) {
@@ -189,8 +190,8 @@ window.PreviewProtection = (() => {
       return {
         success: false,
         message: error.name === 'AbortError'
-          ? 'Preview loading took too long.'
-          : 'Preview is temporarily unavailable.',
+          ? tx("slow","Preview loading took too long.")
+          : tx("unavailable","Preview is temporarily unavailable."),
       };
     } finally {
       clearTimeout(timer);
@@ -213,10 +214,10 @@ window.PreviewProtection = (() => {
     doc.querySelectorAll('img').forEach((image) => { image.draggable = false; });
     blockedPointerEvents.forEach((type) => doc.addEventListener(type, cancelEvent, true));
     doc.addEventListener('keydown', handleShortcut, true);
-    frameWindow?.addEventListener('beforeprint', () => obscure(surface, 'Preview unavailable in print.'));
+    frameWindow?.addEventListener('beforeprint', () => obscure(surface, tx("noPrintView","Preview unavailable in print.")));
     frameWindow?.addEventListener('afterprint', scheduleReveal);
     try {
-      frameWindow.print = () => obscure(surface, 'Printing is unavailable from preview.');
+      frameWindow.print = () => obscure(surface, tx("noPrinting","Printing is unavailable from preview."));
     } catch (error) {
       // BROWSER PRINT UI IS STILL COVERED BY BEFOREPRINT AND PRINT STYLES.
     }
@@ -232,7 +233,7 @@ window.PreviewProtection = (() => {
     };
     surfaces.add(surface);
     container.classList.add('preview-protection-surface');
-    container.dataset.previewProtectionMessage = 'Preview hidden while the window is inactive.';
+    container.dataset.previewProtectionMessage = tx("inactiveWindow","Preview hidden while the window is inactive.");
     iframe.setAttribute('sandbox', 'allow-same-origin');
     iframe.setAttribute('tabindex', '-1');
     iframe.setAttribute('draggable', 'false');

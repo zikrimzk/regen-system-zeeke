@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const data = await Api.getPayments(page,reference,resultPage?{view:'result'}:filters);
       if (request !== generation) return;
-      if (!data.success) throw new Error(data.message || 'Unable to load payments.');
+      if (!data.success) throw new Error(data.message || (window.ReGenText?.get('payments.loadFailed','Unable to load payments.')??'Unable to load payments.'));
       notice.textContent = '';
       renderResult(data.selected);
       if (!resultPage) {

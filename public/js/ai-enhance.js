@@ -1,4 +1,5 @@
 window.ReGenAI = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('desk.'+key,fallback)||fallback);
   const SUPPORTED = new Set([
     'summary',
     'experience',
@@ -89,32 +90,35 @@ window.ReGenAI = (() => {
     };
   }
 
-  function formatReset(resetAt) {
-    if (!resetAt) return 'The Coin allowance window starts with your first use';
+  function resetTime(resetAt) {
     const date = new Date(resetAt);
-    if (Number.isNaN(date.getTime())) return 'Reset time unavailable';
-    return `Resets ${date.toLocaleString(undefined, {
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(window.ReGenText?.locale === 'ms-MY' ? 'ms-MY' : undefined, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
       timeZoneName: 'short',
-    })}`;
+    });
+  }
+
+  function formatReset(resetAt) {
+    if (!resetAt) return tx("windowStart","The Coin allowance window starts with your first use");
+    const date = resetTime(resetAt);
+    return date ? tx("resets","Resets {date}",{date}) : tx("resetUnknown","Reset time unavailable");
   }
 
   function requestLabel(quota) {
-    if (!quota) return 'Kerjayaku AI usage details unavailable';
+    if (!quota) return tx("noDetails","Kerjayaku AI usage details unavailable");
     const remaining = Math.max(0, Math.floor(Number(quota.remaining) || 0));
     return `${remaining} Coin`;
   }
 
   function exhaustedMessage(quota) {
-    if(quota?.renewable===false)return 'This action needs more Coin than your allowance contains. Your AI allowance does not renew automatically. Saved Coin are used after base Coin.';
-    const reset = quota?.resetAt
-      ? formatReset(quota.resetAt).replace(/^Resets /, '')
-      : 'when the next allowance window begins';
-    return `This action needs more Coin than are available. Your AI allowance renews ${reset}. Saved Coin are used after base Coin.`;
+    if(quota?.renewable===false)return tx("fixedShort","This action needs more Coin than your allowance contains. Your AI allowance does not renew automatically. Saved Coin are used after base Coin.");
+    const date = (quota?.resetAt && resetTime(quota.resetAt)) || tx("nextWindow","when the next allowance window begins");
+    return tx("renewShort","This action needs more Coin than are available. Your AI allowance renews {date}. Saved Coin are used after base Coin.",{date});
   }
 
   async function loadStatus({ force = false } = {}) {
@@ -183,10 +187,10 @@ window.ReGenAI = (() => {
       refill.textContent = !availability.loaded
         ? ''
         : !availability.enabled
-          ? 'Try again later'
+          ? tx("tryLater","Try again later")
           : hasQuota
-            ? (availability.quota.renewable===false?'Fixed base allowance':formatReset(availability.quota.resetAt))
-            : 'Usage details are temporarily unavailable';
+            ? (availability.quota.renewable===false?tx("fixedAllowance","Fixed base allowance"):formatReset(availability.quota.resetAt))
+            : tx("detailsLater","Usage details are temporarily unavailable");
     }
     const cost = Number(availability.quota?.costs?.refine ?? availability.costs?.refine ?? 1);
     window.ReGenTokens?.setAiCosts({refine:cost});
@@ -199,12 +203,12 @@ window.ReGenAI = (() => {
     if (regenerate && regenerate.dataset.loading !== 'true') regenerate.disabled = disabled;
     if (button) {
       button.title = !availability.loaded
-        ? 'Checking…'
+        ? tx("checking","Checking…")
         : !availability.enabled
           ? ReGenText.get('studio.aiUnavailable')
           : exhausted
             ? exhaustedMessage(availability.quota)
-            : `Uses ${cost} Coin on success. Errors cost nothing.`;
+            : tx("usesCoin","Uses {count} Coin on success. Errors cost nothing.",{count:cost});
       if (button.dataset.loading !== 'true') window.ReGenTokens?.bind(button,'ai_refine',ReGenText.get('studio.aiRefineAction'));
     }
   }
@@ -308,10 +312,10 @@ window.ReGenAI = (() => {
     if (section === 'skills') {
       const skills = suggestion.skills || {};
       [
-        ['Technical skills', '#sk-tech', skills.technical],
-        ['Software / tools', '#sk-soft', skills.software],
-        ['Interpersonal skills', '#sk-inter', skills.interpersonal],
-        ['Languages', '#sk-lang', skills.language],
+        [tx("technical","Technical skills"), '#sk-tech', skills.technical],
+        [tx("software","Software / tools"), '#sk-soft', skills.software],
+        [tx("interpersonal","Interpersonal skills"), '#sk-inter', skills.interpersonal],
+        [tx("languages","Languages"), '#sk-lang', skills.language],
       ].forEach(([label, selector, next]) => {
         const item = change(label, root.querySelector(selector), next);
         if (item) changes.push(item);
@@ -320,7 +324,7 @@ window.ReGenAI = (() => {
       (skills.custom || []).forEach((item) => {
         const card = customCards[Number(item.index)];
         const next = change(
-          item.label || `Custom skill group ${Number(item.index) + 1}`,
+          item.label || tx("customGroup","Custom skill group {number}",{number:Number(item.index) + 1}),
           card?.querySelector('.custom-skill-value'),
           item.value
         );
@@ -403,7 +407,7 @@ window.ReGenAI = (() => {
       return;
     }
     setLoading(card, true);
-    setStatus(card, 'Reviewing this section...');
+    setStatus(card, tx("reviewing","Reviewing this section..."));
     setResultExpanded(card, false);
     const data = buildSectionData(root, section);
     const original = new Map([...root.querySelectorAll('input,textarea')].map(field => [field, field.value]));
@@ -420,7 +424,7 @@ window.ReGenAI = (() => {
         && Number(result.quota.remaining) < Number(result.quota.costs?.refine ?? 1);
       const message = result.status === 429 && quotaExhausted
         ? exhaustedMessage(result.quota)
-        : result.message || 'Kerjayaku AI could not create a suggestion. Please try again.';
+        : result.message || tx("noSuggestion","Kerjayaku AI could not create a suggestion. Please try again.");
       setStatus(card, message, 'error');
       return;
     }
@@ -443,7 +447,7 @@ window.ReGenAI = (() => {
         </div>
         <div class="ai-section-controls">
           <details class="ai-token-summary">
-            <summary class="ai-token-badge">AI balance</summary>
+            <summary class="ai-token-badge">${tx("balance","AI balance")}</summary>
             <span class="ai-token-refill"></span>
           </details>
         </div>
@@ -462,8 +466,8 @@ window.ReGenAI = (() => {
         <div class="ai-change-list"></div>
         <div class="ai-result-actions">
           <button type="button" class="btn btn-primary ai-apply-all" disabled>${ReGenText.get('refine.applySelected')}</button>
-          <button type="button" class="btn btn-secondary ai-regenerate">${ReGenIcons.icon('retry')} Regenerate</button>
-          <button type="button" class="btn btn-ghost ai-dismiss">Keep current</button>
+          <button type="button" class="btn btn-secondary ai-regenerate">${ReGenIcons.icon('retry')} ${tx("regenerate","Regenerate")}</button>
+          <button type="button" class="btn btn-ghost ai-dismiss">${tx("keep","Keep current")}</button>
         </div>
 
       </div>`;
@@ -471,7 +475,7 @@ window.ReGenAI = (() => {
     card.querySelector('.ai-regenerate')?.addEventListener('click', () => requestSuggestion(card, root, section));
     card.querySelector('.ai-dismiss')?.addEventListener('click', () => {
       setResultExpanded(card, false);
-      setStatus(card, 'Current wording kept.');
+      setStatus(card, tx("kept","Current wording kept."));
       card.querySelector('.ai-section-request')?.focus();
     });
     if (!SUPPORTED.has(section)) card.querySelectorAll('.ai-refine-row,.ai-section-result').forEach(element => { element.hidden = true; });

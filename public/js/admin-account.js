@@ -35,7 +35,8 @@ window.ReGenAdminAccount = context => {
     return new Intl.DateTimeFormat(ReGenText.locale, {weekday: 'long', day: 'numeric', month: 'long'}).format(new Date(key + 'T00:00:00+08:00'));
   };
   function notificationItem(item, compact = false) {
-    const view = moduleView(item.module);
+    // Problem alerts open the Security monitor, where they can be read and acted on.
+    const view = Number(item.incident) && document.querySelector('#k-nav [data-view="security"]:not([hidden])') ? 'security' : moduleView(item.module);
     const unread = !item.read_at;
     return `<li class="k-note-item${unread ? ' is-unread' : ''}" data-id="${Number(item.id)}">
       <span class="k-note-icon is-${safe(ICONS[item.module] ? item.module : 'other')}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[item.module] || ICONS.other}</svg></span>

@@ -11,6 +11,14 @@ final class Http
 
     public static function onSuccess(callable $callback): void { self::$successCallbacks[]=$callback; }
 
+    /** Hand the finished response to the browser so bookkeeping never adds to the wait (PHP-FPM or LiteSpeed). */
+    public static function finishResponse(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    }
+
     /** Complete priced access before any successful response body leaves the server. */
     public static function completeSuccess(): void
     {
@@ -102,7 +110,7 @@ final class Http
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(
-            $payload,
+            ServerMessages::localize($payload),
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
         );
         exit;

@@ -1,9 +1,10 @@
 const SkillsSection = (() => {
+  const tx = key => window.ReGenText.get('form.' + key);
   const groups = [
-    { key: 'technical', id: 'sk-tech', label: 'Technical skills', examples: ['Data analysis', 'Project planning', 'SQL', 'JavaScript'] },
-    { key: 'software', id: 'sk-soft', label: 'Software and tools', examples: ['Microsoft Excel', 'Power BI', 'Figma', 'Git'] },
-    { key: 'interpersonal', id: 'sk-inter', label: 'Interpersonal skills', examples: ['Team leadership', 'Public speaking', 'Customer service', 'Facilitation'] },
-    { key: 'language', id: 'sk-lang', label: 'Languages', examples: [] }
+    { key: 'technical', id: 'sk-tech', label: 'technicalSkills', examples: ['Data analysis', 'Project planning', 'SQL', 'JavaScript'] },
+    { key: 'software', id: 'sk-soft', label: 'softwareSkills', examples: ['Microsoft Excel', 'Power BI', 'Figma', 'Git'] },
+    { key: 'interpersonal', id: 'sk-inter', label: 'interpersonalSkills', examples: ['Team leadership', 'Public speaking', 'Customer service', 'Facilitation'] },
+    { key: 'language', id: 'sk-lang', label: 'languages', examples: [] }
   ];
   const esc = value => window.ZeekeSafe.attr(value);
   const MAX_GROUPS = 20;
@@ -23,14 +24,14 @@ const SkillsSection = (() => {
   function editor(id, placeholder, examples = [], custom = false) {
     return `
       <div class="skill-input-wrap">
-        <div class="skill-chips" aria-label="Added skills"></div>
+        <div class="skill-chips" aria-label="${tx('addedSkills')}"></div>
         <div class="skill-add-row">
-          <label class="sr-only" for="${id}-entry">Add a skill</label>
+          <label class="sr-only" for="${id}-entry">${tx('addSkill')}</label>
           <input id="${id}-entry" class="form-input skill-entry" data-preserve-spaces="true" placeholder="${esc(placeholder)}" maxlength="${MAX_LENGTH}" enterkeyhint="done" aria-describedby="${id}-status">
-          <button type="button" class="btn btn-secondary skill-add">Add</button>
+          <button type="button" class="btn btn-secondary skill-add">${tx('add')}</button>
         </div>
         <input type="hidden" id="${id}" class="skill-value${custom ? ' custom-skill-value' : ''}">
-        ${examples.length ? `<div class="skill-examples" aria-label="Example skills">${examples.map(item => `<button type="button" class="skill-example" data-skill="${esc(item)}">+ ${esc(item)}</button>`).join('')}</div>` : ''}
+        ${examples.length ? `<div class="skill-examples" aria-label="${tx('exampleSkills')}">${examples.map(item => `<button type="button" class="skill-example" data-skill="${esc(item)}">+ ${esc(item)}</button>`).join('')}</div>` : ''}
         <p class="form-hint skill-status" role="status" id="${id}-status" hidden></p>
       </div>`;
   }
@@ -38,20 +39,20 @@ const SkillsSection = (() => {
   function render(stepNum) {
     return `
       <div class="step-header">
-        <div class="step-header-info"><div class="step-count">Step ${stepNum}</div>
-          <h2 class="step-title">Skills</h2><p class="step-subtitle">Add skills that fit the job. Type one or paste a list.</p>
+        <div class="step-header-info"><div class="step-count">${tx('step').replace('{n}', stepNum)}</div>
+          <h2 class="step-title">${tx('skillsTitle')}</h2><p class="step-subtitle">${tx('skillsLead')}</p>
         </div>
-        <button type="button" class="skip-btn">Skip ${ReGenIcons.icon('arrowRight')}</button>
+        <button type="button" class="skip-btn">${tx('skip')} ${ReGenIcons.icon('arrowRight')}</button>
       </div>
       <div class="form-body form-section">
         <div class="skills-form">
           ${groups.map(({ id, label, examples, key }) => `
             <details class="skill-category skill-group" data-group="${key}" ${key === 'technical' ? 'open' : ''}>
-              <summary class="skill-group-summary"><span>${label}</span><span class="skill-count"></span>${ReGenIcons.icon('chevronDown')}</summary>
-              ${editor(id, key === 'language' ? 'e.g. English (Fluent)' : `e.g. ${examples[0]}`, examples)}
+              <summary class="skill-group-summary"><span>${tx(label)}</span><span class="skill-count"></span>${ReGenIcons.icon('chevronDown')}</summary>
+              ${editor(id, key === 'language' ? tx('languageExample') : tx('exampleOf').replace('{example}', examples[0]), examples)}
             </details>`).join('')}
           <div id="custom-skills-list" class="skills-form"></div>
-          <button type="button" class="add-entry-btn" id="btn-add-skill-type">${ReGenIcons.icon('add')} Add a custom group</button>
+          <button type="button" class="add-entry-btn" id="btn-add-skill-type">${ReGenIcons.icon('add')} ${tx('addGroup')}</button>
         </div>
       </div>`;
   }
@@ -70,12 +71,12 @@ const SkillsSection = (() => {
     };
     const updateValue = () => {
       const all = split([...items, input.value].join(', ')).join(', ');
-      input.setCustomValidity(all.length > MAX_LENGTH ? 'This group is full. Remove a skill or add another group.' : '');
+      input.setCustomValidity(all.length > MAX_LENGTH ? tx('groupFull') : '');
       value.value = all.length <= MAX_LENGTH ? all : items.join(', ');
       return all.length <= MAX_LENGTH;
     };
     function redraw() {
-      chips.innerHTML = items.map((item, index) => `<span class="skill-chip"><span>${esc(item)}</span><button type="button" data-remove-skill="${index}" aria-label="Remove ${esc(item)}">${ReGenIcons.icon('close')}</button></span>`).join('');
+      chips.innerHTML = items.map((item, index) => `<span class="skill-chip"><span>${esc(item)}</span><button type="button" data-remove-skill="${index}" aria-label="${esc(tx('removeItem').replace('{name}', item))}">${ReGenIcons.icon('close')}</button></span>`).join('');
       if (count) count.textContent = items.length ? String(items.length) : '';
       group.querySelectorAll('.skill-example').forEach(button => {
         button.hidden = items.some(item => item.toLowerCase() === button.dataset.skill.toLowerCase());
@@ -86,19 +87,19 @@ const SkillsSection = (() => {
     function add(text, clear = false) {
       const next = split([...items, text].join(', '));
       if (next.join(', ').length > MAX_LENGTH) {
-        report('This group is full. Remove a skill or add another group.');
+        report(tx('groupFull'));
         return;
       }
       const added = next.length - items.length;
       items = next;
       if (clear) input.value = '';
       redraw();
-      report(added ? `${added} ${added === 1 ? 'skill' : 'skills'} added.` : text.trim() ? 'Already added.' : '', added > 0);
+      report(added ? tx(added === 1 ? 'skillAddedOne' : 'skillAddedMany').replace('{n}', added) : text.trim() ? tx('alreadyAdded') : '', added > 0);
       value.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
     input.addEventListener('input', () => {
-      report(updateValue() ? '' : 'This group is full. Remove a skill or add another group.');
+      report(updateValue() ? '' : tx('groupFull'));
     });
     input.addEventListener('keydown', event => {
       if (event.isComposing || !['Enter', ',', ';'].includes(event.key)) return;
@@ -111,7 +112,7 @@ const SkillsSection = (() => {
       event.preventDefault();
       const combined = [input.value.slice(0, input.selectionStart), text, input.value.slice(input.selectionEnd)].join('');
       if (split([...items, combined].join(', ')).join(', ').length <= MAX_LENGTH) add(combined, true);
-      else report('This list is too long. Paste a smaller list or add another group.');
+      else report(tx('listTooLong'));
     });
     input.addEventListener('blur', () => { if (input.value.trim()) add(input.value, true); });
     group.querySelector('.skill-add').addEventListener('click', () => {
@@ -129,7 +130,7 @@ const SkillsSection = (() => {
       const index = Number(button.dataset.removeSkill);
       const [removed] = items.splice(index, 1);
       redraw();
-      report(`${removed} removed.`, true);
+      report(tx('itemRemoved').replace('{name}', removed), true);
       (chips.querySelector(`[data-remove-skill="${index}"]`) || input).focus({ preventScroll: true });
       value.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -165,12 +166,12 @@ const SkillsSection = (() => {
     document.getElementById('custom-skills-list').insertAdjacentHTML('beforeend', `
       <div class="skill-category custom-skill-category" id="${id}">
         <div class="custom-skill-heading">
-          <div class="form-group"><label class="form-label" for="${id}-label">Group name</label>
-            <input id="${id}-label" class="form-input custom-skill-label" value="${esc(data.label)}" placeholder="e.g. Research skills" maxlength="80">
+          <div class="form-group"><label class="form-label" for="${id}-label">${tx('groupName')}</label>
+            <input id="${id}-label" class="form-input custom-skill-label" value="${esc(data.label)}" placeholder="${tx('groupExample')}" maxlength="80">
           </div>
-          <button type="button" class="entry-delete-btn" aria-label="Remove skill group">${ReGenIcons.icon('trash')}</button>
+          <button type="button" class="entry-delete-btn" aria-label="${tx('removeGroup')}">${ReGenIcons.icon('trash')}</button>
         </div>
-        ${editor(`${id}-value`, 'Type a skill', [], true)}
+        ${editor(`${id}-value`, tx('typeSkill'), [], true)}
       </div>`);
     const card = document.getElementById(id);
     bindEditor(card, data.value);

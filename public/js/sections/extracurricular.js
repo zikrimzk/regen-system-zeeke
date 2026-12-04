@@ -1,4 +1,5 @@
 const ExtracurricularSection = (() => {
+  const tx = key => window.ReGenText.get('form.' + key);
   let entries = [];
   let nextId = 0;
   
@@ -6,15 +7,15 @@ const ExtracurricularSection = (() => {
     return `
       <div class="step-header">
         <div class="step-header-info">
-          <div class="step-count">Step ${stepNum}</div>
-          <h2 class="step-title">Activities</h2>
-          <p class="step-subtitle">Add volunteering, clubs or leadership roles.</p>
+          <div class="step-count">${tx('step').replace('{n}', stepNum)}</div>
+          <h2 class="step-title">${tx('activitiesTitle')}</h2>
+          <p class="step-subtitle">${tx('activitiesLead')}</p>
         </div>
-        <button type="button" class="skip-btn">Skip ${ReGenIcons.icon('arrowRight')}</button>
+        <button type="button" class="skip-btn">${tx('skip')} ${ReGenIcons.icon('arrowRight')}</button>
       </div>
       <div class="form-body form-section repeatable-form">
         <div id="extra-list" class="entry-cards"></div>
-        <button type="button" class="add-entry-btn" id="btn-add-extra">${ReGenIcons.icon('add')} Add Activity</button>
+        <button type="button" class="add-entry-btn" id="btn-add-extra">${ReGenIcons.icon('add')} ${tx('addActivity')}</button>
       </div>
     `;
   }
@@ -26,23 +27,23 @@ const ExtracurricularSection = (() => {
       <div class="entry-card" id="extra-${id}">
         <div class="entry-card-header">
           <div class="entry-card-num">${entries.length + 1}</div>
-          <div class="entry-card-title">Activity</div>
-          <button type="button" class="entry-delete-btn" aria-label="Remove activity" title="Remove activity">${ReGenIcons.icon('trash')}</button>
+          <div class="entry-card-title">${tx('activity')}</div>
+          <button type="button" class="entry-delete-btn" aria-label="${tx('removeActivity')}" title="${tx('removeActivity')}">${ReGenIcons.icon('trash')}</button>
         </div>
         <div class="form-section">
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Organization / Event <span class="req">*</span></label>
-              <input type="text" class="form-input extra-org" value="${esc(data.organization)}" placeholder="e.g. Computer Science Society" maxlength="180" autocomplete="organization" required>
+              <label class="form-label">${tx('organisationEvent')} <span class="req">*</span></label>
+              <input type="text" class="form-input extra-org" value="${esc(data.organization)}" placeholder="${tx('organisationExample')}" maxlength="180" autocomplete="organization" required>
             </div>
             <div class="form-group">
-              <label class="form-label">Role / Position</label>
-              <input type="text" class="form-input extra-role" value="${esc(data.role)}" placeholder="e.g. Event Coordinator" maxlength="140" data-suggestions="activity-roles">
+              <label class="form-label">${tx('rolePosition')}</label>
+              <input type="text" class="form-input extra-role" value="${esc(data.role)}" placeholder="${tx('roleExample')}" maxlength="140" data-suggestions="activity-roles">
             </div>
           </div>
           <div class="form-group form-group-full">
-            <label class="form-label">Key Responsibilities / Impacts</label>
-            <label class="sr-only" for="extra-points-${id}">One point per line</label><textarea id="extra-points-${id}" class="points-editor extra-bullet-input" data-preserve-spaces="true" rows="6" maxlength="16000" placeholder="Write or paste one point per line">${esc(ReGenPoints.format(bullets))}</textarea><p class="points-hint">Each line becomes a bullet in your resume. Press Enter to add another point.</p>
+            <label class="form-label">${tx('responsibilities')}</label>
+            <label class="sr-only" for="extra-points-${id}">${tx('pointPerLine')}</label><textarea id="extra-points-${id}" class="points-editor extra-bullet-input" data-preserve-spaces="true" rows="6" maxlength="16000" placeholder="${tx('writePoints')}">${esc(ReGenPoints.format(bullets))}</textarea><p class="points-hint">${tx('bulletHintMore')}</p>
           </div>
         </div>
       </div>

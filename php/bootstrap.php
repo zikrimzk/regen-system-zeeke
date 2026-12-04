@@ -48,6 +48,10 @@ if (!$autoloadLoaded) {
 }
 
 set_exception_handler(static function (Throwable $error): void {
+    if ($error instanceof \ReGen\RenderBusy) {
+        header('Retry-After: 3');
+        Http::json(['success'=>false,'code'=>'RENDER_BUSY','message'=>\ReGen\InterfaceText::text('studio.pdfSlow')],503);
+    }
     if ($error instanceof \ReGen\DocumentRecoveryConflict) Http::json(['success'=>false,'code'=>'DOCUMENT_RECOVERED','message'=>$error->getMessage()],409);
     $requestId = ErrorReporter::report($error);
     if (Config::get('app.env', 'production') === 'production') {
@@ -72,8 +76,12 @@ if (Routes::legacyPage(Http::path(), Http::method()) === '/') {
     Http::redirect(Routes::pageUrl('/', (string) ($_SERVER['REQUEST_URI'] ?? '/')));
 }
 if (Http::path() === '/' && Http::method() === 'GET') {
-    try { (new \ReGen\OperationsMonitor(Database::connection()))->recordLanding(); }
-    catch (\Throwable $error) { error_log('[Landing Analytics] ' . $error::class); }
+    // Visit counting writes to shared daily rows, so it runs after the page has been delivered.
+    register_shutdown_function(static function (): void {
+        Http::finishResponse();
+        try { (new \ReGen\OperationsMonitor(Database::connection()))->recordLanding(); }
+        catch (\Throwable $error) { error_log('[Landing Analytics] ' . $error::class); }
+    });
 }
 PublicSite::dispatch($projectRoot);
 

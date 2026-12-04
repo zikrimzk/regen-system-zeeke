@@ -19,11 +19,16 @@ window.ReGenAdminOnboarding = context => {
     if (!result.success) return context.fail(result.message);
     data = result;
     const tab = tabNow();
-    root.innerHTML = `<div class="k-toolbar"><div class="k-segmented" role="group" aria-label="${safe(t('sections'))}">${TABS.filter(key => key !== 'people' || context.can('users.view'))
-      .map(key => `<button type="button" data-tab="${key}" aria-pressed="${key === tab}">${safe(t('tab_' + key))}</button>`).join('')}</div></div><div class="k-stack" data-panel></div>`;
+    const segment = (label, buttons) => `<div class="k-segmented" role="group" aria-label="${safe(label)}">${buttons.join('')}</div>`;
+    root.innerHTML = `<div class="k-toolbar">${segment(t('sections'), TABS.filter(key => key !== 'people' || context.can('users.view'))
+      .map(key => `<button type="button" data-tab="${key}" aria-pressed="${key === tab}">${safe(t('tab_' + key))}</button>`))}${tab === 'results'
+      ? segment(t('period'), [0, 7, 30, 90].map(days => `<button type="button" data-days="${days}" aria-pressed="${filters.days === days}">${safe(days ? t('lastDays', {days}) : t('allTime'))}</button>`)) : ''}</div><div class="k-stack" data-panel></div>`;
+    // Switching views redraws the toolbar, so keyboard focus is returned to the control that was used.
+    const refocus = selector => onboarding().then(() => root.querySelector(selector)?.focus());
+    root.querySelectorAll('[data-days]').forEach(button => button.onclick = () => { filters.days = Number(button.dataset.days); refocus(`[data-days="${filters.days}"]`); });
     root.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => {
       history.replaceState(null, '', '/admin/onboarding' + (button.dataset.tab === 'results' ? '' : '?tab=' + button.dataset.tab));
-      onboarding();
+      refocus(`[data-tab="${button.dataset.tab}"]`);
     });
     ({results, people, questions, settings})[tab](root.querySelector('[data-panel]'));
     context.stamp();
@@ -32,25 +37,26 @@ window.ReGenAdminOnboarding = context => {
   function results(panel) {
     const {funnel, neverClaimed, details} = data.totals;
     const open = data.offers.find(offer => offer.state === 'available');
-    const stat = (key, value) => `<div class="k-stat"><dt>${safe(t(key))}</dt><dd>${safe(number(value))}</dd></div>`;
-    const share = (part, whole) => whole ? Math.round(part * 100 / whole) + '%' : '–';
+    const percent = (part, whole) => whole ? Math.round(part * 100 / whole) : 0;
+    const share = (part, whole) => whole ? percent(part, whole) + '%' : '–';
+    const meter = (part, whole) => `<span class="k-onb-meter" aria-hidden="true"><span style="width:${percent(part, whole)}%"></span></span>`;
+    const [state, tone] = !data.settings.enabled ? ['statusOff', 'neutral'] : open ? ['statusOn', 'success'] : ['statusNoOffer', 'warning'];
+    const stage = (key, index) => `<div><dt>${safe(t(key))}</dt><dd>${safe(number(funnel[key]))}</dd>${meter(funnel[key], funnel.started)}<dd class="k-onb-share">${index ? safe(t('ofStarted', {share: share(funnel[key], funnel.started)})) : '&nbsp;'}</dd></div>`;
     panel.innerHTML = `
-      <p class="k-callout ${open ? 'is-info' : 'is-warning'}">${safe(!data.settings.enabled ? t('flowOff') : open ? t('offerOpen', {name: open.name, count: number(open.remaining)}) : t('offerNone'))}</p>
-      <div class="k-toolbar"><div class="k-segmented" role="group" aria-label="${safe(t('period'))}">${[0, 7, 30, 90].map(days => `<button type="button" data-days="${days}" aria-pressed="${filters.days === days}">${safe(days ? t('lastDays', {days}) : t('allTime'))}</button>`).join('')}</div></div>
-      <section class="card custom-card"><div class="card-body k-stack"><dl class="k-stats">
-        ${stat('started', funnel.started)}${stat('answered', funnel.answered)}${stat('offered', funnel.offered)}${stat('claimed', funnel.claimed)}
-        ${stat('noOffer', funnel.noOffer)}${stat('declined', funnel.declined)}${stat('answering', funnel.answering)}${stat('waiting', funnel.waiting)}
-      </dl><p class="k-muted">${safe(t('neverClaimed', {count: number(neverClaimed)}))}</p></div></section>
-      ${data.totals.questions.map(question => {
+      <p class="k-onb-status">${badge(t(state), tone)} <span>${safe(!data.settings.enabled ? t('flowOff') : open ? t('offerOpen', {name: open.name, count: number(open.remaining)}) : t('offerNone'))}</span></p>
+      <section class="card custom-card"><dl class="k-onb-funnel">${['started', 'answered', 'offered', 'claimed'].map(stage).join('')}</dl>
+        <div class="k-onb-foot"><dl>${['noOffer', 'declined', 'answering', 'waiting'].map(key => `<div><dt>${safe(t(key))}</dt><dd>${safe(number(funnel[key]))}</dd></div>`).join('')}</dl>
+          <p class="k-muted">${safe(t('neverClaimed', {count: number(neverClaimed)}))}</p></div></section>
+      <div class="k-onb-grid">${data.totals.questions.map(question => {
         const total = question.answers.reduce((sum, answer) => sum + answer.people, 0);
-        return `<section class="card custom-card"><div class="card-body"><h2 class="k-subtitle">${safe(pick(question, 'title'))}</h2><p class="k-muted">${safe(t('responses', {count: number(total)}))}${question.active ? '' : ' · ' + safe(t('hidden'))}</p></div>
-          ${total ? table([t('answer'), t('people'), t('share'), t('claimedShare')], question.answers.map(answer => `<tr><td>${safe(answer[malay() ? 'ms' : 'en'])}</td><td>${safe(number(answer.people))}</td><td>${safe(share(answer.people, total))}</td><td>${safe(share(answer.claimed, answer.people))}</td></tr>`)) : empty(t('noAnswers'))}</section>`;
-      }).join('')}
-      <section class="card custom-card"><div class="card-body"><h2 class="k-subtitle">${safe(t('writtenTitle'))}</h2><p class="k-muted">${safe(t('writtenHelp'))}</p></div>
-        ${details.length ? `<ul class="k-list card-body">${details.map(row => `<li><div><strong>${safe(row.detail)}</strong><p class="k-muted">${safe(malay() ? row.title_ms : row.title_en)} · ${safe(formatDate(row.answered_at))}</p></div>
-          ${context.can('users.view') ? `<button type="button" class="btn btn-secondary btn-sm" data-user="${Number(row.user_id)}">${safe(t('openUser'))}</button>` : ''}</li>`).join('')}</ul>` : empty(t('noWritten'))}</section>`;
-    labelTables(panel);
-    panel.querySelectorAll('[data-days]').forEach(button => button.onclick = () => { filters.days = Number(button.dataset.days); onboarding(); });
+        return `<section class="card custom-card"><div class="card-body"><h2 class="k-subtitle">${safe(pick(question, 'title'))}</h2><p class="k-muted">${safe(t('responses', {count: number(total)}))}${question.active ? '' : ' · ' + safe(t('hidden'))}</p>
+          ${total ? `<ul class="k-onb-answers">${question.answers.map(answer => `<li><span class="k-onb-label">${safe(answer[malay() ? 'ms' : 'en'])}</span>
+            <span class="k-onb-count">${safe(number(answer.people))} · ${safe(share(answer.people, total))}</span>${meter(answer.people, total)}
+            <span class="k-onb-claimed k-muted">${safe(t('claimedRate', {share: share(answer.claimed, answer.people)}))}</span></li>`).join('')}</ul>` : `<p class="k-muted k-onb-none">${safe(t('noAnswers'))}</p>`}</div></section>`;
+      }).join('')}</div>
+      <section class="card custom-card"><div class="card-body"><h2 class="k-subtitle">${safe(t('writtenTitle'))}</h2><p class="k-muted">${safe(t('writtenHelp'))}</p>
+        ${details.length ? `<ul class="k-list">${details.map(row => `<li><div><strong>${safe(row.detail)}</strong><p class="k-muted">${safe(malay() ? row.title_ms : row.title_en)} · ${safe(formatDate(row.answered_at))}</p></div>
+          ${context.can('users.view') ? `<button type="button" class="btn btn-secondary btn-sm" data-user="${Number(row.user_id)}">${safe(t('openUser'))}</button>` : ''}</li>`).join('')}</ul>` : `<p class="k-muted k-onb-none">${safe(t('noWritten'))}</p>`}</div></section>`;
     bindUsers(panel);
   }
 
@@ -91,15 +97,20 @@ window.ReGenAdminOnboarding = context => {
   function questions(panel) {
     const manage = context.can('onboarding.manage');
     const list = data.questions;
-    panel.innerHTML = `<p class="k-muted">${safe(t('questionsHelp'))}</p>
-      ${list.length ? `<ol class="k-stack list-unstyled">${list.map((question, index) => `<li class="card custom-card"><div class="card-body k-stack">
-        <div><h2 class="k-subtitle">${index + 1}. ${safe(pick(question, 'title'))}</h2><p>${question.active ? badge(t('shown'), 'success') : badge(t('hidden'), 'neutral')}${question.kind === 'goal' ? ' ' + badge(t('decidesDestination'), 'info') : ''}</p>
-          <p class="k-muted">${safe(question.options.filter(option => option.active).map(option => option[malay() ? 'ms' : 'en']).join(' · '))}</p></div>
-        <div class="k-actions is-start"><button type="button" class="btn btn-secondary btn-sm" data-edit="${question.id}">${safe(manage ? t('edit') : t('view'))}</button>
-          ${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-move="${index}" data-by="-1"${index ? '' : ' disabled'} aria-label="${safe(t('moveUpNamed', {title: pick(question, 'title')}))}">${safe(t('moveUp'))}</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-move="${index}" data-by="1"${index < list.length - 1 ? '' : ' disabled'} aria-label="${safe(t('moveDownNamed', {title: pick(question, 'title')}))}">${safe(t('moveDown'))}</button>` : ''}</div>
-      </div></li>`).join('')}</ol>` : empty(t('noQuestions'))}
-      ${manage ? `<div class="k-actions is-start"><button type="button" class="btn btn-primary" data-add>${safe(t('addQuestion'))}</button></div>` : ''}`;
+    const arrow = path => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    const mover = (index, by, label, path, enabled) => `<button type="button" class="btn btn-secondary btn-sm k-onb-move" data-move="${index}" data-by="${by}"${enabled ? '' : ' disabled'} aria-label="${safe(label)}" title="${safe(label)}">${arrow(path)}</button>`;
+    panel.innerHTML = `<section class="card custom-card"><div class="card-body k-row k-card-head"><p class="k-muted k-onb-help">${safe(t('questionsHelp'))}</p>
+        ${manage ? `<button type="button" class="btn btn-primary" data-add>${safe(t('addQuestion'))}</button>` : ''}</div>
+      ${list.length ? `<ol class="k-onb-questions">${list.map((question, index) => {
+        const shown = question.options.filter(option => option.active);
+        return `<li><span class="k-onb-order" aria-hidden="true">${index + 1}</span>
+        <div class="k-onb-question"><h2>${safe(pick(question, 'title'))}</h2>
+          <p class="k-muted">${question.active ? badge(t('shown'), 'success') : badge(t('hidden'), 'neutral')}${question.kind === 'goal' ? ' ' + badge(t('decidesDestination'), 'info') : ''} <span>${safe(t('answerCount', {count: number(shown.length)}))}</span></p>
+          <p class="k-muted k-onb-preview">${safe(shown.map(option => option[malay() ? 'ms' : 'en']).join(' · '))}</p></div>
+        <div class="k-onb-actions">${manage ? mover(index, -1, t('moveUpNamed', {title: pick(question, 'title')}), 'M12 19V5m-6 6 6-6 6 6', index > 0)
+          + mover(index, 1, t('moveDownNamed', {title: pick(question, 'title')}), 'M12 5v14m-6-6 6 6 6-6', index < list.length - 1) : ''}
+          <button type="button" class="btn btn-secondary btn-sm" data-edit="${question.id}">${safe(manage ? t('edit') : t('view'))}</button></div></li>`;
+      }).join('')}</ol>` : empty(t('noQuestions'))}</section>`;
     panel.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => editor(list.find(question => question.id === Number(button.dataset.edit))));
     panel.querySelector('[data-add]')?.addEventListener('click', () => editor(null));
     panel.querySelectorAll('[data-move]').forEach(button => button.onclick = async () => {
@@ -126,9 +137,9 @@ window.ReGenAdminOnboarding = context => {
         ${field('k-onb-title-en', t('titleEn'), `<input class="form-control" id="k-onb-title-en" name="titleEn" lang="en" maxlength="200" required value="${safe(question?.titleEn || '')}">`)}
         ${field('k-onb-title-ms', t('titleMs'), `<input class="form-control" id="k-onb-title-ms" name="titleMs" lang="ms" maxlength="200" required value="${safe(question?.titleMs || '')}">`)}</div>
       ${switchRow('active', t('shownLabel'), t('shownHelp'), question ? question.active : true)}
-      <h3 class="k-subtitle">${safe(t('answersTitle'))}</h3><p class="k-muted">${safe(t('answersHelp'))}</p>
-      <ol class="k-stack list-unstyled" data-options></ol>
-      ${manage ? `<div class="k-actions is-start"><button type="button" class="btn btn-secondary" data-add-answer>${safe(t('addAnswer'))}</button></div>` : ''}
+      <div><h3 class="k-subtitle">${safe(t('answersTitle'))}</h3><p class="k-muted">${safe(t('answersHelp'))}</p></div>
+      <ol class="k-onb-options" data-options></ol>
+      ${manage ? `<div class="k-actions is-start"><button type="button" class="btn btn-secondary btn-sm" data-add-answer>${safe(t('addAnswer'))}</button></div>` : ''}
       <p class="k-error" role="alert"></p>
       ${manage ? `<div class="k-actions"><button type="submit" class="btn btn-primary">${safe(t('saveQuestion'))}</button></div>` : ''}`;
     const list = form.querySelector('[data-options]');
@@ -136,13 +147,12 @@ window.ReGenAdminOnboarding = context => {
     const row = option => {
       const id = 'k-onb-a' + (serial++);
       const item = document.createElement('li');
-      item.className = 'card custom-card';
       item.dataset.key = option.key || '';
-      item.innerHTML = `<fieldset class="card-body k-stack"><legend class="visually-hidden">${safe(t('answer'))}</legend><div class="k-grid-2">
+      item.innerHTML = `<fieldset><legend class="visually-hidden">${safe(t('answer'))}</legend><div class="k-grid-2">
           ${field(id + '-en', t('english'), `<input class="form-control" id="${id}-en" data-en lang="en" maxlength="200" value="${safe(option.en || '')}">`)}
           ${field(id + '-ms', t('malay'), `<input class="form-control" id="${id}-ms" data-ms lang="ms" maxlength="200" value="${safe(option.ms || '')}">`)}</div>
         ${goal ? field(id + '-to', t('leadsTo'), `<select class="form-select" id="${id}-to" data-destination>${['resume', 'cover_letter', 'templates', 'overview'].map(key => `<option value="${key}"${(option.destination || 'overview') === key ? ' selected' : ''}>${safe(t('to_' + key))}</option>`).join('')}</select>`) : ''}
-        <div class="k-actions is-start"><label class="form-check k-check"><input class="form-check-input" type="checkbox" data-active${option.active === false ? '' : ' checked'}> <span>${safe(t('answerShown'))}</span></label>
+        <div class="k-onb-flags"><label class="form-check k-check"><input class="form-check-input" type="checkbox" data-active${option.active === false ? '' : ' checked'}> <span>${safe(t('answerShown'))}</span></label>
           <label class="form-check k-check"><input class="form-check-input" type="checkbox" data-detail${option.detail ? ' checked' : ''}> <span>${safe(t('askDetail'))}</span></label>
           ${option.key ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-remove>${safe(t('remove'))}</button>`}</div></fieldset>`;
       item.querySelector('[data-remove]')?.addEventListener('click', () => { item.remove(); form.querySelector('[data-add-answer]').focus(); });
@@ -174,7 +184,7 @@ window.ReGenAdminOnboarding = context => {
     const manage = context.can('onboarding.manage');
     const current = data.settings;
     const radio = (value, label, help) => `<label class="form-check k-check"><input class="form-check-input" type="radio" name="audience" value="${value}"${current.audience === value ? ' checked' : ''}> <span><strong>${safe(label)}</strong><span class="k-muted d-block">${safe(help)}</span></span></label>`;
-    panel.innerHTML = `<form class="card custom-card" novalidate><div class="card-body k-stack">
+    panel.innerHTML = `<form class="card custom-card k-narrow k-onb-settings" novalidate><div class="card-body k-stack">
       ${switchRow('enabled', t('enabled'), t('enabledHelp'), current.enabled)}
       <fieldset class="k-stack"><legend class="k-subtitle">${safe(t('audience'))}</legend>${radio('all', t('audienceAll'), t('audienceAllHelp'))}${radio('new', t('audienceNew'), current.audience === 'new' && current.since ? t('audienceSince', {date: formatDate(current.since)}) : t('audienceNewHelp'))}</fieldset>
       ${switchRow('requireClaim', t('requireClaim'), t('requireClaimHelp'), current.requireClaim)}

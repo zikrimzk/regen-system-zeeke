@@ -106,6 +106,7 @@ final class ActivityCatalogue
         'admin.segment_updated' => ['users', 'success', '{actor} changed segment {target}', '{actor} mengubah segmen {target}'],
         'admin.segment_deleted' => ['users', 'success', '{actor} deleted segment {target}', '{actor} memadam segmen {target}'],
         'admin.users_exported' => ['reports', 'success', '{actor} exported a list of users', '{actor} mengeksport senarai pengguna'],
+        'admin.cover_letter_viewed' => ['users', 'success', '{actor} opened a private cover letter ({target})', '{actor} membuka surat iringan peribadi ({target})'],
         'admin.resume_viewed' => ['users', 'success', '{actor} opened a private resume ({target})', '{actor} membuka resume peribadi ({target})'],
 
         // Documents and templates
@@ -192,6 +193,10 @@ final class ActivityCatalogue
         'security.admin_document_reauth_denied' => ['security', 'denied', '{actor} could not confirm a sensitive document action', '{actor} tidak dapat mengesahkan tindakan dokumen sensitif'],
         'admin.network_blocked' => ['security', 'success', '{actor} blocked a network', '{actor} menyekat satu rangkaian'],
         'admin.network_unblocked' => ['security', 'success', '{actor} unblocked a network', '{actor} membuka sekatan satu rangkaian'],
+        'admin.live_updates_tested' => ['system', 'success', '{actor} tested live updates', '{actor} menguji kemas kini langsung'],
+        'admin.incidents_checked' => ['security', 'success', '{actor} checked all open issues again', '{actor} menyemak semula semua isu terbuka'],
+        'admin.incident_checked' => ['security', 'success', '{actor} checked {target} again', '{actor} menyemak semula {target}'],
+        'admin.notification_worker_run' => ['email', 'success', '{actor} sent the waiting messages', '{actor} menghantar mesej yang menunggu'],
         'admin.incident_updated' => ['security', 'success', '{actor} updated {target}', '{actor} mengemas kini {target}'],
 
         // Reports

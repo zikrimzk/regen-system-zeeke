@@ -39,9 +39,19 @@ trait ControlCentreActions
             }
             if($path==='/api/admin/notifications/policy' && $method==='PUT') { (new NotificationService($this->db))->savePolicy(Http::jsonBody(),Session::adminId()); $this->audit->log('admin.notification_policy_updated'); Http::json(['success'=>true]); }
             if($path==='/api/admin/notifications/retry' && $method==='POST') {
-                $id=(int)(Http::jsonBody()['id']??0);
-                $q=$this->db->prepare("UPDATE email_outbox SET status='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE id=? AND status='failed'"); $q->execute([$id]);
-                $this->audit->log('admin.email_retry_queued','email_outbox',$id); Http::json(['success'=>true,'queued'=>$q->rowCount()]);
+                $body=Http::jsonBody(); $all=($body['all']??false)===true; $id=$all?0:(int)($body['id']??0);
+                // Uncertain deliveries are never queued again here: the first copy may have arrived.
+                $q=$this->db->prepare("UPDATE email_outbox SET status='pending',attempts=0,available_at=UTC_TIMESTAMP() WHERE status='failed'".($all?'':' AND id=?')); $q->execute($all?[]:[$id]);
+                $this->audit->log('admin.email_retry_queued','email_outbox',$all?'all':$id); Http::json(['success'=>true,'queued'=>$q->rowCount()]);
+            }
+            if($path==='/api/admin/notifications/run' && $method==='POST') {
+                RateLimiter::enforce('admin-notify-run',(string)Session::adminId(),6,3600);
+                $mailer=EmailVerificationService::fromConfig();
+                if(!$mailer->configured())throw new \DomainException('Set up the mail server before sending.');
+                $adminId=Session::adminId(); session_write_close(); set_time_limit(120);
+                $result=(new NotificationService($this->db))->work($mailer);
+                $this->audit->log('admin.notification_worker_run','email_outbox','queue',$result,'admin',$adminId);
+                Http::json(['success'=>true,...$result]);
             }
             if($path==='/api/notifications' && $method==='GET'){(new \ReGen\CampaignService($this->db))->syncUser(Session::userId());Http::json(['success'=>true,...(new NotificationService($this->db))->inbox(Session::userId(),max(1,(int)($_GET['page']??1)))]);}
             if($path==='/api/notifications/count' && $method==='GET'){(new \ReGen\CampaignService($this->db))->syncUser(Session::userId());Http::json(['success'=>true,...(new NotificationService($this->db))->unread(Session::userId())]);}

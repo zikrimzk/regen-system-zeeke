@@ -495,7 +495,7 @@ body.candidate-ui.studio-workbench #step-content > * { max-width: 760px; }
 
 .setup-segment-row { display: grid; gap: 6px; padding: 6px 0 10px; }
 .setup-label { font-size: .875rem; font-weight: 500; }
-.setup-segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--ui-ink) 6%, transparent); }
+.setup-segment { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--ui-ink) 6%, transparent); }
 .setup-segment [role="radio"] {
   min-height: 34px;
   padding: 0 6px;
@@ -866,8 +866,11 @@ body.candidate-ui .mochi-panel .mochi-fine { margin: 6px 4px 0; color: var(--ui-
 .candidate-ui .account-signout > .ui-icon { color: inherit; }
 
 /* Mobile tab bar: the last tab is the person, not a generic "More". */
-.candidate-ui .mobile-nav-avatar { width: 24px; height: 24px; font-size: .625rem; }
-.candidate-ui .mobile-product-nav [data-workspace-more]:is([data-current="true"], [aria-expanded="true"]) .mobile-nav-avatar { box-shadow: 0 0 0 2px var(--ui-chrome-solid), 0 0 0 4px var(--ui-action); }
+/* No photo: the person glyph beside it stands in. With a photo, the picture takes the glyph's place and size. */
+.candidate-ui .mobile-product-nav .mobile-nav-avatar:not(.has-image) { display: none; }
+.candidate-ui .mobile-product-nav .mobile-nav-avatar.has-image { width: 22px; height: 22px; margin-block: -.5px; border: 0; box-shadow: 0 0 0 1px var(--ui-line); }
+.candidate-ui .mobile-product-nav .mobile-nav-avatar.has-image + .ui-icon { display: none; }
+.candidate-ui .mobile-product-nav [data-workspace-more]:is([data-current="true"], [aria-expanded="true"]) .mobile-nav-avatar.has-image { box-shadow: 0 0 0 1.5px var(--ui-action); }
 
 /* Account sheet: inset grouped lists, like a native settings screen. */
 .candidate-ui .account-sheet { display: none; }

@@ -83,7 +83,7 @@ window.LiveDocumentPreview = (() => {
       } catch (error) {
         if (version !== revision || error.name === 'AbortError') return;
         if (staging) { PdfPages.clear(staging); staging.remove(); staging = null; }
-        status.textContent = t(!navigator.onLine ? 'pdfOffline' : error.status === 429 ? 'pdfSlow' : 'pdfFailed');
+        status.textContent = t(!navigator.onLine ? 'pdfOffline' : error.status === 429 || error.status === 503 ? 'pdfSlow' : 'pdfFailed');
         retryButton.hidden = false;
       } finally {
         if (request === controller) request = null;

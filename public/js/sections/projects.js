@@ -1,26 +1,27 @@
 const ProjectsSection = (() => {
+  const tx = key => window.ReGenText.get('form.' + key);
   let entries = [];
   let nextId = 0;
 
   function projectTypeOptions(selected = '') {
     const values = ['', 'Academic Project', 'Final Year Project', 'Personal Project', 'Professional Project', 'Research Project', 'Open Source', 'Hackathon', 'Volunteer Project'];
     if (selected && !values.includes(selected)) values.push(selected);
-    return values.map(value => `<option value="${window.ZeekeSafe.attr(value)}" ${value === selected ? 'selected' : ''}>${window.ZeekeSafe.attr(value || 'No project type')}</option>`).join('');
+    return values.map(value => `<option value="${window.ZeekeSafe.attr(value)}" ${value === selected ? 'selected' : ''}>${window.ZeekeSafe.attr(value ? window.ReGenText.get('form.projectType.' + value.replace(/[^a-z]/gi, '').toLowerCase(), value) : tx('noProjectType'))}</option>`).join('');
   }
   
   function render(stepNum) {
     return `
       <div class="step-header">
         <div class="step-header-info">
-          <div class="step-count">Step ${stepNum}</div>
-          <h2 class="step-title">Projects</h2>
-          <p class="step-subtitle">Show what you built and what you contributed.</p>
+          <div class="step-count">${tx('step').replace('{n}', stepNum)}</div>
+          <h2 class="step-title">${tx('projectsTitle')}</h2>
+          <p class="step-subtitle">${tx('projectsLead')}</p>
         </div>
-        <button type="button" class="skip-btn">Skip ${ReGenIcons.icon('arrowRight')}</button>
+        <button type="button" class="skip-btn">${tx('skip')} ${ReGenIcons.icon('arrowRight')}</button>
       </div>
       <div class="form-body form-section repeatable-form">
         <div id="proj-list" class="entry-cards"></div>
-        <button type="button" class="add-entry-btn" id="btn-add-proj">${ReGenIcons.icon('add')} Add Project</button>
+        <button type="button" class="add-entry-btn" id="btn-add-proj">${ReGenIcons.icon('add')} ${tx('addProject')}</button>
       </div>
     `;
   }
@@ -32,23 +33,23 @@ const ProjectsSection = (() => {
       <div class="entry-card" id="proj-${id}">
         <div class="entry-card-header">
           <div class="entry-card-num">${entries.length + 1}</div>
-          <div class="entry-card-title">Project Entry</div>
-          <button type="button" class="entry-delete-btn" aria-label="Remove project" title="Remove project">${ReGenIcons.icon('trash')}</button>
+          <div class="entry-card-title">${tx('projectEntry')}</div>
+          <button type="button" class="entry-delete-btn" aria-label="${tx('removeProject')}" title="${tx('removeProject')}">${ReGenIcons.icon('trash')}</button>
         </div>
         <div class="form-section">
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Project Title <span class="req">*</span></label>
-              <input type="text" class="form-input proj-title" value="${esc(data.title)}" placeholder="e.g. Resume Builder Web Application" maxlength="160" required>
+              <label class="form-label">${tx('projectName')} <span class="req">*</span></label>
+              <input type="text" class="form-input proj-title" value="${esc(data.title)}" placeholder="${tx('projectNameExample')}" maxlength="160" required>
             </div>
             <div class="form-group">
-              <label class="form-label">Project type <span class="field-optional">Optional</span></label>
+              <label class="form-label">${tx('projectTypeLabel')} <span class="field-optional">${tx('optional')}</span></label>
               <select class="form-select proj-type">${projectTypeOptions(data.type || '')}</select>
             </div>
           </div>
           <div class="form-group form-group-full">
-            <label class="form-label" for="proj-points-${id}">Contributions <span class="field-optional">Optional</span></label>
-            <textarea id="proj-points-${id}" class="points-editor proj-bullet-input" data-preserve-spaces="true" rows="4" maxlength="16000" placeholder="e.g. Built a booking form in React and tested it with five users">${esc(ReGenPoints.format(bullets))}</textarea><p class="points-hint">One contribution per line.</p>
+            <label class="form-label" for="proj-points-${id}">${tx('contributions')} <span class="field-optional">${tx('optional')}</span></label>
+            <textarea id="proj-points-${id}" class="points-editor proj-bullet-input" data-preserve-spaces="true" rows="4" maxlength="16000" placeholder="${tx('projectExample')}">${esc(ReGenPoints.format(bullets))}</textarea><p class="points-hint">${tx('onePerLine')}</p>
           </div>
         </div>
       </div>

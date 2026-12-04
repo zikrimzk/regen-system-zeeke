@@ -1,5 +1,6 @@
 /* Campaign notices are in-app records. Claim retries reuse the same reference. */
 window.ReGenCampaigns = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('campaign.'+key,fallback)||fallback);
   const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let request,host,dialog,timer=null,pending=null,signature=null,started=false,pageActive=true,updateDelay=30000;
   const claimsInProgress=new Set();
@@ -45,18 +46,21 @@ window.ReGenCampaigns = (() => {
   }
   function reward(campaign) {
     if(!campaign.rewardEnabled)return '';
-    if(campaign.active&&campaign.claimsReceived>0&&campaign.claimsRemaining===0)return '<span class="campaign-state">Reward received · '+campaign.claimsReceived+' '+(campaign.claimsReceived===1?'claim':'claims')+'</span>'; 
-    return `<p class="campaign-reward">${campaign.rewardAmount} bonus Coin per claim · ${campaign.claimsRemaining} ${campaign.claimsRemaining===1?'claim':'claims'} available to you${campaign.endsAt?' · Ends '+safe(date(campaign.endsAt)):''}</p>${campaign.canClaim?'<button class="btn btn-primary" type="button" data-campaign-claim>Claim '+campaign.rewardAmount+' Coin</button>':'<span class="campaign-state">'+(campaign.active?(campaign.claimsReceived>0&&campaign.claimsRemaining===0?'Your available rewards have been claimed.':'No reward is currently available for this account.'):'This reward is no longer available.')+'</span>'}`;
+    if(campaign.active&&campaign.claimsReceived>0&&campaign.claimsRemaining===0)return '<span class="campaign-state">'+safe(campaign.claimsReceived===1?tx("receivedOne","Reward received · {count} claim",{count:campaign.claimsReceived}):tx("receivedMany","Reward received · {count} claims",{count:campaign.claimsReceived}))+'</span>';
+    const left={count:campaign.claimsRemaining};
+    const terms=[tx("perClaim","{amount} bonus Coin per claim",{amount:campaign.rewardAmount}),campaign.claimsRemaining===1?tx("availableOne","{count} claim available to you",left):tx("availableMany","{count} claims available to you",left),campaign.endsAt?tx("ends","Ends {date}",{date:date(campaign.endsAt)}):''].filter(Boolean).join(' · ');
+    const state=campaign.active?(campaign.claimsReceived>0&&campaign.claimsRemaining===0?tx("allClaimed","Your available rewards have been claimed."):tx("noReward","No reward is currently available for this account.")):tx("rewardGone","This reward is no longer available.");
+    return `<p class="campaign-reward">${safe(terms)}</p>${campaign.canClaim?'<button class="btn btn-primary" type="button" data-campaign-claim>'+safe(tx("claim","Claim {amount} Coin",{amount:campaign.rewardAmount}))+'</button>':'<span class="campaign-state">'+safe(state)+'</span>'}`;
   }
   function bindClaim(container,campaign,updated) {
     container.querySelector('[data-campaign-claim]')?.addEventListener('click',async event=>{
-      const button=event.currentTarget;if(button.disabled)return;claimsInProgress.add(campaign.id);button.disabled=true;button.textContent='Claiming…';
+      const button=event.currentTarget;if(button.disabled)return;claimsInProgress.add(campaign.id);button.disabled=true;button.textContent=tx("claiming","Claiming…");
       if(!references.has(campaign.id))references.set(campaign.id,crypto.randomUUID());
       const result=await request('/api/campaigns/'+campaign.id+'/claim','POST',{requestKey:references.get(campaign.id)});
       const status=container.querySelector('[data-campaign-status]');
-      if(!result.success){claimsInProgress.delete(campaign.id);status.textContent=result.message;button.disabled=false;button.textContent='Try claim again';return;}
+      if(!result.success){claimsInProgress.delete(campaign.id);status.textContent=result.message;button.disabled=false;button.textContent=tx("tryAgain","Try claim again");return;}
       claimsInProgress.delete(campaign.id);references.delete(campaign.id);signature=null;updated(result.campaign);
-      container.querySelector('[data-campaign-status]').textContent=`${result.rewardGranted} bonus Coin received. Your bonus balance is ${result.bonus.balance}.`;
+      container.querySelector('[data-campaign-status]').textContent=tx("granted","{amount} bonus Coin received. Your bonus balance is {balance}.",{amount:result.rewardGranted,balance:result.bonus.balance});
       window.dispatchEvent(new CustomEvent('regen:bonus-updated'));window.ReGenAI?.force?.();
     });
   }
@@ -89,7 +93,7 @@ window.ReGenCampaigns = (() => {
           <button class="campaign-dismiss" type="button" aria-label="${copy('common.close')}">${ReGenIcons.icon('close')}</button></header>
         <h2 id="campaign-dialog-title">${safe(campaign.title)}</h2><p class="campaign-body">${safe(campaign.body)}</p>
         <div class="campaign-actions">${promo(campaign)}${reward(campaign)}${actionControl(campaign.action,!campaign.canClaim)}</div><p class="campaign-status" data-campaign-status role="status"></p>
-        ${campaign.rewardEnabled?'<p class="campaign-footnote">Bonus Coin remain until used. Each claim is recorded in your account history.</p>':''}</div>`;
+        ${campaign.rewardEnabled?'<p class="campaign-footnote">'+safe(tx("footnote","Bonus Coin remain until used. Each claim is recorded in your account history."))+'</p>':''}</div>`;
       modal.querySelector('.campaign-dismiss').onclick=()=>modal.close();
       bindClaim(modal,campaign,render);
       bindAction(modal,trigger);
@@ -115,7 +119,7 @@ window.ReGenCampaigns = (() => {
         const focused=document.activeElement;const cardId=focused?.closest('[data-campaign-id]')?.dataset.campaignId;
         const action=['data-campaign-claim','data-campaign-details','data-campaign-action'].find(attribute=>focused?.hasAttribute(attribute));
         host.replaceChildren(...result.items.map(card));
-        if(result.hasMore){const link=document.createElement('a');link.href='/notifications';link.className='campaign-details';link.textContent='All announcements in Notifications →';host.append(link);}
+        if(result.hasMore){const link=document.createElement('a');link.href='/notifications';link.className='campaign-details';link.textContent=tx("allInNotifications","All announcements in Notifications →");host.append(link);}
         if(cardId&&action)host.querySelector('[data-campaign-id="'+cardId+'"] ['+action+']')?.focus({preventScroll:true});
       }
       if(changed)window.dispatchEvent(new Event('regen:campaigns-updated'));
@@ -127,7 +131,7 @@ window.ReGenCampaigns = (() => {
     request=transport;if(started)return;started=true;
     if(location.pathname==='/dashboard'){
       host=document.querySelector('[data-campaign-feed]');
-      if(!host){host=document.createElement('section');host.className='campaign-feed';host.setAttribute('aria-label','Announcements');document.querySelector('.dash-page-header')?.after(host);}
+      if(!host){host=document.createElement('section');host.className='campaign-feed';host.setAttribute('aria-label',tx("announcements","Announcements"));document.querySelector('.dash-page-header')?.after(host);}
     }
     window.addEventListener('regen:live-change',event=>{if(['campaigns','features'].includes(event.detail.topic))refresh();});
     window.addEventListener('regen:reconcile',refresh);

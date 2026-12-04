@@ -1,4 +1,5 @@
 const PersonalSection = (() => {
+  const tx = key => window.ReGenText.get('form.' + key);
 
   let photoDataUrl = '';
 
@@ -20,7 +21,7 @@ const PersonalSection = (() => {
 
     return [''].concat(ZeekeLookups.MALAYSIA_STATES).map(state =>
 
-      `<option value="${window.ZeekeSafe.attr(state)}" ${state === selected ? 'selected' : ''}>${state ? window.ZeekeSafe.attr(state) : 'Select state'}</option>`
+      `<option value="${window.ZeekeSafe.attr(state)}" ${state === selected ? 'selected' : ''}>${state ? window.ZeekeSafe.attr(state) : tx('selectState')}</option>`
 
     ).join('');
 
@@ -36,11 +37,11 @@ const PersonalSection = (() => {
 
         <div class="step-header-info">
 
-          <div class="step-count">Step ${stepNum}</div>
+          <div class="step-count">${tx('step').replace('{n}', stepNum)}</div>
 
-          <h2 class="step-title">Personal details</h2>
+          <h2 class="step-title">${tx('personalTitle')}</h2>
 
-          <p class="step-subtitle">Use contact details you want employers to see.</p>
+          <p class="step-subtitle">${tx('personalLead')}</p>
 
         </div>
 
@@ -56,21 +57,21 @@ const PersonalSection = (() => {
 
           <div class="form-group">
 
-            <label class="form-label" for="p-fullname">Full Name <span class="req">*</span></label>
+            <label class="form-label" for="p-fullname">${tx('fullName')} <span class="req">*</span></label>
 
-            <input type="text" id="p-fullname" class="form-input" placeholder="e.g. Ashraf Zaini" maxlength="120" autocomplete="name" required>
+            <input type="text" id="p-fullname" class="form-input" placeholder="${tx('nameExample')}" maxlength="120" autocomplete="name" required>
 
-            <div class="form-error">Name is required.</div>
+            <div class="form-error">${tx('nameRequired')}</div>
 
           </div>
 
           <div class="form-group">
 
-            <label class="form-label" for="p-jobtitle">Job Title <span class="req">*</span></label>
+            <label class="form-label" for="p-jobtitle">${tx('jobTitle')} <span class="req">*</span></label>
 
-            <input type="text" id="p-jobtitle" class="form-input" placeholder="e.g. Graduate Software Engineer" maxlength="120" autocomplete="organization-title" data-suggestions="job-titles" required>
+            <input type="text" id="p-jobtitle" class="form-input" placeholder="${tx('jobTitleExample')}" maxlength="120" autocomplete="organization-title" data-suggestions="job-titles" required>
 
-            <div class="form-error">Job title is required.</div>
+            <div class="form-error">${tx('jobTitleRequired')}</div>
 
           </div>
 
@@ -80,21 +81,21 @@ const PersonalSection = (() => {
 
           <div class="form-group">
 
-            <label class="form-label" for="p-email">Email <span class="req">*</span></label>
+            <label class="form-label" for="p-email">${tx('email')} <span class="req">*</span></label>
 
             <input type="email" id="p-email" class="form-input" placeholder="name@example.com" maxlength="200" autocomplete="email" required>
 
-            <div class="form-error">Valid email is required.</div>
+            <div class="form-error">${tx('emailRequired')}</div>
 
           </div>
 
           <div class="form-group">
 
-            <label class="form-label" for="p-phone">Phone Number <span class="req">*</span></label>
+            <label class="form-label" for="p-phone">${tx('phoneNumber')} <span class="req">*</span></label>
 
-            <input type="tel" id="p-phone" class="form-input" placeholder="e.g. 012-345 6789" maxlength="30" autocomplete="tel" inputmode="tel" data-phone-country="#p-country" required>
+            <input type="tel" id="p-phone" class="form-input" placeholder="${tx('phoneExample')}" maxlength="30" autocomplete="tel" inputmode="tel" data-phone-country="#p-country" required>
 
-            <div class="form-error">Enter a valid phone number.</div>
+            <div class="form-error">${tx('phoneInvalid')}</div>
 
           </div>
 
@@ -108,13 +109,13 @@ const PersonalSection = (() => {
 
             <input type="text" id="p-linkedin" class="form-input" placeholder="linkedin.com/in/username" maxlength="200" inputmode="url" autocomplete="url" data-url="linkedin">
 
-            <div class="form-error">Enter a valid LinkedIn profile URL or username.</div>
+            <div class="form-error">${tx('linkedinInvalid')}</div>
 
           </div>
 
           <div class="form-group">
 
-            <label class="form-label" for="p-country">Country</label>
+            <label class="form-label" for="p-country">${tx('country')}</label>
 
             <select id="p-country" class="form-select">${countryOptions()}</select>
 
@@ -124,7 +125,7 @@ const PersonalSection = (() => {
 
         <div class="form-group form-group-full">
 
-          <label class="form-label" for="p-portfolio">Portfolio or professional website <span class="optional-label">(optional)</span></label>
+          <label class="form-label" for="p-portfolio">${tx('portfolio')} <span class="optional-label">${tx('optionalBracket')}</span></label>
 
           <input type="text" id="p-portfolio" class="form-input" placeholder="https://your-portfolio.example" maxlength="300" inputmode="url" autocomplete="url">
 
@@ -134,7 +135,7 @@ const PersonalSection = (() => {
 
           <div class="form-group">
 
-            <label class="form-label" for="p-state">State <span class="req">*</span></label>
+            <label class="form-label" for="p-state">${tx('state')} <span class="req">*</span></label>
 
             <select id="p-state" class="form-select">${stateOptions()}</select>
 
@@ -142,13 +143,13 @@ const PersonalSection = (() => {
 
           <div class="form-group">
 
-            <label class="form-label" for="p-postcode">Postcode <span class="req">*</span></label>
+            <label class="form-label" for="p-postcode">${tx('postcode')} <span class="req">*</span></label>
 
-            <input type="text" id="p-postcode" class="form-input" list="p-postcode-list" placeholder="e.g. 50000" maxlength="5" inputmode="numeric" autocomplete="postal-code">
+            <input type="text" id="p-postcode" class="form-input" list="p-postcode-list" placeholder="${tx('postcodeExample')}" maxlength="5" inputmode="numeric" autocomplete="postal-code">
 
             <datalist id="p-postcode-list"></datalist>
 
-            <div class="form-error">Postcode must match the selected Malaysian state.</div>
+            <div class="form-error">${tx('postcodeMismatch')}</div>
 
           </div>
 
@@ -162,15 +163,15 @@ const PersonalSection = (() => {
 
           </div>
 
-          <div class="photo-upload-controls"><p class="form-hint" id="photo-template-context">Your photo appears only in dedicated photo layouts. Text-only designs keep it private.</p>
+          <div class="photo-upload-controls"><p class="form-hint" id="photo-template-context">${tx('photoContext')}</p>
 
             <input type="file" id="photo-upload" accept="image/jpeg, image/png" class="hidden">
 
             <div class="photo-actions">
 
-              <button type="button" class="btn btn-secondary btn-sm" id="photo-choose-btn">${ReGenIcons.icon('upload')} Add photo</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="photo-choose-btn">${ReGenIcons.icon('upload')} ${tx('addPhoto')}</button>
 
-              <button type="button" class="btn btn-danger btn-sm btn-icon hidden" id="remove-photo-btn" aria-label="Remove photo" title="Remove photo">${ReGenIcons.icon('trash')}</button>
+              <button type="button" class="btn btn-danger btn-sm btn-icon hidden" id="remove-photo-btn" aria-label="${tx('removePhoto')}" title="${tx('removePhoto')}">${ReGenIcons.icon('trash')}</button>
 
             </div>
 
@@ -318,7 +319,7 @@ const PersonalSection = (() => {
 
       if (!['image/jpeg', 'image/png'].includes(file.type)) {
 
-        App.showToast('Please choose a JPG or PNG photo.', 'error');
+        App.showToast(tx('photoType'), 'error');
 
         fileInput.value = '';
 
@@ -330,7 +331,7 @@ const PersonalSection = (() => {
 
       if (file.size > 5 * 1024 * 1024) {
 
-        App.showToast('Photo is too large. Please choose an image below 5MB.', 'error');
+        App.showToast(tx('photoTooLarge'), 'error');
 
         fileInput.value = '';
 
@@ -341,17 +342,17 @@ const PersonalSection = (() => {
 
 
       try {
-        App.showLoader('Preparing photo...');
+        App.showLoader(tx('photoPreparing'));
         const uploadFile = await preparePhoto(file);
-        App.showLoader('Uploading photo...');
+        App.showLoader(tx('photoUploading'));
         const res = await Api.uploadPhoto(uploadFile);
-        if (!res.success) throw new Error(res.message || 'Failed to upload photo.');
+        if (!res.success) throw new Error(res.message || tx('photoUploadFailed'));
         setPhotoPreview(res.photoBase64);
         ZeekeAccountMenu?.setPhoto(res.photoBase64);
         Preview.refreshNow();
-        if(Math.min(res.width,res.height)<360)App.showToast('Photo saved. A larger original will look sharper in print.','info');
+        if(Math.min(res.width,res.height)<360)App.showToast(tx('photoSmall'),'info');
       } catch (error) {
-        App.showToast(error.message || 'This photo could not be prepared. Try another JPG or PNG.', 'error');
+        App.showToast(error.message || tx('photoPrepFailed'), 'error');
       } finally {
         App.hideLoader();
       }
@@ -363,7 +364,7 @@ const PersonalSection = (() => {
 
     removeBtn.addEventListener('click', async () => {
 
-      App.showLoader('Removing photo...');
+      App.showLoader(tx('photoRemoving'));
 
       const res = await Api.deletePhoto();
 
@@ -393,7 +394,7 @@ const PersonalSection = (() => {
 
     try{const template=(await ReGenTemplates.catalog()).find(t=>t.id===Stepper.getDraftResume().templateId);if(!hint.isConnected)return;
 
-      hint.textContent=template?.photo?`${template.name} has a dedicated portrait layout. Add a JPG or PNG with your face centred and space around your head. Frame and placement are in Document settings.`:'This text-only design does not display a photo. Choose a layout marked With photo in Change design to use your saved portrait.';
+      hint.textContent=template?.photo?tx('photoLayout').replace('{name}',template.name):tx('photoNone');
 
     }catch{}
 
@@ -578,7 +579,7 @@ const PersonalSection = (() => {
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
 
     const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) { bitmap.close?.(); throw new Error('Your browser could not prepare this photo.'); }
+    if (!ctx) { bitmap.close?.(); throw new Error(tx('photoBrowser')); }
 
     ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#ffffff';
@@ -594,14 +595,14 @@ const PersonalSection = (() => {
     let quality = 0.94;
 
     let blob = await canvasToBlob(canvas, quality);
-    if (!blob) throw new Error('This photo could not be encoded. Please try another image.');
+    if (!blob) throw new Error(tx('photoEncode'));
 
     while (blob.size > 1450 * 1024 && quality > 0.7) {
 
       quality -= 0.08;
 
       blob = await canvasToBlob(canvas, quality);
-      if (!blob) throw new Error('This photo could not be encoded. Please try another image.');
+      if (!blob) throw new Error(tx('photoEncode'));
 
     }
 
@@ -645,7 +646,7 @@ const PersonalSection = (() => {
 
         URL.revokeObjectURL(url);
 
-        reject(new Error('Photo could not be decoded.'));
+        reject(new Error(tx('photoDecode')));
 
       };
 
@@ -671,7 +672,7 @@ const PersonalSection = (() => {
 
     img.src = base64Url;
 
-    img.alt = 'Applicant photo';
+    img.alt = tx('photoAlt');
 
     box.appendChild(img);
 

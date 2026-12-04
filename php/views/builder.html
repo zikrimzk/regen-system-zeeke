@@ -76,7 +76,7 @@
 <body class="user-workspace builder-page studio-workbench">
   <a class="skip-link" href="#step-content">{{i18n.common.skip}}</a>
   <div id="toast-container"></div>
-  <div id="page-loader" role="status" aria-hidden="true"><div class="spinner" aria-hidden="true"></div><p>Saving...</p></div>
+  <div id="page-loader" role="status" aria-hidden="true"><div class="spinner" aria-hidden="true"></div><p>{{i18n.studio.saving}}</p></div>
 
   {{WORKSPACE_HEADER}}
 
@@ -122,7 +122,7 @@
           </button>
         </div>
         <div class="stepper-meta">
-          <div class="stepper-step-label" id="progress-label">01 / 11 · Personal</div>
+          <div class="stepper-step-label" id="progress-label">01 / 11 · {{i18n.section.personal}}</div>
           <button type="button" class="stepper-sections-toggle" id="stepper-sections-toggle" aria-expanded="false" aria-controls="stepper-track">
             Sections
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -182,17 +182,17 @@
         <div>
           <h2 class="preview-modal-title" id="draft-preview-title">{{i18n.studio.draftPreview}}</h2>
         </div>
-        <div class="preview-tools" aria-label="Preview zoom controls">
-          <button type="button" class="btn btn-secondary btn-sm btn-icon" id="preview-zoom-out" aria-label="Zoom out" title="Zoom out">
+        <div class="preview-tools" aria-label="{{i18n.studio.zoomControls}}">
+          <button type="button" class="btn btn-secondary btn-sm btn-icon" id="preview-zoom-out" aria-label="{{i18n.studio.zoomOut}}" title="{{i18n.studio.zoomOut}}">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm btn-icon" id="preview-zoom-fit" aria-label="Fit preview" title="Fit preview">
+          <button type="button" class="btn btn-secondary btn-sm btn-icon" id="preview-zoom-fit" aria-label="{{i18n.studio.fitPreview}}" title="{{i18n.studio.fitPreview}}">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="M16 21h5v-5"/></svg>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm btn-icon" id="preview-zoom-in" aria-label="Zoom in" title="Zoom in">
+          <button type="button" class="btn btn-secondary btn-sm btn-icon" id="preview-zoom-in" aria-label="{{i18n.studio.zoomIn}}" title="{{i18n.studio.zoomIn}}">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </button>
-          <button type="button" class="btn btn-ghost btn-sm btn-icon" id="close-preview-modal" aria-label="Close preview" title="Close preview">
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" id="close-preview-modal" aria-label="{{i18n.studio.closePreview}}" title="{{i18n.studio.closePreview}}">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>

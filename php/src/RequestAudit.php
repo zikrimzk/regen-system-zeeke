@@ -17,7 +17,7 @@ final class RequestAudit
         $path = Http::path();
         $method = Http::method();
         $started = microtime(true);
-        register_shutdown_function(static function () use ($db,$type,$id,$path,$method,$started): void {
+        $record = static function () use ($db,$type,$id,$path,$method,$started): void {
             $status = http_response_code() ?: 200;
             if ($method === 'GET' && $status < 400 && in_array($path, ['/api/store/prices','/api/store/usage','/api/store/payments','/api/notifications/count'],true)) return;
             if ($status < 400 && in_array($path, ['/api/mochi/status','/api/mochi/comment','/api/mochi/chat'],true)) return;
@@ -34,6 +34,14 @@ final class RequestAudit
                 'method'=>$method, 'status'=>$status, 'durationMs'=>round((microtime(true)-$started)*1000),
                 'requestId'=>(string)($_SERVER['REGEN_REQUEST_ID'] ?? ''),
             ], $type, $id);
+        };
+        // Registering again during shutdown queues the trail behind handlers added later in the request
+        // (such as refunding a failed priced action), which must finish before the response is released.
+        register_shutdown_function(static function () use ($record): void {
+            register_shutdown_function(static function () use ($record): void {
+                Http::finishResponse();
+                $record();
+            });
         });
     }
 }

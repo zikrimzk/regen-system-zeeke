@@ -64,6 +64,14 @@ trait LiveActions
         if ($path === '/api/admin/maintenance/preview' && $method === 'GET') {
             (new MaintenanceController($maintenance))->render($this->projectRoot, preview: true);
         }
+        if($path==='/api/admin/monitoring/realtime-test'&&$method==='POST') {
+            \ReGen\RateLimiter::enforce('admin-realtime-test',(string)Session::adminId(),10,600);
+            $adminId=Session::adminId();$malay=\ReGen\InterfaceText::language()==='ms';
+            if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
+            $result=(new ManagedRealtime($this->db))->test($adminId,$malay);
+            $this->audit->log('admin.live_updates_tested','settings','realtime',['result'=>$result['result']]);
+            Http::json(['success'=>true,...$result]);
+        }
         if($path==='/api/admin/work-queues'&&$method==='GET') {
             $modules=(new AdminAccess($this->db))->permissions($this->admins->findById(Session::adminId()));$counts=[];
             if(in_array('support',$modules,true))$counts['support']=(int)$this->db->query("SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','in_progress')")->fetchColumn();

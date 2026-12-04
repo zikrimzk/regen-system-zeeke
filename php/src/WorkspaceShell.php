@@ -62,6 +62,7 @@ final class WorkspaceShell
         'resume'=>'<path fill-rule="evenodd" d="M6 2.5h12a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19V5A2.5 2.5 0 0 1 6 2.5Zm1.5 5v1.6h9V7.5Zm0 4v1.6h9v-1.6Zm0 4v1.6h6v-1.6Z"/>',
         'letters'=>'<path d="M2.5 8v9.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V8L12 14.5 2.5 8ZM3 6.4l9 6.1 9-6.1A2.5 2.5 0 0 0 19 5H5A2.5 2.5 0 0 0 3 6.4Z"/>',
         'store'=>'<path d="M5 4h14l2.5 5.5H2.5L5 4Zm-2.5 7H21.5a2.8 2.8 0 0 1-3 2.5 3 3 0 0 1-3-1.5 4 4 0 0 1-7 0 3 3 0 0 1-3 1.5A2.8 2.8 0 0 1 2.5 11ZM5 15h4v5H5Zm10 0h4v5h-4ZM9 20h6v1H9Z"/>',
+        'account'=>'<path d="M12 3.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 10.5c4.7 0 8.5 3.1 8.5 7a.8.8 0 0 1-.8.8H4.3a.8.8 0 0 1-.8-.8c0-3.9 3.8-7 8.5-7Z"/>',
     ];
 
     public static function icon(string $name): string
@@ -173,7 +174,7 @@ final class WorkspaceShell
              . '<a href="/store"' . ($active === 'billing' ? ' aria-current="page"' : '') . '>' . self::icon('store')
             . '<span>' . InterfaceText::html('store.packages') . '</span></a>'
             . self::link('tokens', $active)
-            . self::link('payments', $active) . '</nav>';
+            . self::link('payments', $active, shortLabel: 'nav.shortPayments') . '</nav>';
     }
 
     private static function brand(): string
@@ -186,9 +187,7 @@ final class WorkspaceShell
     {
         [$path, $label, $icon] = Navigation::WORKSPACE[$key];
         $related = $key === 'billing' && in_array($active, ['tokens', 'payments'], true);
-        $symbol = $tab && ($key === $active || $related) && isset(self::SELECTED_TAB_ICONS[$icon])
-            ? '<svg class="ui-icon ui-icon-filled" viewBox="0 0 24 24" aria-hidden="true">' . self::SELECTED_TAB_ICONS[$icon] . '</svg>'
-            : self::icon($icon);
+        $symbol = self::tabIcon($icon, $tab && ($key === $active || $related));
         return '<a href="' . $path . '"' . ($class ? ' class="' . $class . '"' : '') . ($key === $active ? ' aria-current="page"' : ($related ? ' data-current="true"' : ''))
             . ($menu ? ' role="menuitem"' : '') . ($key === 'mochi' ? ' data-mochi-room-link' : '')
             . ' aria-label="' . InterfaceText::html($label) . '" title="' . InterfaceText::html($label) . '">' . $symbol . '<span>' . InterfaceText::html($shortLabel ?? $label) . '</span></a>';
@@ -196,12 +195,22 @@ final class WorkspaceShell
 
     private static function primaryNavigation(string $active): string
     {
+        $you = !in_array($active, ['overview', 'studio', 'letters', 'billing', 'tokens', 'payments'], true);
+        // Without a photo the tab shows a person glyph drawn like its neighbours; a loaded photo replaces it.
         return self::link('overview', $active, tab: true) . self::link('studio', $active, shortLabel: 'nav.shortResume', tab: true)
             . self::link('letters', $active, shortLabel: 'nav.shortLetters', tab: true)
             . self::link('billing', $active, tab: true)
             . '<button type="button" data-workspace-more aria-haspopup="dialog" aria-controls="workspace-more" aria-expanded="false" aria-label="' . InterfaceText::html('nav.accountMenu') . '"'
-            . (!in_array($active, ['overview', 'studio', 'letters', 'billing', 'tokens', 'payments'], true) ? ' data-current="true"' : '')
-            . '><span class="topbar-avatar mobile-nav-avatar" data-account-avatar aria-hidden="true">U</span><span>' . InterfaceText::html('nav.you') . '</span></button>';
+            . ($you ? ' data-current="true"' : '')
+            . '><span class="topbar-avatar mobile-nav-avatar" data-account-avatar aria-hidden="true"></span>' . self::tabIcon('account', $you)
+            . '<span>' . InterfaceText::html('nav.you') . '</span></button>';
+    }
+
+    private static function tabIcon(string $name, bool $selected): string
+    {
+        return $selected && isset(self::SELECTED_TAB_ICONS[$name])
+            ? '<svg class="ui-icon ui-icon-filled" viewBox="0 0 24 24" aria-hidden="true">' . self::SELECTED_TAB_ICONS[$name] . '</svg>'
+            : self::icon($name);
     }
 
     private static function sidebar(string $active): string
@@ -243,10 +252,10 @@ final class WorkspaceShell
 <aside class="mochi-float" data-mochi-float aria-label="Mochi">
   <div class="mochi-bubble" data-mochi-bubble hidden>
     <p data-mochi-bubble-text role="status"></p>
-    <a href="/store?feature=mochi_play" data-mochi-bubble-adopt hidden>Adopt Mochi ↗</a>
+    <a href="/store?feature=mochi_play" data-mochi-bubble-adopt hidden>{{i18n.mochi.roomAdopt}} ↗</a>
   </div>
   <div class="mochi-float-stage" id="mochi-floating-mascot" data-mochi-float-stage hidden>
-    <button type="button" class="mochi-pet" data-mochi-pet aria-label="Pet Mochi" aria-describedby="mochi-move-help">
+    <button type="button" class="mochi-pet" data-mochi-pet aria-label="{{i18n.mochi.petLabel}}" aria-describedby="mochi-move-help">
       <span class="mochi-pet-shadow" aria-hidden="true"></span>
       <canvas aria-hidden="true"></canvas>
       <img src="/img/mochi-coach.webp" width="124" height="124" alt="" decoding="async" aria-hidden="true">
@@ -280,40 +289,40 @@ final class WorkspaceShell
     </div>
   </header>
   <div class="mochi-empty" data-mochi-locked>
-    <p role="status" data-mochi-access-message>Checking your Mochi access…</p>
-    <a class="btn btn-primary" href="/store?feature=mochi_play" data-mochi-packages hidden>See packages with Mochi</a>
+    <p role="status" data-mochi-access-message>{{i18n.mochi.accessChecking}}</p>
+    <a class="btn btn-primary" href="/store?feature=mochi_play" data-mochi-packages hidden>{{i18n.mochi.seePackages}}</a>
   </div>
   <div class="mochi-empty" data-mochi-play-only hidden>
-    <p>Jom main! For resume and cover letter help, pick a package with Mochi chat.</p>
-    <a class="btn btn-primary" href="/store?feature=mochi_chat">See Mochi chat packages</a>
+    <p>{{i18n.mochi.playOnly}}</p>
+    <a class="btn btn-primary" href="/store?feature=mochi_chat">{{i18n.mochi.chatPackages}}</a>
     <button type="button" class="btn btn-secondary" data-mochi-support>{{i18n.mochi.productHelp}}</button>
   </div>
   <div class="mochi-empty" data-mochi-sleep-view hidden>
-    <p data-mochi-sleep-copy>Mochi is asleep. He’ll stay quiet until you wake him.</p>
-    <button class="btn btn-primary" type="button" data-mochi-wake>Wake Mochi</button>
+    <p data-mochi-sleep-copy>{{i18n.mochi.asleepCopy}}</p>
+    <button class="btn btn-primary" type="button" data-mochi-wake>{{i18n.mochi.wake}}</button>
     <button type="button" class="btn btn-secondary" data-mochi-support>{{i18n.mochi.productHelp}}</button>
   </div>
   <form class="mochi-intro" data-mochi-intro hidden>
-    <div><h3>Can I know you better?</h3><p>Let’s kenal! Share only what you want me to remember.</p></div>
-    <label>What should I call you? <input class="form-input" name="nickname" maxlength="40" placeholder="Optional nickname"></label>
-    <label>What are you working toward? <input class="form-input" name="goal" maxlength="150" placeholder="e.g. My first UX design internship"></label>
-    <label>Career stage <select class="form-select" name="stage"><option value="">Prefer not to say</option><option value="student">Studying</option><option value="first-job">Finding my first job</option><option value="working">Building my career</option><option value="career-change">Changing careers</option></select></label>
+    <div><h3>{{i18n.mochi.introTitle}}</h3><p>{{i18n.mochi.introCopy}}</p></div>
+    <label>{{i18n.mochi.introName}} <input class="form-input" name="nickname" maxlength="40" placeholder="{{i18n.mochi.introNameHint}}"></label>
+    <label>{{i18n.mochi.introGoal}} <input class="form-input" name="goal" maxlength="150" placeholder="{{i18n.mochi.introGoalHint}}"></label>
+    <label>{{i18n.mochi.stage}} <select class="form-select" name="stage"><option value="">{{i18n.mochi.stageNone}}</option><option value="student">{{i18n.mochi.stageStudent}}</option><option value="first-job">{{i18n.mochi.stageFirst}}</option><option value="working">{{i18n.mochi.stageWorking}}</option><option value="career-change">{{i18n.mochi.stageChange}}</option></select></label>
     <div class="mochi-intro-pair">
-      <label>Coaching style <select class="form-select" name="tone"><option value="playful">Playful</option><option value="gentle">Gentle</option><option value="direct">Direct</option></select></label>
-      <label>Language <select class="form-select" name="language"><option value="auto">Match me</option><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></label>
+      <label>{{i18n.mochi.tone}} <select class="form-select" name="tone"><option value="playful">{{i18n.mochi.tonePlayful}}</option><option value="gentle">{{i18n.mochi.toneGentle}}</option><option value="direct">{{i18n.mochi.toneDirect}}</option></select></label>
+      <label>{{i18n.mochi.language}} <select class="form-select" name="language"><option value="auto">{{i18n.mochi.languageAuto}}</option><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></label>
     </div>
-    <div class="mochi-controls"><button class="btn btn-primary" type="submit">Remember this</button><button class="btn btn-secondary" type="button" data-mochi-skip>Not now</button></div>
+    <div class="mochi-controls"><button class="btn btn-primary" type="submit">{{i18n.mochi.rememberThis}}</button><button class="btn btn-secondary" type="button" data-mochi-skip>{{i18n.mochi.notNow}}</button></div>
   </form>
   <div id="mochi-options" class="mochi-options" data-mochi-options hidden>
-    <h3>Make Mochi yours</h3>
+    <h3>{{i18n.mochi.makeYours}}</h3>
     <p data-mochi-saved-goal hidden></p>
     <div class="mochi-controls">
-      <button type="button" class="btn btn-secondary" data-mochi-kenal>Tell Mochi about you</button>
-      <button type="button" class="btn btn-secondary" data-mochi-sound aria-pressed="false" hidden>Mochi sounds</button>
-      <button type="button" class="btn btn-secondary" data-mochi-live aria-pressed="false" hidden>Live field feedback</button>
+      <button type="button" class="btn btn-secondary" data-mochi-kenal>{{i18n.mochi.tellMochi}}</button>
+      <button type="button" class="btn btn-secondary" data-mochi-sound aria-pressed="false" hidden>{{i18n.mochi.sounds}}</button>
+      <button type="button" class="btn btn-secondary" data-mochi-live aria-pressed="false" hidden>{{i18n.mochi.liveFeedback}}</button>
       <button type="button" class="btn btn-secondary" data-mochi-memory aria-pressed="false" hidden>{{i18n.mochi.rememberChat}}</button>
-      <a class="btn btn-secondary" href="/mochi" data-mochi-room-link>Visit Mochi’s room</a>
-      <button type="button" class="btn btn-secondary" data-mochi-forget hidden>Forget my details</button>
+      <a class="btn btn-secondary" href="/mochi" data-mochi-room-link>{{i18n.mochi.visitRoom}}</a>
+      <button type="button" class="btn btn-secondary" data-mochi-forget hidden>{{i18n.mochi.forget}}</button>
     </div>
     <p class="mochi-fine">{{i18n.mochi.agentPrivacy}}</p>
     <p class="mochi-fine" data-mochi-lookup-hint hidden>{{i18n.mochi.lookupHint}}</p>

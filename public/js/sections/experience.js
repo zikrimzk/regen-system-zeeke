@@ -1,4 +1,5 @@
 const ExperienceSection = (() => {
+  const tx = key => window.ReGenText.get('form.' + key);
   let entries = [];
   let nextId = 0;
 
@@ -25,22 +26,22 @@ const ExperienceSection = (() => {
 
   function employmentTypeOptions(selected = '') {
     const values = ['', 'Full-time', 'Part-time', 'Internship', 'Contract', 'Temporary', 'Freelance', 'Apprenticeship', 'Volunteer'];
-    return values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value || 'Select employment type'}</option>`).join('');
+    return values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value ? tx('employment.' + value.replace(/[^a-z]/gi, '').toLowerCase()) : tx('selectEmployment')}</option>`).join('');
   }
   
   function render(stepNum) {
     return `
       <div class="step-header">
         <div class="step-header-info">
-          <div class="step-count">Step ${stepNum}</div>
-          <h2 class="step-title">Experience</h2>
-          <p class="step-subtitle">Your work, and the difference you made.</p>
+          <div class="step-count">${tx('step').replace('{n}', stepNum)}</div>
+          <h2 class="step-title">${tx('experienceTitle')}</h2>
+          <p class="step-subtitle">${tx('experienceLead')}</p>
         </div>
-        <button type="button" class="skip-btn">Skip ${ReGenIcons.icon('arrowRight')}</button>
+        <button type="button" class="skip-btn">${tx('skip')} ${ReGenIcons.icon('arrowRight')}</button>
       </div>
       <div class="form-body form-section repeatable-form">
         <div id="exp-list" class="entry-cards"></div>
-        <button type="button" class="add-entry-btn" id="btn-add-exp">${ReGenIcons.icon('add')} Add Experience</button>
+        <button type="button" class="add-entry-btn" id="btn-add-exp">${ReGenIcons.icon('add')} ${tx('addExperience')}</button>
       </div>
     `;
   }
@@ -54,52 +55,52 @@ const ExperienceSection = (() => {
       <div class="entry-card" id="exp-${id}">
         <div class="entry-card-header">
           <div class="entry-card-num">${entries.length + 1}</div>
-          <div class="entry-card-title">Experience Entry</div>
-          <button type="button" class="entry-delete-btn" aria-label="Remove experience" title="Remove experience">${ReGenIcons.icon('trash')}</button>
+          <div class="entry-card-title">${tx('experienceEntry')}</div>
+          <button type="button" class="entry-delete-btn" aria-label="${tx('removeExperience')}" title="${tx('removeExperience')}">${ReGenIcons.icon('trash')}</button>
         </div>
         <div class="form-section">
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Job Title <span class="req">*</span></label>
-              <input type="text" class="form-input exp-title" value="${esc(data.jobTitle)}" placeholder="e.g. Software Developer Intern" maxlength="140" autocomplete="organization-title" data-suggestions="job-titles" required>
+              <label class="form-label">${tx('jobTitle')} <span class="req">*</span></label>
+              <input type="text" class="form-input exp-title" value="${esc(data.jobTitle)}" placeholder="${tx('experienceJobExample')}" maxlength="140" autocomplete="organization-title" data-suggestions="job-titles" required>
             </div>
             <div class="form-group">
-              <label class="form-label">Company <span class="req">*</span></label>
-              <input type="text" class="form-input exp-company" value="${esc(data.company)}" placeholder="e.g. Petronas Digital Sdn Bhd" maxlength="180" autocomplete="organization" required>
+              <label class="form-label">${tx('company')} <span class="req">*</span></label>
+              <input type="text" class="form-input exp-company" value="${esc(data.company)}" placeholder="${tx('companyExample')}" maxlength="180" autocomplete="organization" required>
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Employment Type</label>
+              <label class="form-label">${tx('employmentType')}</label>
               <select class="form-select exp-type">${employmentTypeOptions(data.employmentType || '')}</select>
             </div>
             <div class="form-group">
-              <label class="form-label">Country</label>
+              <label class="form-label">${tx('country')}</label>
               <select class="form-select exp-country">${countryOptions(data.locationCountry || 'Malaysia')}</select>
             </div>
           </div>
           <div class="form-group form-group-full">
-            <label class="form-label">State / Location</label>
+            <label class="form-label">${tx('stateLocation')}</label>
             <select class="form-select exp-loc">${locationOptions(data.locationCountry || 'Malaysia', data.location || '')}</select>
-            <div class="form-hint">Location choices follow the selected country.</div>
+            <div class="form-hint">${tx('locationHint')}</div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Start Date <span class="req">*</span></label>
+              <label class="form-label">${tx('expStartDate')} <span class="req">*</span></label>
               <input type="month" class="form-input exp-start" value="${esc(data.startDate)}" required>
             </div>
             <div class="form-group">
-              <label class="form-label">End Date <span class="req">*</span></label>
+              <label class="form-label">${tx('expEndDate')} <span class="req">*</span></label>
               <input type="month" class="form-input exp-end" value="${isCurrent ? '' : esc(data.endDate)}" ${isCurrent ? 'disabled' : ''} required>
               <div class="check-row">
                 <input type="checkbox" class="exp-current" id="exp-curr-${id}" ${isCurrent ? 'checked' : ''}>
-                <label for="exp-curr-${id}">I currently work here</label>
+                <label for="exp-curr-${id}">${tx('workHere')}</label>
               </div>
             </div>
           </div>
           <div class="form-group form-group-full">
-            <label class="form-label" for="exp-points-${id}">Contributions</label>
-            <textarea id="exp-points-${id}" class="points-editor exp-bullet-input" data-preserve-spaces="true" rows="4" maxlength="16000" placeholder="e.g. Automated weekly reports and saved the team two hours">${esc(ReGenPoints.format(bullets))}</textarea><p class="points-hint">One contribution per line.</p>
+            <label class="form-label" for="exp-points-${id}">${tx('contributions')}</label>
+            <textarea id="exp-points-${id}" class="points-editor exp-bullet-input" data-preserve-spaces="true" rows="4" maxlength="16000" placeholder="${tx('experienceExample')}">${esc(ReGenPoints.format(bullets))}</textarea><p class="points-hint">${tx('onePerLine')}</p>
           </div>
         </div>
       </div>

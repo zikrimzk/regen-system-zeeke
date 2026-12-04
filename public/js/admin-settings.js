@@ -1,7 +1,7 @@
 /* Admin v3 phase A11: system settings, support attachments, mail settings, user sessions, security and recovery. */
 window.ReGenAdminSettings = context => {
   const {root, api, safe, formatDate, toast, sheet, openConfirmation} = context;
-  const {t, number, badge, el, busy, labelTables, table, empty, field, switchRow, readOnly} = window.ReGenAdminKit('set', context);
+  const {t, number, badge, el, busy, labelTables, table, empty, pager, field, switchRow, readOnly} = window.ReGenAdminKit('set', context);
   const save = async (form, url, method, body, done) => {
     const button = form.querySelector('[type=submit]');
     const error = form.querySelector('.k-error');
@@ -181,25 +181,112 @@ window.ReGenAdminSettings = context => {
   }
 
   /* ---------- Security ---------- */
+  const severity = {critical: 'danger', high: 'danger', warning: 'warning', medium: 'warning', low: 'info', info: 'info'};
+  const factOrder = ['request', 'object', 'type', 'source', 'sqlState', 'databaseCode', 'transportCode', 'context', 'reference'];
+  const canOpen = view => !!document.querySelector(`#k-nav [data-view="${view}"]:not([hidden])`);
+  function issueButtons(item, manage) {
+    const guide = item.guide, resolved = item.status === 'resolved', buttons = [];
+    const button = (action, label, tone = 'btn-secondary') => `<button type="button" class="btn ${tone} btn-sm" data-act="${action}" data-id="${Number(item.id)}">${safe(t(label))}</button>`;
+    const link = (view, label) => canOpen(view) ? `<a class="btn btn-secondary btn-sm" href="/admin/${view}" data-view-link="${view}">${safe(t(label))}</a>` : '';
+    for (const action of (resolved ? [] : guide?.actions || [])) {
+      if (action === 'check' && manage) buttons.push(button('check', 'checkAgain'));
+      if (action === 'testLive' && context.can('operations.manage')) buttons.push(button('testLive', 'testLive', 'btn-primary'));
+      if (action === 'restrict' && manage && item.networkHash && !item.networkBlocked) buttons.push(button('restrict', 'restrict', 'btn-danger'));
+      if (action === 'retryMail' && context.can('notifications.manage')) buttons.push(button('retryMail', 'retryFailed', 'btn-primary'));
+      if (action === 'sendMail' && context.can('notifications.manage')) buttons.push(button('sendMail', 'sendWaiting', 'btn-primary'));
+      if (action === 'deliverylog') buttons.push(link('deliverylog', 'openLog'));
+      if (action === 'health') buttons.push(link('health', 'openHealth'));
+      if (action === 'recovery') buttons.push(link('recovery', 'openRecovery'));
+      if (action === 'audit') buttons.push(link('audit', 'openAudit'));
+      if (action === 'email') buttons.push(link('email', 'openEmail'));
+    }
+    if (guide && Object.keys(guide.facts).length) buttons.push(button('copy', 'copyDetails'));
+    if (manage) {
+      buttons.push(button('note', 'addNote'));
+      if (!resolved) buttons.push(button('resolve', 'markResolved'));
+    }
+    return buttons.join('');
+  }
+  function issue(item, manage) {
+    const guide = item.guide, resolved = item.status === 'resolved';
+    const facts = guide ? factOrder.filter(key => guide.facts[key]).map(key => `<div><dt>${safe(t('fact_' + key))}</dt><dd>${safe(guide.facts[key])}</dd></div>`).join('') : '';
+    const seen = item.occurrences > 1 ? t('seenTimes', {count: number(item.occurrences), date: formatDate(item.first_seen)}) : formatDate(item.created_at);
+    return `<li class="k-issue">
+      <div class="k-issue-head"><h3>${safe(guide?.title || item.title)}</h3>
+        <div class="k-issue-badges">${badge(t('sev_' + item.severity), severity[item.severity] || 'neutral')}${badge(t('state_' + item.status), resolved ? 'success' : item.status === 'acknowledged' ? 'info' : 'warning')}${item.networkBlocked ? badge(t('networkBlocked'), 'info') : ''}</div></div>
+      <p class="k-muted">${safe(seen)}${item.occurrences > 1 ? ' · ' + safe(t('latest', {date: formatDate(item.created_at)})) : ''}</p>
+      <p>${safe(guide?.meaning || item.details)}</p>
+      ${guide && !resolved ? `<p class="k-issue-label">${safe(t('whatToDo'))}</p><ol>${guide.steps.map(step => `<li>${safe(step)}</li>`).join('')}</ol>` : ''}
+      ${item.resolution_note ? `<p class="k-muted">${safe(t('noteLine', {note: item.resolution_note}))}</p>` : ''}
+      ${facts ? `<details><summary>${safe(t('techDetails'))}</summary><dl class="k-facts">${facts}</dl></details>` : ''}
+      <div class="k-actions is-start">${issueButtons(item, manage)}</div></li>`;
+  }
+  const ISSUES_PER_PAGE = 5;
+  // Kept between refreshes, so acting on an issue does not send you back to the first page.
+  const issuePage = {open: 1, done: 1};
+  function issueList(kind, items, manage) {
+    const pages = Math.max(1, Math.ceil(items.length / ISSUES_PER_PAGE));
+    const page = issuePage[kind] = Math.min(Math.max(1, issuePage[kind]), pages);
+    return `<ul class="k-issues">${items.slice((page - 1) * ISSUES_PER_PAGE, page * ISSUES_PER_PAGE).map(i => issue(i, manage)).join('')}</ul>${pager(page, pages)}`;
+  }
+  const summaryIcons = {
+    issues: '<path d="M12 4 3 19h18Z"/><path d="M12 10v4M12 16.5h.01"/>',
+    events: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z"/><path d="m9 12 2 2 4-4"/>',
+    blocks: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  };
+  const summaryTile = (key, label, value, note, tone, target) => `<button type="button" class="k-sec-tile" data-tone="${tone}" data-jump="${target}">
+    <span class="k-sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${summaryIcons[key]}</svg></span>
+    <span class="k-sec-copy"><span class="k-sec-label">${safe(label)}</span><strong class="k-sec-value">${safe(number(value))}</strong><span class="k-sec-note">${safe(note)}</span></span></button>`;
+  function summary(data, open) {
+    const events = data.counts.reduce((sum, row) => sum + Number(row.count), 0);
+    const checkable = open.filter(i => i.guide?.actions.includes('check')).length;
+    const top = data.events.find(e => e.event_type === data.counts[0]?.event_type);
+    const ends = data.blocks.map(b => b.expires_at).sort()[0];
+    const issuesNote = open.length ? [t('sumRecheck', {count: number(checkable)}), t('sumPerson', {count: number(open.length - checkable)})].join(' · ') : t('sumClear');
+    return `<div class="k-sec-summary">
+      ${summaryTile('issues', t('openIssues'), open.length, issuesNote, open.length ? 'attention' : 'clear', 'k-sec-issues')}
+      ${summaryTile('events', t('events24h'), events, events ? (top ? t('sumTopEvent', {event: top.label}) : '') : t('sumNoEvents'), 'neutral', 'k-sec-events')}
+      ${summaryTile('blocks', t('activeBlocks'), data.blocks.length, ends ? t('sumNextEnd', {date: formatDate(ends)}) : t('sumNoBlocks'), 'neutral', 'k-sec-blocks')}
+    </div><p class="k-muted k-sec-scope">${safe(t('scopeNote'))}</p>`;
+  }
   async function security() {
     const data = await api('/api/admin/security');
     if (context.active() !== 'security') return;
     if (!data.success) return context.fail(data.message);
     const manage = context.can('security.manage');
-    const events = data.counts.reduce((sum, row) => sum + Number(row.count), 0);
-    const open = (data.incidents || []).filter(i => i.status !== 'resolved');
-    const sev = {critical: 'danger', high: 'danger', warning: 'warning', medium: 'warning', low: 'info', info: 'info'};
+    const incidents = data.incidents || [];
+    const lists = {open: incidents.filter(i => i.status !== 'resolved'), done: incidents.filter(i => i.status === 'resolved')};
+    const {open, done} = lists;
     root.innerHTML = `
-      <section class="card custom-card"><div class="card-body k-stack"><dl class="k-stats">
-        <div class="k-stat"><dt>${safe(t('events24h'))}</dt><dd>${safe(number(events))}</dd></div>
-        <div class="k-stat"><dt>${safe(t('openIssues'))}</dt><dd>${safe(number(open.length))}</dd></div>
-        <div class="k-stat"><dt>${safe(t('activeBlocks'))}</dt><dd>${safe(number(data.blocks.length))}</dd></div></dl>
-        <p class="k-muted mb-0">${safe(t('scopeNote'))}</p></div></section>
-      ${card(t('issues'), (data.incidents || []).length ? table([t('issue'), t('severity'), t('state'), t('opened'), ''], data.incidents.map(i => `<tr><td><strong>${safe(i.title)}</strong><p class="k-muted mb-0">${safe(i.details)}</p></td><td>${badge(t('sev_' + i.severity), sev[i.severity] || 'neutral')}</td><td>${badge(t('state_' + i.status), i.status === 'resolved' ? 'success' : i.status === 'acknowledged' ? 'info' : 'warning')}</td><td>${safe(formatDate(i.created_at))}</td><td class="k-cell-actions">${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-incident="${Number(i.id)}">${safe(t('followUp'))}</button>` : ''}</td></tr>`)) : empty(t('noIssues')))}
-      ${card(t('blocks'), data.blocks.length ? table([t('network'), t('reason'), t('expires'), ''], data.blocks.map(b => `<tr><td>${safe(b.label)}</td><td>${safe(b.reason)}</td><td>${safe(formatDate(b.expires_at))}</td><td class="k-cell-actions">${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-unblock="${safe(b.identity_hash)}">${safe(t('removeBlock'))}</button>` : ''}</td></tr>`)) : empty(t('noBlocks'), t('blocksHelp')))}
-      ${card(t('events'), data.events.length ? table([t('time'), t('event'), t('actor'), t('network'), ''], data.events.map(e => `<tr><td>${safe(formatDate(e.created_at))}</td><td>${safe(e.label || e.event_type)}<p class="k-muted mb-0"><code class="k-code">${safe(e.event_type)}</code></p></td><td>${safe(t('actor_' + e.actor_type, {}) === 'actor_' + e.actor_type ? e.actor_type : t('actor_' + e.actor_type))}${e.actor_id ? ' #' + Number(e.actor_id) : ''}</td><td><code class="k-code">${safe(String(e.ip_hash).slice(0, 12))}</code><p class="k-muted mb-0">${safe(e.user_agent)}</p></td><td class="k-cell-actions">${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-block="${safe(e.ip_hash)}">${safe(t('restrict'))}</button>` : ''}</td></tr>`)) : empty(t('noEvents')))}`;
+      ${summary(data, open)}
+      ${card(t('issues'), `${open.length ? `<div data-issue-list="open">${issueList('open', open, manage)}</div>` : empty(t('noIssues'))}
+        ${done.length ? `<details class="k-issues-done"><summary>${safe(t('resolvedIssues', {count: number(done.length)}))}</summary><div data-issue-list="done">${issueList('done', done, manage)}</div></details>` : ''}`,
+        {id: 'k-sec-issues', actions: manage && open.some(i => i.guide?.actions.includes('check')) ? `<button type="button" class="btn btn-secondary btn-sm k-check-all" data-check-all>${safe(t('checkAll'))}</button>` : ''})}
+      ${card(t('blocks'), data.blocks.length ? table([t('network'), t('reason'), t('expires'), ''], data.blocks.map(b => `<tr><td>${safe(b.label)}</td><td>${safe(b.reason)}</td><td>${safe(formatDate(b.expires_at))}</td><td class="k-cell-actions">${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-unblock="${safe(b.identity_hash)}">${safe(t('removeBlock'))}</button>` : ''}</td></tr>`)) : empty(t('noBlocks'), t('blocksHelp')), {id: 'k-sec-blocks'})}
+      ${card(t('events'), data.events.length ? table([t('time'), t('event'), t('actor'), t('network'), ''], data.events.map(e => `<tr><td>${safe(formatDate(e.created_at))}</td><td>${safe(e.label || e.event_type)}<p class="k-muted mb-0"><code class="k-code">${safe(e.event_type)}</code></p></td><td>${safe(t('actor_' + e.actor_type, {}) === 'actor_' + e.actor_type ? e.actor_type : t('actor_' + e.actor_type))}${e.actor_id ? ' #' + Number(e.actor_id) : ''}</td><td><code class="k-code">${safe(String(e.ip_hash).slice(0, 12))}</code><p class="k-muted mb-0">${safe(e.user_agent)}</p></td><td class="k-cell-actions">${manage ? `<button type="button" class="btn btn-secondary btn-sm" data-block="${safe(e.ip_hash)}">${safe(t('restrict'))}</button>` : ''}</td></tr>`)) : empty(t('noEvents')), {id: 'k-sec-events'})}`;
     labelTables();
-    root.querySelectorAll('[data-incident]').forEach(button => button.onclick = () => followUp(data.incidents.find(i => Number(i.id) === Number(button.dataset.incident))));
+    root.querySelector('[data-check-all]')?.addEventListener('click', event => checkAll(event.currentTarget));
+    root.querySelectorAll('[data-jump]').forEach(tile => tile.onclick = () => {
+      const heading = document.getElementById(tile.dataset.jump);
+      if (!heading) return;
+      heading.tabIndex = -1; heading.focus({preventScroll: true});
+      heading.closest('section').scrollIntoView({block: 'start'});
+    });
+    root.querySelectorAll('[data-issue-list]').forEach(box => box.onclick = event => {
+      const kind = box.dataset.issueList;
+      const turn = event.target.closest('[data-page]');
+      if (turn) {
+        issuePage[kind] = Number(turn.dataset.page);
+        box.innerHTML = issueList(kind, lists[kind], manage);
+        const first = box.querySelector('h3'); first.tabIndex = -1; first.focus({preventScroll: true});
+        box.scrollIntoView({block: 'start'});
+        return;
+      }
+      const button = event.target.closest('[data-act]');
+      if (button) return act(button, incidents.find(i => Number(i.id) === Number(button.dataset.id)));
+      const link = event.target.closest('[data-view-link]');
+      if (link && !(event.button || event.metaKey || event.ctrlKey)) { event.preventDefault(); context.show(link.dataset.viewLink, true); }
+    });
     root.querySelectorAll('[data-unblock]').forEach(button => button.onclick = () => openConfirmation({
       title: t('removeBlockTitle'), message: t('removeBlockText'), submitLabel: t('removeBlock'), type: 'standard',
       onConfirm: async () => { const result = await api('/api/admin/security/blocks/' + encodeURIComponent(button.dataset.unblock), {method: 'DELETE', body: '{}'}); if (!result.success) throw new Error(result.message); toast(t('blockRemoved')); security(); },
@@ -207,11 +294,71 @@ window.ReGenAdminSettings = context => {
     root.querySelectorAll('[data-block]').forEach(button => button.onclick = () => restrict(button.dataset.block));
     context.stamp();
   }
+  async function testLive(button, base) {
+    busy(button, true, t('testing'));
+    const result = await api('/api/admin/monitoring/realtime-test', {method: 'POST', body: '{}'});
+    busy(button, false);
+    if (result.cancelled) return;
+    if (result.ok) {
+      // A passing test clears the condition, so the issue can be closed in the same step.
+      if (context.can('security.manage')) await api(base + '/check', {method: 'POST', body: '{}'});
+      toast(t('testPassed'), result.message, 'success', 9000);
+      return security();
+    }
+    const item = button.closest('.k-issue');
+    const note = item.querySelector('[data-live-result]') || item.appendChild(el('<p class="k-callout is-warning" role="status" data-live-result></p>'));
+    note.textContent = result.message || t('notSaved');
+  }
+  async function checkAll(button) {
+    busy(button, true, t('checking'));
+    const result = await api('/api/admin/security/incidents/check', {method: 'POST', body: '{}'});
+    busy(button, false);
+    if (result.cancelled) return;
+    if (!result.success) return toast(t('notSaved'), result.message, 'error');
+    toast(t('checkAllFinished'), t('checkAllDone', {cleared: number(result.cleared), still: number(result.still), manual: number(result.manual)}), result.still || result.manual ? 'warning' : 'success', 10000);
+    await security();
+    root.querySelector('[data-check-all]')?.focus({preventScroll: true});
+  }
+  async function act(button, item) {
+    const send = async (url, method, body) => {
+      const result = await api(url, {method, body: JSON.stringify(body)});
+      if (!result.success && !result.cancelled) throw new Error(result.message || t('notSaved'));
+      return result;
+    };
+    const confirmThen = (key, label, url, body, done) => openConfirmation({
+      title: t(key + 'Title'), message: t(key + 'Text'), submitLabel: t(label), type: 'standard',
+      onConfirm: async () => { const result = await send(url, 'POST', body); if (result.cancelled) return; toast(done(result)); security(); },
+    });
+    const base = '/api/admin/security/incidents/' + Number(item.id);
+    if (button.dataset.act === 'note') return followUp(item);
+    if (button.dataset.act === 'restrict') return restrict(item.networkHash);
+    if (button.dataset.act === 'retryMail') return confirmThen('retryFailed', 'retryFailed', '/api/admin/notifications/retry', {all: true}, r => t('retryQueuedCount', {count: number(r.queued)}));
+    if (button.dataset.act === 'sendMail') return confirmThen('sendWaiting', 'sendWaiting', '/api/admin/notifications/run', {}, r => r.busy ? t('sendBusy') : t('sendDone', {accepted: number(r.accepted || 0), failed: number(r.failed || 0)}));
+    if (button.dataset.act === 'resolve') return openConfirmation({
+      title: t('resolveTitle'), message: t('resolveText'), submitLabel: t('markResolved'), type: 'standard',
+      onConfirm: async () => { await send(base, 'PATCH', {status: 'resolved', note: t('resolvedNote'), includeRepeats: true}); toast(t('followUpSaved')); security(); },
+    });
+    if (button.dataset.act === 'copy') {
+      const text = [item.guide.title, ...factOrder.filter(key => item.guide.facts[key]).map(key => t('fact_' + key) + ': ' + item.guide.facts[key])].join('\n');
+      try { await navigator.clipboard.writeText(text); toast(t('copied')); }
+      catch { toast(t('copyFailed'), text, 'warning', 10000); }
+      return;
+    }
+    if (button.dataset.act === 'testLive') return testLive(button, base);
+    busy(button, true, t('checking'));
+    const result = await api(base + '/check', {method: 'POST', body: '{}'});
+    busy(button, false);
+    if (result.cancelled) return;
+    if (!result.success) return toast(t('notSaved'), result.message, 'error');
+    if (!result.cleared) return toast(t('checkStill'), t('checkStillHelp'), 'warning', 7000);
+    toast(t('checkCleared')); security();
+  }
   function followUp(item) {
     const form = el(`<form class="k-stack" novalidate>
-      <div class="k-callout is-info is-page"><p><strong>${safe(item.title)}</strong></p><p>${safe(item.details)}</p></div>
+      <div class="k-callout is-info is-page"><p><strong>${safe(item.guide?.title || item.title)}</strong></p></div>
       <fieldset class="k-stack"><legend class="form-label">${safe(t('state'))}</legend>${['acknowledged', 'resolved'].map(v => `<label class="form-check k-check"><input class="form-check-input" type="radio" name="status" value="${v}"${(item.status === v || (v === 'acknowledged' && item.status !== 'resolved')) ? ' checked' : ''}> <span>${safe(t('state_' + v))}</span></label>`).join('')}</fieldset>
       ${field('k-i-note', t('checkedNote'), `<textarea class="form-control" id="k-i-note" name="note" rows="5" minlength="10" maxlength="1000" required>${safe(item.resolution_note || '')}</textarea>`)}
+      ${item.occurrences > 1 ? `<label class="form-check k-check"><input class="form-check-input" type="checkbox" name="repeats" checked> <span>${safe(t('includeRepeats'))}</span></label>` : ''}
       <p class="k-error" role="alert"></p>
       <div class="k-actions k-sticky-actions"><button type="button" class="btn btn-secondary" data-cancel>${safe(t('cancel'))}</button><button class="btn btn-primary" type="submit">${safe(t('saveFollowUp'))}</button></div></form>`);
     const view = sheet(t('followUpTitle', {id: item.id}), form);
@@ -219,7 +366,7 @@ window.ReGenAdminSettings = context => {
     form.onsubmit = async event => {
       event.preventDefault();
       if (!form.reportValidity()) return;
-      if (await save(form, '/api/admin/security/incidents/' + Number(item.id), 'PATCH', {status: form.status.value, note: form.note.value}, t('followUpSaved'))) { view.close(); security(); }
+      if (await save(form, '/api/admin/security/incidents/' + Number(item.id), 'PATCH', {status: form.elements.status.value, note: form.elements.note.value, includeRepeats: !!form.elements.repeats?.checked}, t('followUpSaved'))) { view.close(); security(); }
     };
   }
   function restrict(hash) {

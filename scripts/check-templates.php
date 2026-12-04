@@ -28,7 +28,14 @@ foreach ($templates as $template) {
  $check(preg_match('/\.cv-header\{[^}]*position\s*:/',$html)!==1,'Positioning the identity block can scramble PDF extraction order.');
  $check(is_file($root.'/public/samples/'.$template['id'].'.pdf'),'Missing real PDF sample.');
  $check($template['photo'] === str_contains($html,'class="cv-photo"'), 'Sample portrait must follow template policy: '.$template['id']);
- $styles[]=hash('sha256',ReGen\TemplateCatalog::css($template['id']));
+ $css=ReGen\TemplateCatalog::css($template['id']);
+ $styles[]=hash('sha256',$css);
+ preg_match_all('/\.sec-hdr\{[^}]*?font-size:([0-9.]+)pt/',$css,$headings);
+ $check(min(array_map('floatval',$headings[1]))>=11,'Section headings must be at least 11pt: '.$template['id']);
+ preg_match_all('/\.cv-name[^{}]*\{[^}]*?font-size:([0-9.]+)pt/',$css,$names);
+ $check(max(array_map('floatval',$names[1]))<=30,'Names must stay at 30pt or less: '.$template['id']);
+ $check($template['photo']||preg_match('/\.(?:cv-header|sec-hdr)\{[^}]*background:/',$css)!==1,'Text-only designs keep dark text on white: '.$template['id']);
+ $check(!str_contains($css,'.cv-skill-row{display:inline}'),'Each skill category needs its own line: '.$template['id']);
 }
 $check(count(array_unique($styles))===count($templates),'Every design needs its own typography treatment.');
 $default=ReGen\Sanitizer::appearance([]);

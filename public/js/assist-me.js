@@ -1,4 +1,5 @@
 window.ReGenAssist = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('assist.'+key,fallback)||fallback);
   const supported = new Set(['summary', 'experience', 'projects', 'extracurricular', 'skills', 'achievements', 'certifications', 'additional']);
   const drafts = new Map();
   const fieldValue = (node, selector) => node.querySelector(selector)?.value?.trim() || '';
@@ -7,28 +8,28 @@ window.ReGenAssist = (() => {
     const add = (element, label, format, metadata = {}, key = section) => {
       if (element) result.push({ element, label, format, metadata, key });
     };
-    if (section === 'summary') add(root.querySelector('#s-summary'), 'Summary or objective', 'paragraph');
+    if (section === 'summary') add(root.querySelector('#s-summary'), tx("summaryObjective","Summary or objective"), 'paragraph');
     if (section === 'experience') root.querySelectorAll('#exp-list .entry-card').forEach((card, i) => {
       const role = fieldValue(card, '.exp-title'), company = fieldValue(card, '.exp-company');
-      add(card.querySelector('.exp-bullet-input'), `${i + 1}. ${role || 'Work experience'}${company ? ` · ${company}` : ''}`, 'bullets', { role, company });
+      add(card.querySelector('.exp-bullet-input'), `${i + 1}. ${role || tx("workExperience","Work experience")}${company ? ` · ${company}` : ''}`, 'bullets', { role, company });
     });
     if (section === 'projects') root.querySelectorAll('#proj-list .entry-card').forEach((card, i) => {
-      const title = fieldValue(card, '.proj-title'), name = `${i + 1}. ${title || 'Project'}`;
-      add(card.querySelector('.proj-bullet-input'), `${name} · Contributions`, 'bullets', { title });
+      const title = fieldValue(card, '.proj-title'), name = `${i + 1}. ${title || tx("project","Project")}`;
+      add(card.querySelector('.proj-bullet-input'), tx("contributions","{name} · Contributions",{name}), 'bullets', { title });
     });
     if (section === 'extracurricular') root.querySelectorAll('#extra-list .entry-card').forEach((card, i) => {
       const role = fieldValue(card, '.extra-role'), company = fieldValue(card, '.extra-org');
-      add(card.querySelector('.extra-bullet-input'), `${i + 1}. ${company || role || 'Activity'}`, 'bullets', { role, company });
+      add(card.querySelector('.extra-bullet-input'), `${i + 1}. ${company || role || tx("activity","Activity")}`, 'bullets', { role, company });
     });
     if (section === 'skills') {
-      [['#sk-tech', 'Technical skills'], ['#sk-soft', 'Software and tools'], ['#sk-inter', 'Interpersonal skills'], ['#sk-lang', 'Languages']].forEach(([selector, category]) => add(root.querySelector(selector), category, 'skills', { category }));
+      [['#sk-tech', 'Technical skills', tx("technical","Technical skills")], ['#sk-soft', 'Software and tools', tx("software","Software and tools")], ['#sk-inter', 'Interpersonal skills', tx("interpersonal","Interpersonal skills")], ['#sk-lang', 'Languages', tx("languages","Languages")]].forEach(([selector, category, shown]) => add(root.querySelector(selector), shown, 'skills', { category }));
       root.querySelectorAll('.custom-skill-category').forEach(card => {
         const category = fieldValue(card, '.custom-skill-label');
         if (category) add(card.querySelector('.custom-skill-value'), category, 'skills', { category });
       });
     }
-    if (section === 'achievements') add(root.querySelector('.ach-input'), 'Achievements', 'items');
-    if (section === 'certifications') add(root.querySelector('.cert-input'), 'Certifications', 'items');
+    if (section === 'achievements') add(root.querySelector('.ach-input'), tx("achievements","Achievements"), 'items');
+    if (section === 'certifications') add(root.querySelector('.cert-input'), tx("certifications","Certifications"), 'items');
     if (section === 'additional') root.querySelectorAll('#additional-list .entry-card').forEach((card, i) => {
       const kind = fieldValue(card, '.additional-kind'), title = fieldValue(card, '.additional-title');
       add(card.querySelector('.additional-items'), `${i + 1}. ${title || kind}`, 'items', { kind, title }, `additional_${kind}`);
@@ -51,21 +52,21 @@ window.ReGenAssist = (() => {
     dialog.dataset.validationScope = 'assist';
     dialog.setAttribute('aria-labelledby', `assist-title-${section}`);
     dialog.setAttribute('aria-describedby', `assist-intro-${section}`);
-    dialog.innerHTML = `<header class="assist-dialog-head"><div><span class="assist-eyebrow">${ReGenIcons.icon('writing')} Assist me</span><h2 class="assist-dialog-title" id="assist-title-${section}" tabindex="-1">Draft this section</h2></div><button type="button" class="btn btn-ghost btn-icon assist-close" aria-label="Close Assist me">${ReGenIcons.icon('close')}</button></header>
+    dialog.innerHTML = `<header class="assist-dialog-head"><div><span class="assist-eyebrow">${ReGenIcons.icon('writing')} Assist me</span><h2 class="assist-dialog-title" id="assist-title-${section}" tabindex="-1">${tx("title","Draft this section")}</h2></div><button type="button" class="btn btn-ghost btn-icon assist-close" aria-label="${tx("close","Close Assist me")}">${ReGenIcons.icon('close')}</button></header>
       <form class="assist-form" novalidate>
         <div class="assist-dialog-scroll">
-          <p class="assist-intro" id="assist-intro-${section}">Write short notes in any language. Your draft will be in English.</p>
+          <p class="assist-intro" id="assist-intro-${section}">${tx("intro","Write short notes in any language. Your draft will be in English.")}</p>
           <div class="assist-inputs">
-            <div class="assist-target-group"><label class="form-label" for="assist-target-${section}">Which part would you like help with?</label><select class="form-select assist-target" id="assist-target-${section}"></select></div>
-            <p class="assist-context"></p><p class="assist-empty" hidden>Add an entry in this section first, then open Assist me again.</p>
+            <div class="assist-target-group"><label class="form-label" for="assist-target-${section}">${tx("which","Which part would you like help with?")}</label><select class="form-select assist-target" id="assist-target-${section}"></select></div>
+            <p class="assist-context"></p><p class="assist-empty" hidden>${tx("emptyEntry","Add an entry in this section first, then open Assist me again.")}</p>
             <div class="assist-questions"></div>
-            <details class="assist-more"><summary>Add more detail <span>(optional)</span></summary><div class="assist-more-questions"></div></details>
-            <label class="assist-placement form-label">When you use the draft<select class="form-select"><option value="append">Add it to my current text</option><option value="replace">Replace my current text</option></select></label>
+            <details class="assist-more"><summary>${tx("moreDetail","Add more detail")} <span>${tx("optional","(optional)")}</span></summary><div class="assist-more-questions"></div></details>
+            <label class="assist-placement form-label">${tx("placement","When you use the draft")}<select class="form-select"><option value="append">${tx("append","Add it to my current text")}</option><option value="replace">${tx("replace","Replace my current text")}</option></select></label>
           </div>
           <p class="assist-status" role="status" aria-live="polite"></p>
-          <section class="assist-result" hidden aria-label="Review your draft"><div class="assist-result-title">${ReGenIcons.icon('check')}<h3>Your draft is ready</h3></div><div class="assist-draft"></div><p class="assist-review-note">Check that the details are right before adding this to your resume.</p></section>
+          <section class="assist-result" hidden aria-label="${tx("review","Review your draft")}"><div class="assist-result-title">${ReGenIcons.icon('check')}<h3>${tx("ready","Your draft is ready")}</h3></div><div class="assist-draft"></div><p class="assist-review-note">${tx("checkDraft","Check that the details are right before adding this to your resume.")}</p></section>
         </div>
-        <footer class="assist-dialog-footer"><p class="assist-price"></p><div class="assist-actions"><button type="button" class="btn btn-ghost assist-dismiss">Back to editor</button><button type="button" class="btn btn-secondary assist-back" hidden>Edit answers</button><button type="submit" class="btn btn-primary assist-generate" disabled>${ReGenIcons.icon('writing')}<span>Generate draft</span></button><button type="button" class="btn btn-primary assist-apply" hidden>Use this draft ${ReGenIcons.icon('arrowRight')}</button></div></footer>
+        <footer class="assist-dialog-footer"><p class="assist-price"></p><div class="assist-actions"><button type="button" class="btn btn-ghost assist-dismiss">${tx("back","Back to editor")}</button><button type="button" class="btn btn-secondary assist-back" hidden>${tx("editAnswers","Edit answers")}</button><button type="submit" class="btn btn-primary assist-generate" disabled>${ReGenIcons.icon('writing')}<span>${tx("generate","Generate draft")}</span></button><button type="button" class="btn btn-primary assist-apply" hidden>${tx("useDraft","Use this draft")} ${ReGenIcons.icon('arrowRight')}</button></div></footer>
       </form>`;
     document.body.append(dialog);
     let options = [], status = null, busy = false, pending = null, questionKey = '', disposed = false, reviewing = false;
@@ -91,13 +92,13 @@ window.ReGenAssist = (() => {
       const cost = getCost(), remaining = Number(status?.quota?.remaining ?? 0);
       generate.disabled = busy || !status?.enabled || !options.length || remaining < cost;
       generate.dataset.loading=String(busy);
-      if(busy)generate.querySelector('span').textContent='Writing draft…';
-      else window.ReGenTokens?.bind(generate,'ai_assist','Generate draft');
+      if(busy)generate.querySelector('span').textContent=tx("writingDraft","Writing draft…");
+      else window.ReGenTokens?.bind(generate,'ai_assist',tx("generate","Generate draft"));
       window.ReGenTokens?.setAiCosts({assist:cost});
       const price = dialog.querySelector('.assist-price');
-      price.textContent = reviewing ? '' : status?.loaded && cost>0 ? `${remaining.toLocaleString()} Coin available` : '';
-      if (!busy && !reviewing && status?.loaded && !status.enabled) tell('AI is unavailable right now. You can keep writing your resume yourself.');
-      else if (!busy && !reviewing && status?.enabled && remaining < cost) tell(`You have ${remaining} Coin. This draft needs ${cost}. You can still write your resume yourself.`);
+      price.textContent = reviewing ? '' : status?.loaded && cost>0 ? tx("coinAvailable","{count} Coin available",{count:remaining.toLocaleString()}) : '';
+      if (!busy && !reviewing && status?.loaded && !status.enabled) tell(tx("unavailable","AI is unavailable right now. You can keep writing your resume yourself."));
+      else if (!busy && !reviewing && status?.enabled && remaining < cost) tell(tx("notEnough","You have {balance} Coin. This draft needs {cost}. You can still write your resume yourself.",{balance:remaining,cost}));
       const unavailable = status?.loaded && !status.enabled && !busy && !pending;
       if (opener.disabled !== Boolean(unavailable)) opener.disabled = Boolean(unavailable);
       const note = launcher.querySelector('.assist-launcher-note');
@@ -125,9 +126,9 @@ window.ReGenAssist = (() => {
         label.textContent = question.label;
         const input = document.createElement('textarea'); input.className = 'form-textarea assist-question'; input.id = label.htmlFor; input.name = question.id; input.rows = 3; input.maxLength = 2000; input.required = question.required;
         input.value = drafts.get(questionKey)?.[question.id] || '';
-        if (!drafts.has(questionKey) && i === 0 && target.metadata.role) input.value = [target.metadata.role, target.metadata.company].filter(Boolean).join(' at ');
+        if (!drafts.has(questionKey) && i === 0 && target.metadata.role) input.value = [target.metadata.role, target.metadata.company].filter(Boolean).join(tx("at"," at "));
         if (!drafts.has(questionKey) && i === 0 && section === 'projects') input.value = target.metadata.title || '';
-        const hint = document.createElement('p'); hint.className = 'assist-example'; hint.id = `${input.id}-hint`; hint.textContent = question.example || 'A few words in your own language are fine.';
+        const hint = document.createElement('p'); hint.className = 'assist-example'; hint.id = `${input.id}-hint`; hint.textContent = question.example || tx("ownWords","A few words in your own language are fine.");
         input.setAttribute('aria-describedby', hint.id);
         input.addEventListener('input', () => { input.setCustomValidity(''); input.removeAttribute('aria-invalid'); window.ZeekeForm?.resizeTextarea(input); remember(); });
         group.append(label, input, hint); (i < 2 ? questions : more).append(group);
@@ -135,7 +136,7 @@ window.ReGenAssist = (() => {
       dialog.querySelector('.assist-more').hidden = !definition;
       dialog.querySelector('.assist-more').open = [...more.querySelectorAll('textarea')].some(input => input.value.trim());
       dialog.querySelector('.assist-target-group').hidden = options.length < 2;
-      dialog.querySelector('.assist-context').textContent = target ? `Writing for: ${target.label}` : '';
+      dialog.querySelector('.assist-context').textContent = target ? tx("writingFor","Writing for: {name}",{name:target.label}) : '';
       dialog.querySelector('.assist-placement').hidden = !target || target.format === 'paragraph';
       dialog.querySelector('.assist-empty').hidden = !!target;
       const saved = completed.get(questionKey);
@@ -145,7 +146,7 @@ window.ReGenAssist = (() => {
       card.setAttribute('aria-busy', String(busy));
       dialog.setAttribute('aria-busy', String(busy));
       dialog.querySelectorAll('.assist-inputs textarea,.assist-inputs select').forEach(input => { input.disabled = busy; });
-      if (busy) tell('Writing from your notes… Your draft will appear here when it is ready.');
+      if (busy) tell(tx("writingNotes","Writing from your notes… Your draft will appear here when it is ready."));
       update();
     }
     function refreshTargets() {
@@ -178,7 +179,7 @@ window.ReGenAssist = (() => {
       dialog.querySelectorAll('.assist-inputs textarea,.assist-inputs select').forEach(input => { input.disabled = false; });
       const saved = completed.get(questionKey), target = options[Number(selector.value)];
       if (saved && target) { pending = { ...saved, target }; renderDraft(); }
-      else { tell(event.detail.message || 'We couldn’t create a draft. Your answers are still here to try again.', true); update(); }
+      else { tell(event.detail.message || tx("failed","We couldn’t create a draft. Your answers are still here to try again."), true); update(); }
     };
     window.addEventListener('regen:assist-result', onResult);
     document.addEventListener('regen:section-ready', () => {
@@ -189,21 +190,21 @@ window.ReGenAssist = (() => {
       if (busy || card.getAttribute('aria-busy') === 'true') return;
       refreshTargets();
       const target = options[Number(selector.value)];
-      if (!target || !target.element.isConnected) return tell('Add or choose an entry first.', true);
+      if (!target || !target.element.isConnected) return tell(tx("chooseEntry","Add or choose an entry first."), true);
       const inputs = [...dialog.querySelectorAll('.assist-question')];
       const invalid = inputs.find(input => input.required && input.value.trim().length < 3);
-      if (invalid) { invalid.setCustomValidity('Add a few words here so we know what to write about.'); invalid.setAttribute('aria-invalid', 'true'); invalid.reportValidity(); return; }
+      if (invalid) { invalid.setCustomValidity(tx("needWords","Add a few words here so we know what to write about.")); invalid.setAttribute('aria-invalid', 'true'); invalid.reportValidity(); return; }
       const answers = Object.fromEntries(inputs.map(input => [input.name, input.value.trim()]));
-      if (Object.values(answers).join(' ').length < 30) { tell('Tell us a little more in your first two answers. Short sentences are fine.', true); return; }
+      if (Object.values(answers).join(' ').length < 30) { tell(tx("tellMore","Tell us a little more in your first two answers. Short sentences are fine."), true); return; }
       const before = target.element.value, mode = target.format === 'paragraph' ? 'replace' : placement.value;
       const requestKey = questionKey;
       busy = true; inFlight.add(requestKey); completed.delete(requestKey); pending = null; card.setAttribute('aria-busy', 'true'); dialog.setAttribute('aria-busy', 'true');
       dialog.querySelectorAll('.assist-inputs textarea,.assist-inputs select').forEach(input => { input.disabled = true; });
       card.querySelectorAll('.ai-section-request,.ai-regenerate').forEach(input => { input.disabled = true; });
-      tell('Writing from your notes… You can close this window and come back to your draft.'); update();
+      tell(tx("writingClose","Writing from your notes… You can close this window and come back to your draft.")); update();
       let response;
       try { response = await Api.assistResumeSection({ section: target.key, answers, target: { ...target.metadata, format: target.format }, expectedCost: getCost() }); }
-      catch { response = { success: false, message: 'We couldn’t complete the request. Check your connection and Coin balance before trying again.' }; }
+      catch { response = { success: false, message: tx("requestFailed","We couldn’t complete the request. Check your connection and Coin balance before trying again.") }; }
       busy = false; card.setAttribute('aria-busy', 'false'); dialog.setAttribute('aria-busy', 'false');
       dialog.querySelectorAll('.assist-inputs textarea,.assist-inputs select').forEach(input => { input.disabled = false; });
       inFlight.delete(requestKey);
@@ -215,14 +216,14 @@ window.ReGenAssist = (() => {
     dialog.querySelector('.assist-apply').addEventListener('click', () => {
       if (!pending) return;
       const { target, before, mode, lines } = pending;
-      if (!target.element.isConnected || target.element.value !== before) return tell('Your text changed after this draft was generated. You can copy wording from this draft, or edit your answers and generate a new one.', true);
+      if (!target.element.isConnected || target.element.value !== before) return tell(tx("changed","Your text changed after this draft was generated. You can copy wording from this draft, or edit your answers and generate a new one."), true);
       const drafted = target.format === 'skills' ? lines.join(', ') : target.format === 'bullets' ? ReGenPoints.format(lines) : lines.join('\n');
       const next = mode === 'append' && before.trim() ? before.trimEnd() + (target.format === 'skills' ? ', ' : '\n') + drafted : drafted;
-      if (target.element.maxLength > 0 && next.length > target.element.maxLength) return tell('This would exceed the field’s text limit. Edit your answers and choose Replace my current text, or shorten the current text first.', true);
+      if (target.element.maxLength > 0 && next.length > target.element.maxLength) return tell(tx("tooLong","This would exceed the field’s text limit. Edit your answers and choose Replace my current text, or shorten the current text first."), true);
       target.element.value = next;
       target.element.dispatchEvent(new Event('input', { bubbles: true })); target.element.dispatchEvent(new Event('change', { bubbles: true }));
       completed.delete(questionKey); pending = null; close(); showReview(false);
-      App.showToast('Draft added. Review it before continuing.', 'success');
+      App.showToast(tx("added","Draft added. Review it before continuing."), 'success');
       (target.element.closest('.skill-input-wrap')?.querySelector('.skill-entry') || target.element).focus();
     });
     update();

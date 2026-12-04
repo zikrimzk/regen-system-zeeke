@@ -107,6 +107,7 @@ async function maintenanceReturn(pathname, hash, returnTo) {
   const element = {};
   const document = new EventTarget();
   document.body = {dataset:{returnTo}};
+  document.documentElement = {lang:'en'};
   document.hidden = true;
   document.getElementById = document.querySelector = () => element;
   vm.runInNewContext(maintenanceCode, {

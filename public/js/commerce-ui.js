@@ -1,4 +1,5 @@
 window.ReGenCommerce=(()=>{
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('commerce.'+key,fallback)||fallback);
   const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const locale = () => window.ReGenText?.locale || 'en-MY';
   const storeText = (key, fallback) => window.ReGenText?.get('store.' + key, fallback) ?? fallback;
@@ -68,33 +69,33 @@ window.ReGenCommerce=(()=>{
     const benefits = compact ? benefitList(features.slice(0,3)) + `<details class="store-benefits-more">
       <summary>${safe(storeText('moreBenefits', '{count} more benefits').replace('{count}', number(features.length - 3)))}</summary>
       ${benefitList(features.slice(3))}</details>` : benefitList(features);
-    const states={claimed:'Claimed',upcoming:'Opens '+date(claim.startsAt),ended:'Claim period ended',full:'Fully claimed',unavailable:'Claims paused',disabled:'Claims paused'};
+    const states={claimed:tx("claimed","Claimed"),upcoming:tx("opens","Opens {date}",{date:date(claim.startsAt)}),ended:tx("claimEnded","Claim period ended"),full:tx("fullyClaimed","Fully claimed"),unavailable:tx("claimsPaused","Claims paused"),disabled:tx("claimsPaused","Claims paused")};
     const detail=options?.detail===true;
     const purchased=!publicView&&item.has_purchase;
-    const ownedLabel=!publicView&&item.active_grant?'Active package':purchased?'Purchased':'';
-    const owned=ownedLabel?`<span class="token-package-owned"><span aria-hidden="true">✓</span> ${ownedLabel}</span>`:'';
-    const cta=safe(purchased?'Buy again':item.offer_cta||text('view', 'View package'));
+    const ownedLabel=!publicView&&item.active_grant?tx("activePackage","Active package"):purchased?tx("purchased","Purchased"):'';
+    const owned=ownedLabel?`<span class="token-package-owned"><span aria-hidden="true">✓</span> ${safe(ownedLabel)}</span>`:'';
+    const cta=safe(purchased?tx("buyAgain","Buy again"):item.offer_cta||text('view', 'View package'));
     const payAction = options.checkoutAvailable && Number(item.display_price_minor) >= 30
       ? `<button class="btn btn-primary" type="button" data-start-checkout>${safe(storeText('checkout', 'Continue to payment'))}</button>`
       : `<p class="token-checkout-state">${safe(storeText('checkoutUnavailable', 'Checkout is currently unavailable.'))}</p>`;
     const featured = options.catalog && item.highlighted && item.card_layout !== 'row';
     const publicAction = (label, primary) => `<a class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" href="/store" aria-label="${safe(label)} · ${safe(item.name)}">${safe(label)}</a>`;
-    const action=isClaim?(claim.state==='available'?(publicView?publicAction('Claim free package',true):`<button class="btn btn-primary" type="button" data-claim-package="${Number(item.id)}" data-package-version="${Number(item.version)}">${safe(options.claimLabel||'Claim free package')}</button>`):`<button class="btn btn-secondary" type="button" disabled>${safe(states[claim.state]||'Unavailable')}</button>`):(publicView?publicAction(item.offer_cta||text('view', 'View package'),featured||!options.catalog):detail?payAction:`<button class="btn ${featured?'btn-primary':'btn-secondary'}" type="button" data-view-package="${Number(item.id)}">${cta}</button>`);
-    const badge=isClaim?'<span class="token-package-badge">Free claim</span>':offer?`<span class="token-package-badge">${safe(offer.name)}</span>`:promotion&&(item.badge||item.discount_percent)?`<span class="token-package-badge">${safe(item.badge||'Save '+item.discount_percent+'%')}</span>`:'';
+    const action=isClaim?(claim.state==='available'?(publicView?publicAction(tx("claimFree","Claim free package"),true):`<button class="btn btn-primary" type="button" data-claim-package="${Number(item.id)}" data-package-version="${Number(item.version)}">${safe(options.claimLabel||tx("claimFree","Claim free package"))}</button>`):`<button class="btn btn-secondary" type="button" disabled>${safe(states[claim.state]||tx("notAvailable","Unavailable"))}</button>`):(publicView?publicAction(item.offer_cta||text('view', 'View package'),featured||!options.catalog):detail?payAction:`<button class="btn ${featured?'btn-primary':'btn-secondary'}" type="button" data-view-package="${Number(item.id)}">${cta}</button>`);
+    const badge=isClaim?`<span class="token-package-badge">${safe(tx("freeClaim","Free claim"))}</span>`:offer?`<span class="token-package-badge">${safe(offer.name)}</span>`:promotion&&(item.badge||item.discount_percent)?`<span class="token-package-badge">${safe(item.badge||tx("savePercent","Save {percent}%",{percent:item.discount_percent}))}</span>`:'';
     const amount=offer&&offer.discountMinor>0?`<s>${safe(money(offer.listPriceMinor,item.currency))}</s><strong>${safe(money(offer.priceMinor,item.currency))}</strong>`:`${!isClaim&&item.discount_percent?`<s>${safe(money(item.compare_price_minor,item.currency))}</s>`:''}<strong>${isClaim?safe(text('free', 'Free')):safe(money(item.display_price_minor,item.currency))}</strong>`;
     const validity = featureCount ? (item.validity_days
       ? text('featureDays', 'Feature access for {days} days', {days:number(item.validity_days)})
       : text('noFeatureExpiry', 'Feature access with no expiry')) : text('noTokenExpiry', 'No expiry for saved Coin');
     const offerEnd=isClaim?claim.endsAt&&claim.state==='available'?claim.endsAt:null:offer?offer.endsAt:promotion?item.promotion_ends_at:null;
-    const end=offerEnd?`<p class="token-promotion-end" data-promotion-end="${safe(offerEnd)}">Offer ends ${safe(date(offerEnd))}</p>`:'';
-    const capacity=isClaim?`<span class="token-claim-capacity">${number(claim.remaining)} of ${number(claim.limit)} claims left</span>`:'';
+    const end=offerEnd?`<p class="token-promotion-end" data-promotion-end="${safe(offerEnd)}">${safe(tx("offerEndsOn","Offer ends {date}",{date:date(offerEnd)}))}</p>`:'';
+    const capacity=isClaim?`<span class="token-claim-capacity">${safe(tx("claimsLeft","{remaining} of {limit} claims left",{remaining:number(claim.remaining),limit:number(claim.limit)}))}</span>`:'';
     const motion=promotion&&['glow','shine'].includes(item.promotion_motion)?' motion-'+item.promotion_motion:'';
     if(item.card_layout==='row'){
       const detailId='offer-details-'+(++serial);
-      return `<article class="token-offer-row${item.highlighted?' is-highlighted':''}${motion}"><div class="offer-row-identity">${coin('small',item.coin_color)}<div><h3>${safe(item.name)} ${badge}</h3>${owned}<p>${tokens?safe(text('savedCount', '{count} saved Coin', {count:number(tokens)})):safe(storeText('includedFeatures', '{count} included features').replace('{count}',number(featureCount)))}${featureCount&&tokens?' · '+number(featureCount)+' features':''}</p></div></div><div class="offer-row-price">${amount}</div><button class="offer-detail-toggle" type="button" data-offer-detail="${detailId}" aria-expanded="false" aria-controls="${detailId}" aria-label="Details for ${safe(item.name)}">Details</button><div class="offer-row-action">${action}</div>${isClaim?`<div class="offer-row-availability">${capacity}${end}</div>`:''}<div class="offer-row-details" id="${detailId}" hidden>${item.description?'<p>'+safe(item.description)+'</p>':''}${benefits}<p class="token-package-validity">${safe(validity)}</p>${!isClaim?end:''}</div></article>`;
+      return `<article class="token-offer-row${item.highlighted?' is-highlighted':''}${motion}"><div class="offer-row-identity">${coin('small',item.coin_color)}<div><h3>${safe(item.name)} ${badge}</h3>${owned}<p>${tokens?safe(text('savedCount', '{count} saved Coin', {count:number(tokens)})):safe(storeText('includedFeatures', '{count} included features').replace('{count}',number(featureCount)))}${featureCount&&tokens?' · '+safe(tx("featureCount","{count} features",{count:number(featureCount)})):''}</p></div></div><div class="offer-row-price">${amount}</div><button class="offer-detail-toggle" type="button" data-offer-detail="${detailId}" aria-expanded="false" aria-controls="${detailId}" aria-label="${safe(tx("detailsFor","Details for {name}",{name:item.name}))}">${safe(tx("details","Details"))}</button><div class="offer-row-action">${action}</div>${isClaim?`<div class="offer-row-availability">${capacity}${end}</div>`:''}<div class="offer-row-details" id="${detailId}" hidden>${item.description?'<p>'+safe(item.description)+'</p>':''}${benefits}<p class="token-package-validity">${safe(validity)}</p>${!isClaim?end:''}</div></article>`;
     }
     const has=key=>Object.hasOwn(item.features||{},key);
-    const headline=item.offer_headline||(has('cover_letters')&&has('resume_editor')?'Build your resume and cover letter':has('cover_letters')?'Prepare your next cover letter':has('pdf_download')?'Get more PDF downloads':has('ai_assist')||has('ai_refine')?'Get help writing your resume':item.name);
+    const headline=item.offer_headline||(has('cover_letters')&&has('resume_editor')?tx("headlineBoth","Build your resume and cover letter"):has('cover_letters')?tx("headlineCover","Prepare your next cover letter"):has('pdf_download')?tx("headlinePdf","Get more PDF downloads"):has('ai_assist')||has('ai_refine')?tx("headlineAi","Get help writing your resume"):item.name);
     if (options.catalog) {
       const featuredLabel = featured ? `<span class="store-featured-label">${safe(storeText('featuredBadge','Featured'))}</span>` : '';
       return `<article class="token-package package-showcase store-product${featured?' is-highlighted':''}${motion}${isClaim?' is-claim':''}">
@@ -108,17 +109,17 @@ window.ReGenCommerce=(()=>{
   }
   function featureGroups(prices) {
     const groups = [
-      ['Resume workspace',['resume_create','resume_editor','templates','photo_upload','resume_rename','document_settings']],
-      ['Cover letter workspace',['cover_letters','cover_letter_create']],
-      ['Coaching and AI writing',['mochi_play','mochi_chat','mochi_coach','ai_assist','ai_refine','ai_review','ai_cover_letter']],
-      ['Preview and export',['document_preview','pdf_download']]
+      [tx("groupResume","Resume workspace"),['resume_create','resume_editor','templates','photo_upload','resume_rename','document_settings']],
+      [tx("groupCover","Cover letter workspace"),['cover_letters','cover_letter_create']],
+      [tx("groupAi","Coaching and AI writing"),['mochi_play','mochi_chat','mochi_coach','ai_assist','ai_refine','ai_review','ai_cover_letter']],
+      [tx("groupExport","Preview and export"),['document_preview','pdf_download']]
     ];
     return groups.map(([name,keys])=>[name,keys.map(key=>prices[key]).filter(Boolean)]).filter(([,features])=>features.length);
   }
   function label(price,{aiCost}={}){
-    if(!price)return '';if(price.packageUnlocked)return price.packageUnlimited?'Unlimited':'Included';if(price.packageUses>0)return 'Included · '+number(price.packageUses)+' left';if(price.mode==='package_only')return price.packageIncluded?(price.key==='templates'?'No new unlocks':'Limit reached'):'Package required';if(price.unlocked)return 'Unlocked';if(price.mode==='free')return 'Free';if(price.credits>0)return 'Prepaid · '+number(price.credits)+' left';const cost=aiCost??price.cost;return number(cost)+' '+'Coin'+(price.mode==='unlock'?' to unlock':'');
+    if(!price)return '';if(price.packageUnlocked)return price.packageUnlimited?tx("labelUnlimited","Unlimited"):tx("labelIncluded","Included");if(price.packageUses>0)return tx("labelIncludedLeft","Included · {count} left",{count:number(price.packageUses)});if(price.mode==='package_only')return price.packageIncluded?(price.key==='templates'?tx("labelNoUnlocks","No new unlocks"):tx("labelLimit","Limit reached")):tx("labelRequired","Package required");if(price.unlocked)return tx("labelUnlocked","Unlocked");if(price.mode==='free')return tx("labelFree","Free");if(price.credits>0)return tx("labelPrepaid","Prepaid · {count} left",{count:number(price.credits)});const cost=aiCost??price.cost;return price.mode==='unlock'?tx("labelToUnlock","{count} Coin to unlock",{count:number(cost)}):number(cost)+' Coin';
   }
-  function tickPromotions(){document.querySelectorAll('[data-promotion-end]').forEach(element=>{const left=Math.max(0,Date.parse(element.dataset.promotionEnd.replace(' ','T')+'Z')-Date.now()),minutes=Math.floor(left/60000),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),text=left?`Offer ends in ${days?days+'d ':''}${hours}h ${minutes%60}m`:'Offer ended';if(element.textContent!==text)element.textContent=text;if(!left&&!element.dataset.ended){element.dataset.ended='true';window.dispatchEvent(new CustomEvent('regen:promotion-ended'));}});}
+  function tickPromotions(){document.querySelectorAll('[data-promotion-end]').forEach(element=>{const left=Math.max(0,Date.parse(element.dataset.promotionEnd.replace(' ','T')+'Z')-Date.now()),minutes=Math.floor(left/60000),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),dayPart=days?tx("timeDays","{count}d ",{count:days}):'',rest=tx("timeRest","{hours}h {minutes}m",{hours,minutes:minutes%60}),text=left?tx("endsIn","Offer ends in {time}",{time:dayPart+rest}):tx("offerEnded","Offer ended");if(element.textContent!==text)element.textContent=text;if(!left&&!element.dataset.ended){element.dataset.ended='true';window.dispatchEvent(new CustomEvent('regen:promotion-ended'));}});}
   document.addEventListener('DOMContentLoaded',()=>{tickPromotions();const timer=setInterval(tickPromotions,10000);window.addEventListener('pagehide',()=>clearInterval(timer));document.body.addEventListener('click',event=>{const button=event.target.closest('[data-offer-detail]');if(!button)return;const details=button.closest('.token-offer-row')?.querySelector('.offer-row-details');if(details){details.hidden=!details.hidden;button.setAttribute('aria-expanded',String(!details.hidden));}});});
   return {safe,number,date,money,colors,coin,balance,card,label,featureGroups,paymentStatuses,paymentBadge};
 })();

@@ -210,7 +210,7 @@ window.ReGenAdminUsers = context => {
     const tab = TABS.includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'overview';
     const canManage = context.can('users.manage');
     root.innerHTML = `
-      <p class="k-back"><a class="k-link" href="/admin/users" data-back>← ${safe(t('backToUsers'))}</a></p>
+      <p class="k-back"><a class="k-link" href="/admin/users" data-back>${safe(t('backToUsers'))}</a></p>
       <section class="card custom-card k-profile-head"><div class="card-body">
         <div class="k-profile-id"><span class="k-avatar-lg" aria-hidden="true">${safe((u.firstName[0] || '') + (u.lastName[0] || ''))}</span>
           <div><p class="k-profile-email">${safe(u.email)}${u.phone ? ' · ' + safe(u.phone) : ''}</p>
@@ -546,17 +546,39 @@ window.ReGenAdminUsers = context => {
     };
   }
 
+  const documentButtons = (u, kind, id, title) => context.can('users.documents')
+    ? `<button type="button" class="btn btn-secondary btn-sm" data-document="${kind}/${Number(id)}" data-title="${safe(title)}" aria-label="${safe(t('viewNamed', {title}))}">${safe(t('view'))}</button>` : '';
+
+  // The on-screen copy for a quick look, the exact PDF one click away, and anything that would stop the user's download.
+  async function viewDocument(u, path, title) {
+    const base = `/api/admin/users/${Number(u.id)}/${path}`;
+    const body = document.createElement('div');
+    body.className = 'k-stack';
+    body.innerHTML = `<p class="k-muted" role="status">${safe(t('loadingDocument'))}</p>`;
+    sheet(title, body, {wide: true, guard: false});
+    const data = await api(base);
+    if (!body.isConnected) return;
+    if (!data.success) { body.innerHTML = `<p class="k-callout is-danger is-page" role="alert">${safe(data.message || t('failed'))}</p>`; return; }
+    const tone = {danger: 'is-danger', warning: 'is-warning', info: 'is-info'};
+    body.innerHTML = `${data.checks.length ? data.checks.map(check => `<p class="k-callout ${tone[check.level] || 'is-info'}">${safe(check.text)}</p>`).join('') : `<p class="k-callout is-success">${safe(t('noProblems'))}</p>`}
+      <div class="k-row"><p class="k-muted">${safe([data.template, t('updatedOn', {date: formatDate(data.updatedAt)})].join(' · '))}</p>
+        <a class="btn btn-primary btn-sm" href="${safe(base)}/pdf" target="_blank" rel="noopener">${safe(t('openPdf'))}</a></div>
+      <div class="k-email-frame k-template-frame"><iframe title="${safe(title)}" src="${safe(base)}/preview" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div>
+      <p class="k-muted">${safe(t('documentNote'))}</p>`;
+  }
+
   function documentsPanel(panel, detail, u) {
     const resumes = detail.resumes || []; const letters = detail.coverLetters || [];
     const list = (items, render) => items.length ? `<ul class="k-list">${items.map(render).join('')}</ul>` : `<p class="k-muted">${safe(t('none'))}</p>`;
     panel.innerHTML = `<div class="k-split">
       <section class="card custom-card"><div class="card-body"><h2 class="k-subtitle">${safe(t('resumes'))} <span class="k-muted">(${resumes.length})</span></h2>
-        ${list(resumes, r => `<li><div><strong>${safe(r.title || t('untitled'))}</strong><p class="k-muted">${safe([r.job_title, t('updatedOn', {date: formatDate(r.updated_at)})].filter(Boolean).join(' · '))}</p></div></li>`)}</div></section>
+        ${list(resumes, r => `<li><div><strong>${safe(r.title || t('untitled'))}</strong><p class="k-muted">${safe([r.job_title, t('updatedOn', {date: formatDate(r.updated_at)})].filter(Boolean).join(' · '))}</p></div>${documentButtons(u, 'resumes', r.id, r.title || t('untitled'))}</li>`)}</div></section>
       <section class="card custom-card"><div class="card-body"><h2 class="k-subtitle">${safe(t('coverLetters'))} <span class="k-muted">(${letters.length})</span></h2>
-        ${list(letters, l => `<li><div><strong>${safe([l.role, l.company].filter(Boolean).join(' · ') || t('untitled'))}</strong><p class="k-muted">${safe(t('updatedOn', {date: formatDate(l.updated_at)}))}</p></div></li>`)}</div></section></div>
+        ${list(letters, l => `<li><div><strong>${safe([l.role, l.company].filter(Boolean).join(' · ') || t('untitled'))}</strong><p class="k-muted">${safe(t('updatedOn', {date: formatDate(l.updated_at)}))}</p></div>${documentButtons(u, 'letters', l.id, [l.role, l.company].filter(Boolean).join(' · ') || t('untitled'))}</li>`)}</div></section></div>
       <section class="card custom-card"><div class="card-body k-row"><div><h2 class="k-subtitle">${safe(t('recoveryPoint'))}</h2><p class="k-muted">${safe(t('recoveryHelp'))}</p></div>
         ${context.can('recovery.manage') ? `<button type="button" class="btn btn-secondary" data-snapshot>${safe(t('createRecoveryPoint'))}</button>` : ''}</div></section>
-      <p class="k-muted">${safe(t('privacyNote'))}</p>`;
+      <p class="k-muted">${safe(t(context.can('users.documents') ? 'privacyNoteView' : 'privacyNote'))}</p>`;
+    panel.querySelectorAll('[data-document]').forEach(button => button.onclick = () => viewDocument(u, button.dataset.document, button.dataset.title));
     panel.querySelector('[data-snapshot]')?.addEventListener('click', () => openConfirmation({
       title: t('recoveryTitle'), message: t('recoveryMessage', {name: u.firstName}), submitLabel: t('createRecoveryPoint'), type: 'standard',
       onConfirm: async () => { const result = await api('/api/admin/recovery', {method: 'POST', body: JSON.stringify({userId: u.id, label: 'Created from user profile'})}); if (!result.success) throw new Error(result.message || t('failed')); toast(t('recoveryCreated')); },

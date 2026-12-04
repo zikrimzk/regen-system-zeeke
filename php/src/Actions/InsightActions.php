@@ -18,9 +18,27 @@ trait InsightActions
                 session_write_close();
                 if($match[3]==='pdf') {
                     header('Content-Type: application/pdf');header('Content-Disposition: inline; filename="saved-resume-'.$record['id'].'.pdf"');
-                    echo $this->pdf->generate($record['data']);exit;
+                    echo \ReGen\RenderSlot::run(fn(): string => $this->pdf->generate($record['data']));exit;
                 }
                 Http::html(\ReGen\TemplateCatalog::browserHtml(\ReGen\ResumeTemplate::buildHtml($record['data'])));
+            }
+            if(preg_match('#^/api/admin/users/(\d+)/(resumes|letters)/(\d+)(?:/(preview|pdf))?$#D',$path,$match)&&$method==='GET') {
+                $documents=new \ReGen\Admin\UserDocuments($this->db);
+                $document=$documents->find((int)$match[1],$match[2],(int)$match[3]);
+                $format=$match[4]??'';
+                if($format==='') {
+                    $checks=$documents->checks((int)$match[1],$document,\ReGen\InterfaceText::language()==='ms');
+                    Http::json(['success'=>true,'title'=>$document['title'],'template'=>$document['template'],'updatedAt'=>$document['updatedAt'],'checks'=>$checks]);
+                }
+                RateLimiter::enforce('admin-document-view',(string)Session::adminId(),60,600);
+                $this->audit->log($match[2]==='letters'?'admin.cover_letter_viewed':'admin.resume_viewed',$match[2]==='letters'?'cover_letter':'resume',$document['id'],['userId'=>(int)$match[1],'format'=>$format]);
+                session_write_close();
+                $html=$documents->html($document);
+                if($format==='pdf') {
+                    header('Content-Type: application/pdf');header('Cache-Control: no-store');header('Content-Disposition: inline; filename="user-'.(int)$match[1].'-'.($match[2]==='letters'?'cover-letter':'resume').'-'.$document['id'].'.pdf"');
+                    echo \ReGen\RenderSlot::run(fn(): string => $this->pdf->generateHtml($html));exit;
+                }
+                Http::html(\ReGen\TemplateCatalog::browserHtml($html));
             }
             if ($path==='/api/admin/templates' && $method==='GET') Http::json(['success'=>true,'items'=>(new \ReGen\TemplateManagement($this->db))->report()]);
             if (preg_match('#^/api/admin/templates/([a-z]+)/preview$#D',$path,$match) && $method==='GET') {
@@ -98,8 +116,19 @@ trait InsightActions
             if (preg_match('#^/api/admin/security/incidents/(\d+)$#D',$path,$match) && $method==='PATCH') {
                 $body=Http::jsonBody();$status=(string)($body['status']??'');$note=Sanitizer::cleanText($body['note']??'',true,1000);
                 if (!in_array($status,['acknowledged','resolved'],true) || strlen($note)<10) throw new \DomainException('Choose a status and explain the investigation or resolution.');
-                $query=$this->db->prepare('UPDATE security_incidents SET status=?,resolution_note=?,updated_by=?,updated_at=UTC_TIMESTAMP() WHERE id=?');$query->execute([$status,$note,Session::adminId(),(int)$match[1]]);
-                $this->audit->log('admin.incident_updated','incident',(int)$match[1],['status'=>$status,'note'=>$note]);Http::json(['success'=>true]);
+                $repeats=($body['includeRepeats']??false)===true;
+                $changed=(new \ReGen\OperationsMonitor($this->db))->followUp((int)$match[1],$status,$note,Session::adminId(),$repeats);
+                $this->audit->log('admin.incident_updated','incident',(int)$match[1],['status'=>$status,'note'=>$note,'repeats'=>$repeats]);Http::json(['success'=>true,'changed'=>$changed]);
+            }
+            if ($path==='/api/admin/security/incidents/check' && $method==='POST') {
+                RateLimiter::enforce('admin-incident-check-all',(string)Session::adminId(),10,600);
+                $result=(new \ReGen\OperationsMonitor($this->db))->recheckAll(Session::adminId(),\ReGen\InterfaceText::language()==='ms');
+                $this->audit->log('admin.incidents_checked','incident','all',$result);Http::json(['success'=>true,...$result]);
+            }
+            if (preg_match('#^/api/admin/security/incidents/(\d+)/check$#D',$path,$match) && $method==='POST') {
+                RateLimiter::enforce('admin-incident-check',(string)Session::adminId(),60,600);
+                $cleared=(new \ReGen\OperationsMonitor($this->db))->recheck((int)$match[1],Session::adminId(),\ReGen\InterfaceText::language()==='ms');
+                $this->audit->log('admin.incident_checked','incident',(int)$match[1],['cleared'=>$cleared]);Http::json(['success'=>true,'cleared'=>$cleared]);
             }
             if (preg_match('#^/api/admin/admins/(\d+)/permissions$#D',$path,$match)) {
                 $this->requireSuperAdmin();$id=(int)$match[1];$access=new AdminAccess($this->db);$target=$this->admins->findById($id);

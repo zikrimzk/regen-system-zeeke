@@ -339,7 +339,7 @@ window.ReGenAdminReports = context => {
       case 'mailDelivery': return t('d_mailDelivery', {accepted: number(v.accepted), failed: number(v.failed), attention: number(v.attention)});
       case 'payments': return v.configured === null ? t('d_paymentsSeparate') : v.configured ? t('d_payments', {mode: t('mode_' + v.mode), stuck: v.stuck}) : t('d_paymentsOff');
       case 'lastPayment': return v.at ? t('d_lastPayment', {date: formatDate(v.at)}) : t('d_noPayment');
-      case 'realtime': return t('d_realtime_' + v.state);
+      case 'realtime': return t('d_realtime_' + v.state) + (v.state === 'retrying' && v.lastSuccessAt ? ' ' + t('d_realtime_last', {date: formatDate(v.lastSuccessAt)}) : '');
       case 'errors': return c.status === 'ok' ? t('d_errorsNone') : t('d_errors', {count: number(v.count), rate: v.rate});
       case 'speed': return v.p95 === null ? t('d_unknown') : t('d_speed', {ms: number(v.p95), count: number(v.requests)});
       case 'maintenance': return t('d_maintenance_' + v.state);
@@ -347,6 +347,20 @@ window.ReGenAdminReports = context => {
       default: return '';
     }
   };
+  async function testLive(button) {
+    button.disabled = true; button.textContent = t('testing');
+    const result = await api('/api/admin/monitoring/realtime-test', {method: 'POST', body: '{}'});
+    if (context.active() !== 'health') return;
+    await health();
+    const note = root.querySelector('[data-live-result]');
+    if (!note) return;
+    // The server test covers sending; the live badge tells whether this browser is also receiving.
+    const browser = result.ok ? ' ' + t(window.ReGenLive?.state === 'live' ? 'browserLive' : 'browserPolling') : '';
+    note.textContent = (result.message || t('testFailed')) + browser;
+    note.classList.add(result.ok ? 'is-success' : 'is-warning');
+    note.hidden = false;
+    root.querySelector('[data-test-live]')?.focus({preventScroll: true});
+  }
   async function health() {
     const data = await api('/api/admin/monitoring');
     if (context.active() !== 'health') return;
@@ -358,10 +372,12 @@ window.ReGenAdminReports = context => {
       <section class="card custom-card"><div class="card-body k-row"><div class="k-row is-start">${badge(t('overall_' + data.overall), statusTone[data.overall])}<span>${safe(t('summary', {failed: data.summary.failed, warning: data.summary.warning, ok: data.summary.ok}))}</span></div>
         <div class="k-row is-start"><span class="k-muted">${safe(t('checkedAt', {date: formatDate(data.checkedAt)}))}</span><button type="button" class="btn btn-secondary btn-sm" data-refresh>${safe(t('checkAgain'))}</button></div></div></section>
       ${areas.map(area => { const list = data.checks.filter(c => c.area === area); return list.length ? `<section class="card custom-card"><div class="card-header"><h2 class="card-title">${safe(t('area_' + area))}</h2></div>
-        <ul class="k-list k-checks">${list.map(c => `<li><div class="k-check-row">${badge(t('status_' + c.status), statusTone[c.status])}<div><strong>${safe(t('check_' + c.key))}</strong><p class="k-muted mb-0">${safe(detail(c))}</p>${extra(c)}</div></div>
+        <ul class="k-list k-checks">${list.map(c => `<li><div class="k-check-row">${badge(t('status_' + c.status), statusTone[c.status])}<div><strong>${safe(t('check_' + c.key))}</strong><p class="k-muted mb-0">${safe(detail(c))}</p>${extra(c)}${c.key === 'realtime' ? '<p class="k-callout mt-2 mb-0" role="status" data-live-result hidden></p>' : ''}</div></div>
+          ${c.key === 'realtime' && context.can('operations.manage') ? `<button type="button" class="btn btn-secondary btn-sm k-test-live" data-test-live>${safe(t('testLive'))}</button>` : ''}
           ${c.view && c.status !== 'ok' ? `<a class="btn btn-secondary btn-sm" href="/admin/${safe(c.view)}" data-go="${safe(c.view)}">${safe(t('open'))}</a>` : ''}</li>`).join('')}</ul></section>` : ''; }).join('')}
       <p class="k-muted">${safe(t('healthPrivacy'))}</p>`;
     root.querySelector('[data-refresh]').onclick = () => { toast(t('checking')); health(); };
+    root.querySelector('[data-test-live]')?.addEventListener('click', event => testLive(event.currentTarget));
     root.querySelectorAll('[data-go]').forEach(link => link.onclick = event => { if (event.button || event.metaKey || event.ctrlKey) return; event.preventDefault(); context.show(link.dataset.go, true); });
     context.stamp();
   }

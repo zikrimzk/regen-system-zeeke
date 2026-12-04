@@ -77,7 +77,9 @@
 .pub-menu-toggle{display:none;margin-inline-start:auto;width:44px;height:44px;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--hd-ink);cursor:pointer}
 .pub-menu-toggle svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .pub-header :focus-visible{outline-color:var(--k-focus)}
-@media (max-width:1060px){.pub-nav a{padding:0 8px}.pub-header{gap:12px}}
+@media (max-width:1060px){.pub-nav a{padding:0 8px}.pub-header{gap:12px}.pub-nav-wrap{gap:12px}}
+/* Just above the menu collapse point, Bahasa Melayu navigation needs the tighter spacing to fit one row. */
+@media (min-width:941px) and (max-width:1000px){.pub-header .pub-nav a{padding:0 5px}.pub-header .pub-tools .language-link,.pub-header .pub-tools .policy-languages a{padding:0 6px}.pub-header .pub-tools .pub-signin{padding:0 8px;margin:0}.pub-header .pub-tools .pub-btn{padding-inline:12px}}
 @media (max-width:940px){
   .pub-menu-toggle{display:inline-grid}
   .pub-nav-wrap{--hd-ink:var(--k-ink);--hd-muted:var(--k-ink-2);--hd-hover:var(--k-hover);--hd-line:var(--k-line);position:absolute;inset:100% 0 auto 0;flex-direction:column;align-items:stretch;gap:8px;padding:8px var(--pub-gutter) 24px;background:var(--k-surface);color:var(--k-ink);border-bottom:1px solid var(--k-line);box-shadow:0 30px 60px -20px rgba(28,26,30,.35)}
@@ -139,6 +141,7 @@
   .pub-faq-list details::details-content{block-size:0;overflow:hidden;transition:block-size .32s var(--pub-ease),content-visibility .32s allow-discrete}
   .pub-faq-list details[open]::details-content{block-size:auto}
 }
+@media (min-width:901px) and (max-width:1100px){.pub-faq-aside>.pub-textlink{font-size:.9375rem}}
 @media (max-width:900px){.pub-faq-grid{grid-template-columns:1fr}.pub-faq-aside{position:static}}
 
 /* ---------- Closing ---------- */
@@ -161,6 +164,8 @@
 .pub-toc h2{margin-bottom:8px;font-size:.8125rem;font-weight:650;color:var(--k-muted)}
 .pub-toc a{display:flex;align-items:center;min-height:40px;padding-inline:12px;margin-inline:-12px;border-radius:8px;color:var(--k-ink-2);font-size:.9375rem;text-decoration:none}
 .pub-toc a:hover{background:var(--k-hover);color:var(--k-ink)}
+/* Room for the links' hover padding, so the contents list never scrolls sideways. */
+@media (min-width:821px){.pub-toc{margin-inline:-12px;padding-inline:12px}}
 .pub-doc{max-width:70ch;min-width:0;overflow-wrap:anywhere}
 .pub-doc section{scroll-margin-top:calc(var(--pub-hh) + 24px)}
 .pub-doc section+section{margin-top:clamp(32px,4vw,48px);padding-top:clamp(32px,4vw,48px);border-top:1px solid var(--k-line)}
@@ -186,7 +191,7 @@
 .pub-gtools{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:clamp(24px,3vw,40px)}
 .pub-gtools[hidden]{display:none}
 .pub-gtools .pub-seg{margin-top:0}
-.pub-search{display:flex;align-items:center;gap:10px;flex:1 1 240px;max-width:400px}
+.pub-search{display:flex;align-items:center;gap:10px;flex:1 1 370px;min-width:0;max-width:400px}
 .pub-search label{font-size:.875rem;font-weight:600;white-space:nowrap}
 .pub-search input{flex:1;min-width:0;min-height:48px;padding:0 16px;border:1px solid var(--k-control-line);border-radius:10px;background:var(--k-surface);color:var(--k-ink);font:inherit;font-size:1rem}
 .pub-search input:focus-visible{outline:3px solid var(--k-focus);outline-offset:2px}
@@ -212,7 +217,8 @@
 @media (max-width:700px){
   .pub-ggrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pub-gcount{margin-inline-start:0;flex-basis:100%}
-  .pub-search{max-width:none;flex-basis:100%}
+  .pub-search{max-width:none;flex-basis:100%;flex-direction:column;align-items:stretch;gap:6px}
+  .pub-search input{flex:none;width:100%}
   .pub-gtools .pub-seg{display:flex;width:100%}.pub-gtools .pub-seg button{flex:1;padding:0 10px}
   .pub-gtitle{flex-wrap:wrap}
 }
@@ -314,7 +320,6 @@
 .pub-header .product-wordmark svg.kerjayaku-lockup,.pub-footer .product-wordmark svg.kerjayaku-lockup{width:120px;height:auto}
 @media (max-width:940px){
   .pub-header.is-open{--hd-ink:var(--k-ink);--hd-muted:var(--k-ink-2);background:color-mix(in srgb,var(--k-surface) 92%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(22px);backdrop-filter:saturate(1.8) blur(22px);border-bottom-color:var(--k-line)}
-  .pub-landing .pub-header.is-open .pub-menu-toggle svg path{d:path("M6 6l12 12M18 6L6 18")}
   .pub-nav-wrap{inset:calc(100% + 8px) 12px auto 12px;max-height:calc(100dvh - var(--pub-hh) - 24px);overflow:auto;gap:4px;padding:8px 20px 20px;border:1px solid var(--k-line-strong,var(--k-line));border-radius:24px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6);
     background:radial-gradient(ellipse 90% 50% at 100% 0,rgba(180,35,50,.16),transparent 70%),var(--k-surface)}
   :root[data-theme=dark] .pub-nav-wrap{background:radial-gradient(ellipse 90% 55% at 100% 0,rgba(170,40,62,.38),transparent 70%),var(--k-rail-bg)}
@@ -355,6 +360,10 @@
 
 /* ---------- Mobile menu: a sheet that rises from the bottom, within thumb reach ---------- */
 .pub-scrim,.pub-sheet-grab{display:none}
+/* The open menu owns the screen: the privacy banner waits until it closes. */
+.pub-lock .privacy-banner{visibility:hidden}
+/* Reading pages carry both language links. In the menu they offer only the other language, like the home page. */
+@media (max-width:940px){.pub-header .pub-tools .policy-languages a[aria-current=page]{display:none}}
 @media (max-width:940px){
   .pub-header,.pub-header.is-open{-webkit-backdrop-filter:none;backdrop-filter:none}
   .pub-header.is-scrolled{background:color-mix(in srgb,var(--k-surface) 94%,transparent)}
@@ -399,6 +408,7 @@
   .pub-toc ul{flex-wrap:wrap;overflow:visible;margin-inline:0;padding:0}
   .pub-toc a{min-height:36px}
 }
+@media (min-width:821px) and (max-width:900px){.pub-toc a{white-space:normal}}
 
 /* Compact offers (row layout set in the admin panel) on the dark packages section */
 .pub-packages .token-offer-row{background:linear-gradient(180deg,rgba(255,248,243,.07),rgba(255,248,243,.025));border:1px solid rgba(255,248,243,.12);border-radius:20px;color:var(--k-rail-ink)}

@@ -1,5 +1,6 @@
 /* APP.JS - REGEN BUILDER BOOTSTRAP */
 const App = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('builder.'+key,fallback)||fallback);
 
   // ── TOAST NOTIFICATIONS ───────────────────────────────────────
   function showToast(message, type = 'info') {
@@ -14,7 +15,7 @@ const App = (() => {
   }
 
   // ── PAGE LOADER ───────────────────────────────────────────────
-  function showLoader(text = 'Saving...') {
+  function showLoader(text = tx("saving","Saving...")) {
     const loader = document.getElementById('page-loader');
     const p = loader?.querySelector('p');
     if (p) p.textContent = text;
@@ -149,11 +150,11 @@ const App = (() => {
       card.setAttribute('aria-busy', 'false');
       card.innerHTML = `
         <div class="ats-review-error">
-          <strong>Writing review is temporarily unavailable</strong>
+          <strong>${tx("reviewDown","Writing review is temporarily unavailable")}</strong>
           <p></p>
-          <button type="button" class="btn btn-secondary btn-sm" id="ats-review-state-retry">Try again</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="ats-review-state-retry">${tx("tryAgain","Try again")}</button>
         </div>`;
-      card.querySelector('p').textContent = result.message || 'You can still review and download your resume.';
+      card.querySelector('p').textContent = result.message || tx("stillDownload","You can still review and download your resume.");
       document.getElementById('ats-review-state-retry')?.addEventListener('click', loadAtsReviewState);
       return;
     }
@@ -171,7 +172,8 @@ const App = (() => {
 
     const originalHtml = button.innerHTML;
     button.disabled = true;
-    button.innerHTML = '<span class="ai-spinner" aria-hidden="true"></span><span>Generating comment...</span>';
+    button.innerHTML = '<span class="ai-spinner" aria-hidden="true"></span><span></span>';
+    button.lastElementChild.textContent = tx("generating","Generating comment...");
     card.setAttribute('aria-busy', 'true');
     if (status) {
       status.textContent = reviewText('reviewing');
@@ -186,7 +188,7 @@ const App = (() => {
       button.disabled = false;
       button.innerHTML = originalHtml;
       if (status) {
-        status.textContent = result.message || 'The comment could not be generated. Your local writing checks are still available.';
+        status.textContent = result.message || tx("commentFailed","The comment could not be generated. Your local writing checks are still available.");
         status.className = 'ats-review-action-status is-error';
       }
       return;
@@ -212,12 +214,12 @@ const App = (() => {
   function quotaLimitMessage(quota) {
     const date = quota?.resetAt ? new Date(quota.resetAt) : null;
     const reset = date && !Number.isNaN(date.getTime())
-      ? date.toLocaleString(undefined, {
+      ? date.toLocaleString(window.ReGenText?.locale === 'ms-MY' ? 'ms-MY' : undefined, {
           year: 'numeric', month: 'short', day: 'numeric',
           hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
         })
-      : 'the next reset';
-    return quota?.renewable===false?'This action needs more Coin than are available. Your AI allowance does not renew automatically. Saved Coin are used after base Coin.':`This action needs more Coin than are available. Your AI allowance renews ${reset}. Saved Coin are used after base Coin.`;
+      : tx("nextReset","the next reset");
+    return quota?.renewable===false?tx("coinFixed","This action needs more Coin than are available. Your AI allowance does not renew automatically. Saved Coin are used after base Coin."):tx("coinRenews","This action needs more Coin than are available. Your AI allowance renews {date}. Saved Coin are used after base Coin.",{date:reset});
   }
 
   function renderAtsReview(
@@ -241,7 +243,7 @@ const App = (() => {
     card.setAttribute('aria-busy', 'false');
     card.innerHTML = `
       <div class="ats-review-head">
-        <div class="ats-score ats-score-${level}" role="img" aria-label="Local writing readiness score ${score} out of 100">
+        <div class="ats-score ats-score-${level}" role="img" aria-label="${tx("scoreLabel","Local writing readiness score {score} out of 100",{score})}">
           <strong></strong>
           <span>/100</span>
         </div>
@@ -252,9 +254,9 @@ const App = (() => {
         </div>
       </div>
       <p class="ats-review-comment" aria-live="polite"></p>
-      <div class="ats-strengths" aria-label="Resume strengths"></div>
+      <div class="ats-strengths" aria-label="${tx("strengths","Resume strengths")}"></div>
       <div class="ats-priorities">
-        <h4>${recommendations.length ? 'Priority improvements' : 'Ready to tailor'}</h4>
+        <h4>${recommendations.length ? tx("priority","Priority improvements") : tx("readyTailor","Ready to tailor")}</h4>
         <ol></ol>
       </div>
       <div class="ats-review-request">
@@ -265,12 +267,12 @@ const App = (() => {
         <button type="button" class="btn btn-secondary btn-sm ats-review-action"></button>
         <span class="ats-review-action-status" role="status"></span>
       </div>
-      <details class="writing-check-details"><summary>See all checks</summary><ul></ul></details>
-      <details class="writing-proofread"><summary>Before you apply</summary><ul><li>Verify every qualification, date, contribution and number.</li><li>Check contact details and open your professional links.</li><li>Read aloud for grammar, spelling and natural wording.</li><li>Check tense, punctuation and citation consistency.</li><li>Inspect every PDF page and follow the employer’s file instructions.</li></ul></details>
-      <p class="ats-disclaimer">Local writing guidance. Employer ATS parsing, factual accuracy and spelling or grammar are not certified by this score.</p>`;
+      <details class="writing-check-details"><summary>${tx("allChecks","See all checks")}</summary><ul></ul></details>
+      <details class="writing-proofread"><summary>${tx("beforeApply","Before you apply")}</summary><ul><li>${tx("applyOne","Verify every qualification, date, contribution and number.")}</li><li>${tx("applyTwo","Check contact details and open your professional links.")}</li><li>${tx("applyThree","Read aloud for grammar, spelling and natural wording.")}</li><li>${tx("applyFour","Check tense, punctuation and citation consistency.")}</li><li>${tx("applyFive","Inspect every PDF page and follow the employer’s file instructions.")}</li></ul></details>
+      <p class="ats-disclaimer">${tx("disclaimer","Local writing guidance. Employer ATS parsing, factual accuracy and spelling or grammar are not certified by this score.")}</p>`;
 
     card.querySelector('.ats-score strong').textContent = String(score);
-    card.querySelector('.ats-review-title h3').textContent = `${review.label || 'Writing review'}`;
+    card.querySelector('.ats-review-title h3').textContent = `${review.label || tx("writingReview","Writing review")}`;
     card.querySelector('.ats-review-mode').textContent = showAiComment
       ? reviewText(cached ? 'reused' : 'aiReviewed')
       : reviewText('localChecks');
@@ -278,7 +280,7 @@ const App = (() => {
       ? review.comment
       : review.summary || review.comment || '';
     const checks=card.querySelector('.writing-check-details ul');
-    (Array.isArray(review.checks)?review.checks:[]).forEach(check=>{const li=document.createElement('li');li.className='writing-check '+(check.status==='improve'?'needs-review':check.status==='pass'?'checked':'information');const title=document.createElement('strong');title.textContent=(check.status==='pass'?'✓ ':check.status==='improve'?'Review: ':'')+check.label;const text=document.createElement('p');text.textContent=check.detail;li.append(title,text);checks.append(li);});
+    (Array.isArray(review.checks)?review.checks:[]).forEach(check=>{const li=document.createElement('li');li.className='writing-check '+(check.status==='improve'?'needs-review':check.status==='pass'?'checked':'information');const title=document.createElement('strong');title.textContent=(check.status==='pass'?'✓ ':check.status==='improve'?tx("reviewPrefix","Review: "):'')+check.label;const text=document.createElement('p');text.textContent=check.detail;li.append(title,text);checks.append(li);});
 
     const strengthWrap = card.querySelector('.ats-strengths');
     strengths.forEach((strength) => {
@@ -291,7 +293,7 @@ const App = (() => {
     const list = card.querySelector('.ats-priorities ol');
     const items = recommendations.length
       ? recommendations
-      : ['Tailor the relevant evidence to the role, then proofread and inspect the exported PDF.'];
+      : [tx("tailor","Tailor the relevant evidence to the role, then proofread and inspect the exported PDF.")];
     items.forEach((item) => {
       const li = document.createElement('li');
       li.textContent = item;
@@ -304,24 +306,24 @@ const App = (() => {
     const action = request.querySelector('.ats-review-action');
 
     if (showAiComment) {
-      requestTitle.textContent = cached ? 'Saved comment loaded' : 'Comment saved for later';
+      requestTitle.textContent = cached ? tx("savedLoaded","Saved comment loaded") : tx("savedLater","Comment saved for later");
       requestCopy.textContent = cached
-        ? 'This comment was reused without using more Coin.'
-        : 'Returning to this unchanged resume will not generate the comment again.';
+        ? tx("reusedNote","This comment was reused without using more Coin.")
+        : tx("unchanged","Returning to this unchanged resume will not generate the comment again.");
       action.remove();
       return;
     }
 
     if (hasSavedComment) {
       requestTitle.textContent = reviewText('savedAi');
-      requestCopy.textContent = 'View the saved comment without using more Coin.';
+      requestCopy.textContent = tx("viewSavedNote","View the saved comment without using more Coin.");
       action.id = 'ats-review-view-saved';
-      action.textContent = 'View saved comment';
+      action.textContent = tx("viewSaved","View saved comment");
       action.addEventListener('click', () => {
         card.querySelector('.ats-review-comment').textContent = savedComment;
         card.querySelector('.ats-review-mode').textContent = reviewText('reused');
-        requestTitle.textContent = 'Saved comment loaded';
-        requestCopy.textContent = 'No Coin was used.';
+        requestTitle.textContent = tx("savedLoaded","Saved comment loaded");
+        requestCopy.textContent = tx("noCoinUsed","No Coin was used.");
         action.remove();
       }, { once: true });
       return;
@@ -329,14 +331,14 @@ const App = (() => {
 
     if (!aiEnabled) {
       requestTitle.textContent = reviewText('unavailable');
-      requestCopy.textContent = 'Local writing checks remain available without AI.';
+      requestCopy.textContent = tx("localOnly","Local writing checks remain available without AI.");
       action.remove();
       return;
     }
 
     if (quota && Number(quota.remaining) < reviewCost) {
-      requestTitle.textContent = 'Insufficient Coin';
-      requestCopy.textContent = `This comment uses ${reviewCost} Coin; ${Number(quota.remaining)} remain. ${quota.resetAt ? 'Resets ' + new Date(quota.resetAt).toLocaleString() + '.' : 'Check your allowance with an administrator.'}`;
+      requestTitle.textContent = tx("noCoin","Insufficient Coin");
+      requestCopy.textContent = tx("costNote","This comment uses {cost} Coin; {remaining} remain.",{cost:reviewCost,remaining:Number(quota.remaining)}) + ' ' + (quota.resetAt ? tx("resetsAt","Resets {date}.",{date:new Date(quota.resetAt).toLocaleString(window.ReGenText?.locale)}) : tx("askAdmin","Check your allowance with an administrator."));
       action.remove();
       return;
     }
@@ -378,7 +380,7 @@ const App = (() => {
     const userResPromise = Api.getMe();
 
     // FETCH EXISTING DATA
-    showLoader('Loading resume...');
+    showLoader(tx("loading","Loading resume..."));
     const res = await Api.getResume();
     hideLoader();
 
@@ -416,10 +418,10 @@ const App = (() => {
     templateButton?.addEventListener('click', () => {
       ReGenTemplates.choose(Stepper.getDraftResume().templateId || 'classic', async templateId => {
         const result = await Api.saveSection('templateId', templateId);
-        if (!result.success) throw new Error(result.message || 'Unable to change the template.');
+        if (!result.success) throw new Error(result.message || tx("templateFailed","Unable to change the template."));
         Stepper.setTemplate(templateId);
         updateTemplateName(templateId);
-        App.showToast('Resume and cover letter design updated.', 'success');
+        App.showToast(tx("designUpdated","Resume and cover letter design updated."), 'success');
       });
     });
     if (params.get('review') === '1') {

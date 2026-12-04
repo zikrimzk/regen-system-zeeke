@@ -1,4 +1,5 @@
 window.DocumentSettings = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('docset.'+key,fallback)||fallback);
 
   const labels={summary:'Profile',education:'Education',experience:'Work experience',projects:'Projects',extracurricular:'Activities',skills:'Skills',achievements:'Achievements',certifications:'Certifications',additional:'More sections',references:'References'};
 
@@ -6,6 +7,7 @@ window.DocumentSettings = (() => {
 
   const t = key => ReGenText.get('studio.' + key);
   let order=Object.keys(labels),dialog,config,opening=false;
+  const sectionName=id=>window.ReGenText?.get('docset.'+id,labels[id])||labels[id];
 
   function init({button,read,apply,letterDraft=null,template=null}){
     config={read,apply,letterDraft,template};
@@ -79,7 +81,7 @@ window.DocumentSettings = (() => {
         <div class="setup-group"><h3>${s('textSize')}</h3>
           ${slider('size', s('bodyText'), 10, 12.5, .5, 'pt', '11')}
           ${slider('nameSize', s('nameText'), 18, 36, 1, 'pt', null, 28)}
-          <div data-resume-only>${slider('headingSize', s('headingText'), 9, 14, .5, 'pt', null, 10)}</div>
+          <div data-resume-only>${slider('headingSize', s('headingText'), 9, 14, .5, 'pt', null, 11)}</div>
         </div>
         <div class="setup-group" data-resume-only><h3>${s('headings')}</h3>
           ${segment('headingStyle', s('headingCase'), [['template', s('design')], ['title', s('titleCase')], ['uppercase', s('capitals')]])}
@@ -88,7 +90,7 @@ window.DocumentSettings = (() => {
       </section>
       <section class="setup-panel" id="setup-panel-layout" role="tabpanel" aria-labelledby="setup-tab-layout" hidden>
         <div class="setup-group"><h3>${s('page')}</h3>
-          ${slider('margins', s('margins'), 10, 25, 1, 'mm', null, isLetter ? 23 : 16)}
+          ${slider('margins', s('margins'), 13, 25, 1, 'mm', null, isLetter ? 23 : 16)}
           ${slider('lineHeight', s('lineSpacing'), 1.15, 1.6, .05, '', null, isLetter ? 1.35 : 1.25)}
           ${slider('sectionGap', s(isLetter ? 'paragraphSpacing' : 'sectionSpacing'), 4, 20, 1, 'pt', null, isLetter ? 11 : 8)}
           <input type="hidden" id="document-spacing">
@@ -105,19 +107,19 @@ window.DocumentSettings = (() => {
           ${segment('letterSubject', t('letterSubject'), [['show', t('subjectShow')], ['hide', t('subjectHide')]])}
           ${segment('letterSignoff', t('letterSignoff'), [['formal', t('signoffDefault')], ['regards', t('signoffRegards')]])}
         </div>
-        <div class="setup-group" data-resume-only><p class="settings-description">${template?.photo?'This template includes a portrait. Upload your photo in Personal details.':'This is a text-only template. Choose a photo template in the gallery to include a portrait.'}</p><div class="document-photo-settings" ${template?.photo?'':'hidden'}><h3>Portrait framing</h3><div class="document-appearance-grid"><label>Photo frame<select id="document-photoShape"><option value="portrait">Portrait · 3:4</option><option value="square">Square · 1:1</option></select></label><label>Photo placement<select id="document-photoPosition"><option value="right">Right of your introduction</option><option value="left">Left of your introduction</option></select></label><label>Crop focus<select id="document-photoFocus"><option value="top">Upper area · portraits</option><option value="center">Centre of image</option><option value="bottom">Lower area</option></select></label></div><p class="settings-description">Upload or replace the photo in Personal details. The image is cropped proportionally to the frame. Use a text-only design when the employer does not request a photo.</p></div></div>
+        <div class="setup-group" data-resume-only><p class="settings-description">${template?.photo?tx("portraitNote","This template includes a portrait. Upload your photo in Personal details."):tx("textOnly","This is a text-only template. Choose a photo template in the gallery to include a portrait.")}</p><div class="document-photo-settings" ${template?.photo?'':'hidden'}><h3>${tx("framing","Portrait framing")}</h3><div class="document-appearance-grid"><label>${tx("frame","Photo frame")}<select id="document-photoShape"><option value="portrait">${tx("portrait","Portrait · 3:4")}</option><option value="square">${tx("square","Square · 1:1")}</option></select></label><label>${tx("placement","Photo placement")}<select id="document-photoPosition"><option value="right">${tx("rightIntro","Right of your introduction")}</option><option value="left">${tx("leftIntro","Left of your introduction")}</option></select></label><label>${tx("crop","Crop focus")}<select id="document-photoFocus"><option value="top">${tx("cropTop","Upper area · portraits")}</option><option value="center">${tx("cropCentre","Centre of image")}</option><option value="bottom">${tx("cropLower","Lower area")}</option></select></label></div><p class="settings-description">${tx("photoHelp","Upload or replace the photo in Personal details. The image is cropped proportionally to the frame. Use a text-only design when the employer does not request a photo.")}</p></div></div>
       </section>
       <section class="setup-panel" id="setup-panel-sections" role="tabpanel" aria-labelledby="setup-tab-sections" hidden data-resume-only>
-        <details open><summary>${ReGenText.get('studio.orderSettings')}</summary><div class="writing-order-tools"><label for="writing-preset">Starting structure</label><select id="writing-preset" class="form-select"><option value="experience">Experience first</option><option value="education">Education and projects first</option><option value="hybrid">Skills first (hybrid)</option><option value="academic">Academic CV</option></select><button type="button" class="btn btn-secondary" id="writing-apply-order">Use this order</button></div><p class="settings-description">This changes section order only. Dates and work history remain visible. Empty sections are omitted.</p><ol id="document-section-order"></ol></details>
+        <details open><summary>${ReGenText.get('studio.orderSettings')}</summary><div class="writing-order-tools"><label for="writing-preset">${tx("structure","Starting structure")}</label><select id="writing-preset" class="form-select"><option value="experience">${tx("expFirst","Experience first")}</option><option value="education">${tx("eduFirst","Education and projects first")}</option><option value="hybrid">${tx("skillsFirst","Skills first (hybrid)")}</option><option value="academic">${tx("academic","Academic CV")}</option></select><button type="button" class="btn btn-secondary" id="writing-apply-order">${tx("useOrder","Use this order")}</button></div><p class="settings-description">${tx("orderNote","This changes section order only. Dates and work history remain visible. Empty sections are omitted.")}</p><ol id="document-section-order"></ol></details>
         <details open><summary>${ReGenText.get('studio.contextSettings')}</summary><div class="document-appearance-grid">
 
-      <label>Document type<select id="writing-documentType"><option value="resume">Job resume</option><option value="academic-cv">Academic CV</option></select></label>
+      <label>${tx("documentType","Document type")}<select id="writing-documentType"><option value="resume">${tx("jobResume","Job resume")}</option><option value="academic-cv">${tx("academic","Academic CV")}</option></select></label>
 
       <label>${ReGenText.get('studio.careerStage')}<select id="writing-careerStage"><option value="auto">${ReGenText.get('studio.careerStageAuto')}</option><option value="graduate">${ReGenText.get('studio.careerStageGraduate')}</option><option value="experienced">${ReGenText.get('studio.careerStageExperienced')}</option><option value="career-change">${ReGenText.get('studio.careerStageChange')}</option></select></label>
 
-      <label>Opening profile<select id="writing-profileType"><option value="summary">Professional summary</option><option value="objective">Career objective</option></select></label>
+      <label>${tx("openingProfile","Opening profile")}<select id="writing-profileType"><option value="summary">${tx("proSummary","Professional summary")}</option><option value="objective">${tx("objective","Career objective")}</option></select></label>
 
-      <label>Work and education dates<select id="writing-dateOrder"><option value="entered">Keep my entry order</option><option value="newest">Newest first in the PDF</option></select></label></div>
+      <label>${tx("dates","Work and education dates")}<select id="writing-dateOrder"><option value="entered">${tx("keepOrder","Keep my entry order")}</option><option value="newest">${tx("newest","Newest first in the PDF")}</option></select></label></div>
 
       <p class="settings-description" id="writing-type-guide"></p>
 
@@ -166,11 +168,11 @@ window.DocumentSettings = (() => {
 
     Object.entries({documentType:'resume',careerStage:'auto',profileType:'summary',dateOrder:'entered',jobDescription:''}).forEach(([key,fallback])=>{const control=dialog.querySelector('#writing-'+key);control.value=writing[key]||fallback;if(control.tagName==='SELECT'&&!control.value)control.value=fallback;});
 
-    const type=()=>{dialog.querySelector('#writing-type-guide').textContent=dialog.querySelector('#writing-documentType').value==='academic-cv'?'Use research, teaching and publication sections where relevant. CV length follows your discipline and application requirements.':'For most job applications, one or two focused pages are useful. A short profile is optional; projects and volunteering can demonstrate experience.';};
+    const type=()=>{dialog.querySelector('#writing-type-guide').textContent=dialog.querySelector('#writing-documentType').value==='academic-cv'?tx("academicGuide","Use research, teaching and publication sections where relevant. CV length follows your discipline and application requirements."):tx("jobGuide","For most job applications, one or two focused pages are useful. A short profile is optional; projects and volunteering can demonstrate experience.");};
 
     dialog.querySelector('#writing-documentType').onchange=type;
 
-    dialog.querySelector('#writing-apply-order').onclick=()=>{const selected=presets[dialog.querySelector('#writing-preset').value];order=[...selected,...order.filter(id=>!selected.includes(id))];render();showProof();dialog.querySelector('.settings-status').textContent='Order updated below. Save settings to apply it.';};
+    dialog.querySelector('#writing-apply-order').onclick=()=>{const selected=presets[dialog.querySelector('#writing-preset').value];order=[...selected,...order.filter(id=>!selected.includes(id))];render();showProof();dialog.querySelector('.settings-status').textContent=tx("orderUpdated","Order updated below. Save settings to apply it.");};
 
     dialog.querySelectorAll('[data-letter-only]').forEach(node => { node.hidden = !isLetter; });
     if (isLetter) {
@@ -210,7 +212,7 @@ window.DocumentSettings = (() => {
       opened.inert = true;
       const preventClose = event => event.preventDefault();
       opened.addEventListener('cancel',preventClose);
-      try{const result=await Api.saveSection('documentSettings',settings);if(!result.success)throw new Error(result.message||'Unable to save document settings.');config.apply(settings);opened.close();}
+      try{const result=await Api.saveSection('documentSettings',settings);if(!result.success)throw new Error(result.message||tx("saveFailed","Unable to save document settings."));config.apply(settings);opened.close();}
       catch(error){opened.querySelector('.settings-status').textContent=error.message;}
       finally{opened.removeEventListener('cancel',preventClose);opened.inert=false;button.disabled=false;if(opened.open)button.focus();}
 
@@ -293,7 +295,7 @@ window.DocumentSettings = (() => {
     return 1.05 / (.2126 * r + .7152 * g + .0722 * b + .05) >= 4.5;
   }
 
-  function render(focusId,direction){const list=dialog.querySelector('ol');list.innerHTML=order.map((id,index)=>`<li><span class="order-number">${index+1}</span><strong>${labels[id]}</strong><button type="button" class="btn btn-ghost btn-icon" data-section="${id}" data-direction="-1" aria-label="Move ${labels[id]} up" ${index===0?'disabled':''}>${ReGenIcons.icon('arrowUp')}</button><button type="button" class="btn btn-ghost btn-icon" data-section="${id}" data-direction="1" aria-label="Move ${labels[id]} down" ${index===order.length-1?'disabled':''}>${ReGenIcons.icon('arrowDown')}</button></li>`).join('');list.querySelectorAll('button').forEach(button=>button.onclick=()=>{const index=order.indexOf(button.dataset.section),delta=Number(button.dataset.direction);[order[index],order[index+delta]]=[order[index+delta],order[index]];render(button.dataset.section,delta);dialog.dispatchEvent(new Event('change'));});if(focusId)list.querySelector(`[data-section="${focusId}"][data-direction="${direction}"]`)?.focus();}
+  function render(focusId,direction){const list=dialog.querySelector('ol');list.innerHTML=order.map((id,index)=>`<li><span class="order-number">${index+1}</span><strong>${sectionName(id)}</strong><button type="button" class="btn btn-ghost btn-icon" data-section="${id}" data-direction="-1" aria-label="${tx("moveUp","Move {name} up",{name:sectionName(id)})}" ${index===0?'disabled':''}>${ReGenIcons.icon('arrowUp')}</button><button type="button" class="btn btn-ghost btn-icon" data-section="${id}" data-direction="1" aria-label="${tx("moveDown","Move {name} down",{name:sectionName(id)})}" ${index===order.length-1?'disabled':''}>${ReGenIcons.icon('arrowDown')}</button></li>`).join('');list.querySelectorAll('button').forEach(button=>button.onclick=()=>{const index=order.indexOf(button.dataset.section),delta=Number(button.dataset.direction);[order[index],order[index+delta]]=[order[index+delta],order[index]];render(button.dataset.section,delta);dialog.dispatchEvent(new Event('change'));});if(focusId)list.querySelector(`[data-section="${focusId}"][data-direction="${direction}"]`)?.focus();}
 
   return {init};
 

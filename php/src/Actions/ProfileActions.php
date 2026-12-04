@@ -270,8 +270,9 @@ trait ProfileActions
                 AtsService::fingerprint($data)
             );
         if ($reviewIsCurrent) {
+            // Only an AI comment is worth replaying; the local summary is rewritten in the current language.
             $localReview['comment'] = Sanitizer::cleanText(
-                $storedReview['comment'] ?? $storedReview['summary'] ?? $localReview['summary'],
+                ($storedReview['aiEnhanced'] ?? false) ? ($storedReview['comment'] ?? $localReview['summary']) : $localReview['summary'],
                 true,
                 420
             );

@@ -57,7 +57,7 @@ final class AdminAlertService
         $placeholders = implode(',', array_fill(0,count($modules),'?'));
         $params = [(int)$admin['id'], ...$modules];
         $page=max(1,$page);
-        $query = $this->db->prepare('SELECT id,module,title,body,read_at,created_at FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.')'.($unreadOnly?' AND read_at IS NULL':'').' ORDER BY id DESC LIMIT 20 OFFSET '.min(100000,($page-1)*20));
+        $query = $this->db->prepare('SELECT id,module,title,body,read_at,created_at,dedupe_key LIKE \'incident:%\' AS incident FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.')'.($unreadOnly?' AND read_at IS NULL':'').' ORDER BY id DESC LIMIT 20 OFFSET '.min(100000,($page-1)*20));
         $query->execute($params);
         // Both counts in one pass over the same rows.
         $count = $this->db->prepare('SELECT COUNT(*) AS all_count, COALESCE(SUM(read_at IS NULL),0) AS unread_count FROM admin_notifications WHERE admin_id=? AND removed_at IS NULL AND module IN ('.$placeholders.')');
@@ -101,11 +101,11 @@ final class AdminAlertService
         ));
     }
 
-    public function incident(string $key, string $severity, string $title, string $details, string $module = 'security'): void
+    public function incident(string $key, string $severity, string $title, string $details, string $module = 'security', ?string $notice = null): void
     {
         $query = $this->db->prepare('INSERT IGNORE INTO security_incidents (incident_key,severity,title,details) VALUES (?,?,?,?)');
         $query->execute([$key, $severity, $title, mb_substr($details,0,1000)]);
-        if ($query->rowCount()) $this->publish($module, $title, $details, 'incident:'.$key);
+        if ($query->rowCount()) $this->publish($module, $title, $notice ?? $details, 'incident:'.$key);
     }
 
     public function detect(): void

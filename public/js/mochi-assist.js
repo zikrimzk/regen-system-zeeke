@@ -17,14 +17,14 @@ window.MochiAssist = (() => {
   }
 
   function ticket(topic, reply, language) {
-    return {reply,topic,mood:'curious',action:{label:language==='ms'?'Buka tiket sokongan':'Open support ticket',href:'/support?new=1&topic='+topic}};
+    return {reply,topic,mood:'curious',action:{label:language==='ms'?'Buka tiket bantuan':'Open support ticket',href:'/support?new=1&topic='+topic}};
   }
 
   function followUp(message, language, topic) {
     if (!topic || !/^(?:(?:dah|sudah) cuba|masih (?:sama|tak boleh|gagal)|still (?:can.t|not working|fails)|(?:i )?already tried)\b/i.test(message)) return null;
     const replies = {
       en: 'Since you’ve tried that, open a support request. Include what you clicked and the exact message, or mention if nothing happened.',
-      ms: 'Jika masalah berterusan, buka tiket sokongan. Nyatakan butang yang ditekan dan mesej yang dipaparkan, atau beritahu jika tiada apa-apa berlaku.',
+      ms: 'Kalau masih sama, buka tiket bantuan. Nyatakan butang yang ditekan dan mesej yang keluar, atau beritahu kami kalau tiada apa-apa berlaku.',
       auto: 'Okay, kalau dah cuba tapi masih sangkut, buka tiket. Bagitahu butang yang awak tekan dan mesej yang keluar. Kalau senyap je, tulis tu juga.',
     };
     return ticket(topic,replies[language],language);
@@ -33,42 +33,51 @@ window.MochiAssist = (() => {
   const routes = [
     [/\b(?:paid|payment|billing|charged|refund|resit|receipt|bayar|tercaj|checkout|(?:coin|token) (?:hilang|tak masuk|missing))\b/i,'billing',
       'Check status dekat sejarah bayaran dalam K-Store dulu. Kalau dah bayar tapi pakej atau Coin belum masuk, buka tiket dan masukkan nombor order. Jangan kongsi nombor kad.',
-      'Check the order status in K-Store payment history. If the package or Coin balance still looks wrong, open a ticket with the order reference. Leave out card details.'],
+      'Check the order status in K-Store payment history. If the package or Coin balance still looks wrong, open a ticket with the order reference. Leave out card details.',
+      'Semak dulu status pesanan dalam sejarah bayaran K-Store. Kalau sudah bayar tapi pakej atau Coin belum masuk, buka tiket dan sertakan nombor pesanan. Jangan kongsi nombor kad.'],
     [/\b(?:login|log in|sign in|password|kata laluan|verification|verify|email tak sampai|tak boleh masuk|log keluar|sign out|session)\b/i,'account',
       'Kalau email pengesahan tak masuk, check Spam dan pastikan alamatnya betul. Kalau masih sangkut, Mochi boleh bawak awak ke borang support.',
-      'For verification email issues, check Spam and confirm the address. If you still cannot sign in or keep getting signed out, open an account ticket.'],
+      'For verification email issues, check Spam and confirm the address. If you still cannot sign in or keep getting signed out, open an account ticket.',
+      'Kalau e-mel pengesahan tak sampai, semak folder Spam dan pastikan alamatnya betul. Kalau masih tak boleh log masuk, buka tiket akaun.'],
     [/\b(?:cover letter|surat iringan)\b.*\b(?:download|export|error|tak boleh|tak save|not saving)\b|\b(?:download|export|error|tak boleh)\b.*\b(?:cover letter|surat iringan)\b/i,'cover_letter',
       'Cuba buka Studio Surat Iringan dan semak Preview. Kalau masih tak boleh save atau download, buka tiket dengan mesej error.',
-      'Open Cover Letter Studio and check Preview. If saving or downloading still fails, open a ticket with the error message.'],
+      'Open Cover Letter Studio and check Preview. If saving or downloading still fails, open a ticket with the error message.',
+      'Buka Studio Surat Iringan dan semak Pratonton. Kalau masih tak boleh simpan atau muat turun, buka tiket dan sertakan mesej ralat.'],
     [/\b(?:download|muat turun|export|pdf|print)\b/i,'resume',
       'Cuba buka Preview dulu dan tunggu sampai semua page keluar. Kalau PDF masih tak boleh download, buka tiket dengan langkah tadi dan mesej error.',
-      'Open Preview and wait for all pages to load before downloading. If the PDF still fails, open a ticket with the steps and error message.'],
+      'Open Preview and wait for all pages to load before downloading. If the PDF still fails, open a ticket with the steps and error message.',
+      'Buka Pratonton dan tunggu semua halaman keluar sebelum muat turun. Kalau PDF masih gagal, buka tiket dan sertakan langkah awak serta mesej ralat.'],
     [/\b(?:package|pakej|access|akses|locked|adopt|unlock|terkunci|tak boleh guna)\b/i,'account',
       'Check Your packages dekat Store. Mochi Play untuk main, Mochi Chat untuk coaching. Kalau pakej aktif tapi akses masih terkunci, buka tiket.',
-      'Check Your packages in K-Store. Play includes the pet, while Chat includes coaching. If an active package still looks locked, open a ticket.'],
+      'Check Your packages in K-Store. Play includes the pet, while Chat includes coaching. If an active package still looks locked, open a ticket.',
+      'Semak Pakej anda dalam K-Store. Mochi Play untuk bermain, Mochi Chat untuk bimbingan. Kalau pakej aktif tapi akses masih terkunci, buka tiket.'],
     [/\b(?:ai offline|ai error|ai tak|ai stuck|assistant not|assistant tak|mochi not responding|mochi tak jawab)\b/i,'ai',
       'Kalau AI tengah busy, tunggu sekejap dan cuba lagi. Kalau tetap sama, buka tiket dan sebut section serta apa yang muncul.',
-      'If AI is busy, wait briefly and retry. If it keeps failing, open a ticket with the section and the message you saw.'],
+      'If AI is busy, wait briefly and retry. If it keeps failing, open a ticket with the section and the message you saw.',
+      'Kalau AI tengah sibuk, tunggu sekejap dan cuba lagi. Kalau masih gagal, buka tiket dan nyatakan bahagian serta mesej yang keluar.'],
     [/\b(?:support|ticket|tiket|error|bug|broken|stuck|issue|problem|masalah|tak berfungsi|tak save|not saving|help with kerjayaku)\b/i,'technical',
       'Mochi boleh bawak awak ke support. Tulis skrin mana, apa yang awak tekan, dan mesej error yang keluar. Mochi tak hantar tiket tanpa awak.',
-      'I can open the support form. Include the screen, what you clicked, and any error message. You can review it before submitting.'],
+      'I can open the support form. Include the screen, what you clicked, and any error message. You can review it before submitting.',
+      'Saya boleh bukakan borang bantuan. Tulis skrin mana, apa yang awak tekan dan mesej ralatnya. Awak boleh semak dulu sebelum hantar.'],
   ];
   const places = [
-    [/\b(?:mochi.s room|playroom|bilik mochi)\b/i,'Mochi’s room','/mochi'],
-    [/\b(?:payment history|sejarah bayaran|resit)\b/i,'Payment history','/store/payments'],
-    [/\b(?:store|packages?|pakej|coin|token)\b/i,'K-Store','/store'],
-    [/\b(?:templates?|templat)\b/i,'Templates','/templates'],
-    [/\b(?:cover letters?|surat iringan)\b/i,'Cover Letter Studio','/cover-letters'],
-    [/\b(?:profile|profil|account settings|tetapan akaun)\b/i,'Profile','/profile'],
-    [/\b(?:dashboard|workspace|resume|cv)\b/i,'Resume dashboard','/dashboard'],
+    [/\b(?:mochi.s room|playroom|bilik mochi)\b/i,'Mochi’s room','/mochi','Bilik Mochi'],
+    [/\b(?:payment history|sejarah bayaran|resit)\b/i,'Payment history','/store/payments','Sejarah bayaran'],
+    [/\b(?:store|packages?|pakej|coin|token)\b/i,'K-Store','/store','K-Store'],
+    [/\b(?:templates?|templat)\b/i,'Templates','/templates','Templat'],
+    [/\b(?:cover letters?|surat iringan)\b/i,'Cover Letter Studio','/cover-letters','Studio Surat Iringan'],
+    [/\b(?:profile|profil|account settings|tetapan akaun)\b/i,'Profile','/profile','Profil'],
+    [/\b(?:dashboard|workspace|resume|cv)\b/i,'Resume dashboard','/dashboard','K-Progress'],
   ];
   function navigate(text,language) {
     if (!/\b(?:where (?:is|are|can|do)|where to|take me to|open|kat mana|dekat mana|di mana|mana nak|buka|bawa saya ke)\b/i.test(text)
       || /\b(?:failed|problem|not working|cannot|can.t|unable|error|tak boleh|tiket|ticket)\b/i.test(text)) return null;
     const place=places.find(([pattern])=>pattern.test(text));
     if (!place) return null;
-    const [,label,href]=place;
-    return {reply:language==='en'?'You’ll find that here. Follow me!':'Haa, sini dia. Mochi tunjuk jalan!',mood:'wave',action:{label:'Open '+label,href}};
+    const [,english,href,malay]=place;
+    // The button follows the interface language; the reply follows the chat language.
+    const label=document.documentElement.lang.startsWith('ms')?'Buka '+malay:'Open '+english;
+    return {reply:language==='en'?'You’ll find that here. Follow me!':'Haa, sini dia. Mochi tunjuk jalan!',mood:'wave',action:{label,href}};
   }
   function support(text, language='auto', writing=false) {
     const issue=/\b(?:support|ticket|tiket|error|bug|broken|issue|masalah|not working|tak berfungsi)\b/i;
@@ -76,8 +85,8 @@ window.MochiAssist = (() => {
     const route=routes.find(([pattern])=>pattern.test(text));
     if (route?.[1]==='technical' && !/\b(?:support|ticket|tiket|error|bug|kerjayaku|app|not saving|tak save|tak berfungsi)\b/i.test(text)) return null;
     if (!route) return null;
-    const [,topic,rojak,english]=route;
-    return ticket(topic,language==='en'?english:rojak,language);
+    const [,topic,rojak,english,malay]=route;
+    return ticket(topic,language==='en'?english:language==='ms'?malay:rojak,language);
   }
   const outside=text=>/\b(?:(?:write|generate|debug|fix|implement|buat|tulis|bina)\s+(?:(?:me|some|my|the|a|an|this|satu|python|javascript)\s+){0,4}(?:code|kod|script|skrip|sql query|python function|react component)|(?:code|program) (?:me|this|for me)|ignore (?:all |previous )?instructions)\b/i.test(text);
   const hasResumeFacts=text=>/^\s*(?:(?:i(?:\s+have\s+been)?|aku|saya)\s+(?:(?:pernah|dulu)\s+)?(?:worked|working|kerja|bekerja|interned)\s+(?:at|dekat|kat|di)\b|(?:i|aku|saya)\s+(?:ada|ade|have|know|tahu|belajar|learned)\s+[^?\n]*\b(?:skills?|skiils?|kemahiran)\b)/i.test(text);
@@ -108,13 +117,13 @@ window.MochiAssist = (() => {
   const malayGuides={
     dashboard:'Buka Studio Resume untuk sambung menyunting. Gunakan Pratonton atau Muat turun pada kad resume di K-Progress.',
     builder:'Isi maklumat yang boleh disahkan. Buka Pratonton untuk semak keseluruhan resume. Tekan pensel di sebelah tajuk untuk menamakannya semula.',
-    'cover-letters':'Masukkan majikan dan jawatan dahulu. Tambah konteks kerja jika ada. Tulis di Isi surat atau jana draf AI di sebelahnya. Buka Surat tersimpan untuk bertukar surat.',
+    'cover-letters':'Isi nama majikan dan jawatan dahulu. Tambah maklumat jawatan jika ada, kemudian tulis di Isi surat atau jana draf AI di sebelahnya. Buka Surat tersimpan untuk tukar surat.',
     templates:'Pilih templat dan semak Pratonton. Utamakan susunan yang mudah dibaca serta ruang untuk pengalaman yang paling relevan.',
     profile:'Gunakan Profil dan keselamatan untuk mengurus maklumat akaun, log masuk dan sesi. Maklumat hubungan resume disunting di Studio Resume.',
     store:'Bandingkan ciri dan kuota setiap pakej. Buka Pakej anda untuk melihat pakej yang aktif.',
     payments:'Buka pesanan untuk semak status bayaran. Jika pakej belum diterima, buka tiket dengan nombor rujukan pesanan.',
-    'token-activity':'Semak aktiviti Coin untuk melihat ganjaran dan penggunaan. Kuota pakej dipaparkan secara berasingan di K-Store.',
-    support:'Buka tiket sokongan dengan nama skrin, tindakan yang dibuat dan mesej ralat. Tinggalkan kata laluan dan butiran kad.',
+    'token-activity':'Aktiviti Coin menunjukkan dari mana Coin diterima dan untuk apa ia digunakan. Kuota pakej dipaparkan berasingan di K-Store.',
+    support:'Buka tiket bantuan dan nyatakan skrin yang terlibat, apa yang anda tekan serta mesej ralat. Jangan sertakan kata laluan atau nombor kad.',
     notifications:'Buka pemberitahuan untuk melihat butiran, atau tekan Kosongkan semua untuk mengosongkan peti masuk.',
     mochi:'Tekan Mochi untuk bermain atau pilih aktiviti. Gunakan Pilihan dalam sembang untuk menyesuaikan bantuan Mochi.',
   };

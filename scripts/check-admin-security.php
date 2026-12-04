@@ -77,6 +77,32 @@ foreach (['/api/admin/roles', '/api/admin/permissions', '/api/admin/admins/2/ses
 $check(AdminRoutes::capabilities('/api/admin/account/sessions', 'GET') === [] && AdminRoutes::capabilities('/api/admin/two-factor/setup', 'POST') === [], 'Own account routes need no module permission');
 $check(\ReGen\Routes::publicAuthMutation('/api/admin/auth/two-factor', 'POST'), 'Sign-in code step is a public auth post');
 
+// Security monitor guide: diagnostics keep codes and schema names only, and old records can be traced in the log.
+$cause = new PDOException("SQLSTATE[42S02]: Base table or view not found: 1146 Table 'secretdb.mochi_profiles' doesn't exist for ali@example.com");
+$cause->errorInfo = ['42S02', 1146, ''];
+$found = \ReGen\IncidentGuide::diagnostics($cause, 'request');
+$text = \ReGen\IncidentGuide::record($found, '0123456789abcdef');
+$check(($found['object'] ?? '') === 'mochi_profiles' && !str_contains($text, 'ali@example.com') && !str_contains($text, 'secretdb'), 'Diagnostics keep the table name and no message text');
+$check(\ReGen\IncidentGuide::parse($text)['databaseCode'] === '1146' && \ReGen\IncidentGuide::reference($text) === '0123456789abcdef', 'Recorded diagnostics read back');
+$check(\ReGen\IncidentGuide::route('/api/resumes/42/share/AbC123token456789012345678901') === '/api/resumes/{id}/share/{value}', 'Record numbers and tokens are masked in paths');
+$guide = \ReGen\IncidentGuide::describe('runtime:abc:2026-12-04-08', $text, \ReGen\IncidentGuide::parse($text), false);
+$check($guide['kind'] === 'db_schema' && str_contains($guide['meaning'], 'mochi_profiles') && in_array('check', $guide['actions'], true), 'A missing table is explained and can be rechecked');
+$check(\ReGen\IncidentGuide::describe('runtime:abc:x', 'A request could not complete. Reference 0123456789abcdef. Check the log.', [], true)['kind'] === 'unknown', 'Older records say that details were not kept');
+foreach (['login:a:1' => 'login', 'mail:x' => 'mail', 'worker:x' => 'worker', 'storage:x' => 'storage', 'audit-fallback:x' => 'audit', 'managed-updates:x' => 'live'] as $key => $kind) {
+    foreach ([false, true] as $malay) $check(\ReGen\IncidentGuide::describe($key, 'Detected.', [], $malay)['kind'] === $kind, "Guidance exists for $kind");
+}
+$log = tempnam(sys_get_temp_dir(), 'log');
+file_put_contents($log, '[04-Dec] [ReGen PHP Error] {"requestId":"0123456789abcdef","type":"PDOException","source":"A.php:1","password":"x"}' . "
+");
+$traced = \ReGen\IncidentGuide::fromLog(['0123456789abcdef'], $log);
+unlink($log);
+$check($traced === ['0123456789abcdef' => ['type' => 'PDOException', 'source' => 'A.php:1']], 'Only known diagnostic fields are read from the log');
+
+// Opening a user's document needs both permissions, and only the three read paths exist.
+foreach (['/api/admin/users/5/resumes/9', '/api/admin/users/5/letters/9/pdf', '/api/admin/users/5/resumes/9/preview'] as $path) {
+    $check(AdminRoutes::capabilities($path, 'GET') === ['users.view', 'users.documents'] && AdminRoutes::capabilities($path, 'POST') !== ['users.view', 'users.documents'], "Document view is read-only and guarded: $path");
+}
+
 if (!in_array('--integration', $argv, true)) {
     echo "Admin security checks passed ($assertions assertions; unit only, no database).\n";
     exit(0);
@@ -162,6 +188,59 @@ try {
     $roles->assign($delegateId, ['roleId' => null, 'purpose' => 'Handles support tickets', 'version' => 2], $superId);
     $roles->delete($customId, $superId);
     $check($roles->find($customId) === null, 'Unused custom role deleted');
+    $alerts = new \ReGen\AdminAlertService($db);
+    $monitor = new \ReGen\OperationsMonitor($db);
+    $record = 'A request could not complete. Reference 0123456789abcdef. Technical: type=LogicException; source=A.php:1';
+    foreach (['01', '02'] as $hour) $alerts->incident('runtime:feed:2026-12-04-' . $hour, 'high', 'Fixture', $record, 'operations');
+    $alerts->incident('runtime:beef:2026-12-04-01', 'high', 'Fixture', $record, 'operations');
+    $alerts->incident('mail:2026-12-04-01', 'medium', 'Email delivery needs attention', '1 notification emails need investigation.', 'notifications');
+    $listed = $monitor->security()['incidents'];
+    $check(count($listed) === 3, 'Repeats of one problem are grouped');
+    $repeated = array_values(array_filter($listed, static fn(array $row): bool => (int) $row['occurrences'] === 2))[0];
+    $monitor->followUp((int) $repeated['id'], 'resolved', 'Fixture resolution note', $superId, true);
+    $check((int) $db->query("SELECT COUNT(*) FROM security_incidents WHERE status='resolved'")->fetchColumn() === 2, 'Resolving covers the repeats and nothing else');
+    $mailIssue = (int) $db->query("SELECT id FROM security_incidents WHERE incident_key LIKE 'mail:%'")->fetchColumn();
+    $check($monitor->recheck($mailIssue, $superId, false) === true, 'An email issue closes once nothing is failing');
+    $other = (int) $db->query("SELECT id FROM security_incidents WHERE incident_key LIKE 'runtime:beef%'")->fetchColumn();
+    $check($throws(fn() => $monitor->recheck($other, $superId, false)), 'Code errors cannot be closed by a check');
+    $alerts->incident('runtime:dbdb:2026-12-04-01', 'high', 'Fixture', 'A request could not complete. Reference 1123456789abcdef. Technical: type=PDOException; source=A.php:1; sqlState=42S02; databaseCode=1146', 'operations');
+    $meaning = static fn(): string => implode(' ', array_map(static fn(array $row): string => ($row['guide']['kind'] ?? '') === 'db_schema' ? $row['guide']['meaning'] : '', $monitor->security()['incidents']));
+    $check(str_contains($meaning(), 'finds nothing missing now'), 'A database issue says when the upgrade is already in place');
+    $db->exec('DROP TABLE landing_source_daily');
+    $check(str_contains($meaning(), 'Missing right now: landing_source_daily.'), 'A database issue names what is still missing');
+    foreach (['03', '04'] as $hour) $alerts->incident('mail:2026-12-04-' . $hour, 'medium', 'Email delivery needs attention', '1 notification emails need investigation.', 'notifications');
+    $all = $monitor->recheckAll($superId, false);
+    $check($all === ['cleared' => 1, 'still' => 1, 'manual' => 1], 'Check all closes what has cleared, once per problem: ' . json_encode($all));
+    $check((int) $db->query("SELECT COUNT(*) FROM security_incidents WHERE status<>'resolved'")->fetchColumn() === 2, 'Unfixed and code issues stay open, cleared repeats close');
+
+    $db->exec("INSERT INTO users (first_name,last_name,email,password_hash) VALUES ('Doc','Owner','owner@example.test','x'),('Other','Person','other@example.test','x')");
+    [$ownerId, $otherId] = array_map('intval', $db->query("SELECT id FROM users WHERE email IN ('owner@example.test','other@example.test') ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
+    $data = json_encode(\ReGen\TemplateCatalog::sample('classic'), JSON_THROW_ON_ERROR);
+    $db->prepare('INSERT INTO resumes (user_id,title,resume_data) VALUES (?,?,?)')->execute([$ownerId, 'Fixture resume', $data]);
+    $resumeId = (int) $db->lastInsertId();
+    $db->prepare("INSERT INTO cover_letters (user_id,resume_id,company,role,company_details,job_description,body,letter_date) VALUES (?,?,?,?,'','','',CURRENT_DATE)")->execute([$ownerId, $resumeId, 'Syarikat', 'Analyst']);
+    $letterId = (int) $db->lastInsertId();
+    $db->exec('UPDATE realtime_delivery_state SET failures=3,retry_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR WHERE id=1');
+    $sent = [];
+    $good = (new \ReGen\ManagedRealtime($db, static function (array $channels, string $event) use (&$sent): void { $sent[] = [$channels, $event]; }))->test($superId, false);
+    $check($good['ok'] && $sent[0] === [['private-regen-admin-account-' . $superId], 'wake'], 'A live update test sends only a wake-up to the tester');
+    $check((int) $db->query('SELECT failures FROM realtime_delivery_state WHERE id=1')->fetchColumn() === 0, 'A passing test lets waiting updates flow again');
+    $bad = (new \ReGen\ManagedRealtime($db, static function (): void { throw new \Pusher\ApiErrorException('Invalid signature auth_signature=abc', 401); }))->test($superId, false);
+    $check(!$bad['ok'] && $bad['result'] === 'credentials' && !str_contains($bad['message'], 'abc'), 'A rejected key is named without repeating the provider reply');
+    foreach (['app' => [404, 'x'], 'limit' => [429, 'x'], 'network' => [0, 'x'], 'certificate' => [0, 'cURL error 60'], 'provider' => [500, 'x']] as $expected => [$status, $text]) {
+        $check(\ReGen\ManagedRealtime::reason(new \Pusher\ApiErrorException($text, $status)) === $expected, "Live update failure is classified: $expected");
+    }
+    $documents = new \ReGen\Admin\UserDocuments($db);
+    $found = $documents->find($ownerId, 'resumes', $resumeId);
+    $check(str_contains($documents->html($found), 'cv-'), 'A saved resume renders for its owner record');
+    $texts = implode(' ', array_column($documents->checks($ownerId, $documents->find($ownerId, 'letters', $letterId), false), 'text'));
+    $check(str_contains($texts, 'the letter has no text'), 'An empty letter says why it cannot be downloaded');
+    foreach (['resumes' => $resumeId, 'letters' => $letterId] as $kind => $id) {
+        $hidden = false;
+        try { $documents->find($otherId, $kind, $id); } catch (\OutOfBoundsException) { $hidden = true; }
+        $check($hidden, "A document cannot be opened under another account: $kind");
+    }
+
     $events = $db->query("SELECT event_type FROM audit_logs ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
     foreach (['admin.two_factor_enabled', 'admin.two_factor_failed', 'admin.account_locked', 'admin.two_factor_reset', 'admin.access_assigned', 'admin.role_created', 'admin.role_updated', 'admin.role_deleted'] as $event) {
         $check(in_array($event, $events, true), "Audit event recorded: $event");

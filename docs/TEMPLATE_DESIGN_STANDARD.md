@@ -13,7 +13,7 @@ Implemented 5 November 2026. This updates the existing 16 designs; it does not a
 
 New defaults: A4, 18 mm margins, 11 pt body, 1.30 leading, 10 pt between sections, 6 pt between entries and 1.5 pt between bullets. The individual designs specify names at 25-30 pt, headlines around 11-12 pt, section labels around 11-14 pt, bold role titles at least as large as body copy, and contact/date metadata at 9.5 pt. Long names reduce in size by default; explicit name sizes can wrap naturally. Text is left aligned within the reading column.
 
-Controls offer 10-12 pt body text, 22/26/30 pt names, 11/12/13 pt headings, three section-spacing presets, independent 1.25/1.30/1.35/1.45 leading, 12.7/18/22 mm margins, heading case, right-aligned or separate-line dates, monochrome or restrained template accents, and existing section-order presets/reordering. Restore design defaults resets appearance only. Choices are allowlisted on the server and saved atomically with section/writing preferences.
+Controls offer 10-12 pt body text, 22/26/30 pt names, 11/12/13 pt headings, three section-spacing presets, independent 1.25/1.30/1.35/1.45 leading, 12.7/18/22 mm margins, heading case, same-line or separate-line dates (always left-aligned under the title), monochrome or restrained template accents, and existing section-order presets/reordering. Restore design defaults resets appearance only. Choices are allowlisted on the server and saved atomically with section/writing preferences.
 
 The six genuine bundled families are Inter, Source Sans 3, Lato, EB Garamond, Libre Baskerville and DejaVu Serif. Labels describe the actual exported family. Legacy Arial/Calibri and Times/Georgia settings continue to map to the earlier sans/serif families. No proprietary Windows fonts or remote runtime font requests are required. Only the selected regular/bold faces are declared in the document; losslessly compressed WOFF2 copies serve browser previews with identical glyph coverage and advances.
 
@@ -57,3 +57,22 @@ All 16 designs were reviewed for spacing. The default introduction gap is 8 pt i
 The isolated browser fixture verified native 1.25x density plus simulated 2x/3x/4x modes. Fit view at 794 CSS pixels produced 993, 1588 and 2382 backing pixels at 1.25x, 2x and 3x respectively. At 160% zoom on a 2x display, 1270 CSS pixels produced 2540 backing pixels. At a 375 px viewport with 3x density and 160% zoom, a 434 CSS-pixel page produced 1302 backing pixels. Extreme 4x/200% zoom stayed within the canvas ceiling. Resizing, multi-page rendering, cancellation and immediate document replacement were also exercised. These are component tests, not physical-device certification.
 
 `python scripts/check-template-spacing.py` checks intersecting text rectangles and portrait/text collisions in all public designs and customization cases. Aligned role/date text is allowed when its rectangles do not intersect. The updated review PNGs are individual 1588 px pages; the PDF collection preserves vector text for full-size inspection.
+
+## Application document standard (4 December 2026)
+
+These rules apply to all 20 designs and the matching cover letters. `scripts/check-templates.php` enforces the sizes, fills and skill rows.
+
+| Area | Rule |
+|---|---|
+| Page | A4. At least 12.7 mm margins (16 mm resume default, 23 mm letter default); older smaller saved values render at 12.7 mm. |
+| Reading order | One column. Nothing set side by side, including contact details. Name and contacts are body text, never a PDF header or footer. |
+| Type | Embedded open fonts. 11 pt body by default (Garamond set 0.5 pt up, Baskerville 0.5 pt down with added leading). Section headings at least 11 pt. Names 30 pt or less. |
+| Spacing | Heading and name tracking of 0.05em or less. Headings sit on their own line with visible space below. |
+| Colour | Dark text on white. Accent colour for names, headings, dates and rules only. Fills appear only in the four portrait designs. |
+| Content | Standard section names. Employer, location and employment type, then left-aligned dates. One skill category per line. |
+| File | Real selectable text, document title "Name - Resume" or "Name - Cover letter", well under Greenhouse's 2.5 MB parsing limit. |
+| Photos | Portrait designs are a separate category for applications that ask for a photo. Graphics and photos can cause partial parsing. |
+
+After changing a design, run `php scripts/check-template-extraction.php` (needs `pdftotext`; set `PDFTOTEXT` if it is not on PATH). It reads every design back in reading-order, raw and physical-layout modes.
+
+Sources reviewed: [Greenhouse: unsuccessful resume parse](https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse) (letter spacing, columns, graphics and photos, headers and footers, unclear sections, 2.5 MB limit), [USC resume format guidelines](https://careers.usc.edu/resources/resume-format-guidelines/), [UT Dallas technical resume practices](https://engineering.utdallas.edu/engage/students/technical-resume-best-standards-and-practices) and [Jobstreet Malaysia cover letter length](https://my.jobstreet.com/career-advice/article/how-long-a-cover-letter-should-be). Published advice varies and none of it guarantees how a particular employer system reads a file.

@@ -24,13 +24,23 @@
     </div>
   </header>
   <main id="main-content" tabindex="-1" class="k-welcome">
-    <div class="k-welcome-card">
-      <div class="k-welcome-progress" id="welcome-progress" hidden>
-        <p id="welcome-step"></p>
-        <progress id="welcome-bar" max="1" value="0" aria-labelledby="welcome-step"></progress>
+    <div class="k-welcome-shell">
+      <aside class="k-welcome-stage" aria-label="{{i18n.welcome.journey}}">
+        <p class="k-welcome-headline">{{i18n.welcome.stageTitle}} <span>{{i18n.welcome.stageAccent}}</span></p>
+        <ol class="k-welcome-journey" id="welcome-journey" hidden></ol>
+        <div class="k-welcome-guide">
+          <img src="/img/mochi-coach.webp" alt="" width="96" height="96" decoding="async">
+          <p id="welcome-mochi" aria-live="polite">{{i18n.welcome.mochiHello}}</p>
+        </div>
+      </aside>
+      <div class="k-welcome-card">
+        <div class="k-welcome-progress" id="welcome-progress" hidden>
+          <p id="welcome-step"></p>
+          <progress id="welcome-bar" max="1" value="0" aria-labelledby="welcome-step"></progress>
+        </div>
+        <div id="welcome-content" aria-busy="true"><p class="k-welcome-note" role="status">{{i18n.welcome.loading}}</p></div>
+        <noscript><p class="k-welcome-note">{{i18n.welcome.needsScript}}</p></noscript>
       </div>
-      <div id="welcome-content" aria-busy="true"><p class="k-welcome-note" role="status">{{i18n.welcome.loading}}</p></div>
-      <noscript><p class="k-welcome-note">{{i18n.welcome.needsScript}}</p></noscript>
     </div>
   </main>
 </body>

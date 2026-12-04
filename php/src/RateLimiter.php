@@ -43,64 +43,24 @@ final class RateLimiter
 
         $key = hash('sha256', $bucket . '|' . $identity);
         $now = time();
+        $expires = $now + $windowSeconds + 60;
         $retryAfter = 0;
-        $db->beginTransaction();
-        try {
-            $seed = $db->prepare(
-                'INSERT IGNORE INTO app_rate_limits
-                    (bucket_key, bucket_name, window_started_at, request_count, expires_at)
-                 VALUES (?, ?, ?, 0, ?)'
-            );
-            $seed->execute([
-                $key,
-                mb_substr($bucket, 0, 80),
-                $now,
-                $now + $windowSeconds + 60,
-            ]);
-            $select = $db->prepare(
-                'SELECT window_started_at, request_count
-                 FROM app_rate_limits
-                 WHERE bucket_key = ?
-                 FOR UPDATE'
-            );
-            $select->execute([$key]);
-            $state = $select->fetch();
-            $startedAt = is_array($state) ? (int) ($state['window_started_at'] ?? 0) : 0;
-            $count = is_array($state) ? (int) ($state['request_count'] ?? 0) : 0;
-
-            if ($startedAt <= 0 || $startedAt + $windowSeconds <= $now) {
-                $startedAt = $now;
-                $count = 0;
-            }
-
-            if ($count >= $limit) {
-                $retryAfter = max(1, ($startedAt + $windowSeconds) - $now);
-            } else {
-                $count++;
-                $upsert = $db->prepare(
-                    'INSERT INTO app_rate_limits
-                        (bucket_key, bucket_name, window_started_at, request_count, expires_at)
-                     VALUES (?, ?, ?, ?, ?)
-                     ON DUPLICATE KEY UPDATE
-                        bucket_name = VALUES(bucket_name),
-                        window_started_at = VALUES(window_started_at),
-                        request_count = VALUES(request_count),
-                        expires_at = VALUES(expires_at)'
-                );
-                $upsert->execute([
-                    $key,
-                    mb_substr($bucket, 0, 80),
-                    $startedAt,
-                    $count,
-                    $startedAt + $windowSeconds + 60,
-                ]);
-            }
-            $db->commit();
-        } catch (Throwable $error) {
-            if ($db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $error;
+        // One atomic statement: no explicit transaction or row lock held across round trips, which matters
+        // because live-update checks pass through here. LAST_INSERT_ID(expr) hands back this request's own
+        // count. Assignment order matters: request_count must read the old window_started_at.
+        $db->prepare(
+            'INSERT INTO app_rate_limits (bucket_key, bucket_name, window_started_at, request_count, expires_at)
+             VALUES (?, ?, ?, LAST_INSERT_ID(1), ?)
+             ON DUPLICATE KEY UPDATE
+                request_count = LAST_INSERT_ID(IF(window_started_at + ? <= ?, 1, LEAST(request_count + 1, ?))),
+                expires_at = IF(window_started_at + ? <= ?, ?, expires_at),
+                window_started_at = IF(window_started_at + ? <= ?, ?, window_started_at)'
+        )->execute([$key, mb_substr($bucket, 0, 80), $now, $expires,
+            $windowSeconds, $now, $limit + 1, $windowSeconds, $now, $expires, $windowSeconds, $now, $now]);
+        if ((int) $db->lastInsertId() > $limit) {
+            $window = $db->prepare('SELECT window_started_at FROM app_rate_limits WHERE bucket_key = ?');
+            $window->execute([$key]);
+            $retryAfter = max(1, (int) $window->fetchColumn() + $windowSeconds - $now);
         }
 
         if (random_int(1, 100) === 1) {

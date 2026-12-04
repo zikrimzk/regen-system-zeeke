@@ -1,5 +1,6 @@
 /* One pricing source for labels, confirmations and account balances. */
 window.ReGenTokens=(()=>{
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('gate.'+key,fallback)||fallback);
   let queue=Promise.resolve(),prices={},aiCosts={},request=null,refreshTimer,observer,lastPriceSignature='',pollTimer,balanceRevision=0,accessDialog=null;
   let balance;
   const originalLabels=new WeakMap();
@@ -9,26 +10,26 @@ window.ReGenTokens=(()=>{
   const priceLocked=price=>Boolean(price?.blocked)||(price?.mode==='package_only'&&!price.packageUnlocked&&!price.packageUses);
   const resetDate=value=>new Intl.DateTimeFormat(window.ReGenText?.locale||'en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'}).format(new Date(String(value).replace(' ','T')+'Z'));
   const storeUrl=key=>key?'/store?feature='+encodeURIComponent(key)+'#package-offers':'/store';
-  const upgradeCopy={
-    cover_letters:['Add cover letters to your workspace','Write a tailored letter to send with your resume.'],
-    cover_letter_create:['Create a tailored cover letter','Keep a separate letter for each role you apply for.'],
-    ai_assist:['Get a head start with Assist me','Turn your experience and notes into a draft you can review and edit.'],
-    ai_refine:['Polish your writing with Refine','Review suggested edits and choose what to keep.'],
-    pdf_download:['Download your application','Get a PDF ready to upload or share.'],
-    templates:['Find your next resume design','Explore packages with access to more templates.']
-  };
+  // Resolved when a dialog opens, because the wording dictionary loads after this file.
+  const upgradeCopy=()=>({
+    cover_letters:[tx("coverTitle","Add cover letters to your workspace"),tx("coverBody","Write a tailored letter to send with your resume.")],
+    cover_letter_create:[tx("createTitle","Create a tailored cover letter"),tx("createBody","Keep a separate letter for each role you apply for.")],
+    ai_assist:[tx("assistTitle","Get a head start with Assist me"),tx("assistBody","Turn your experience and notes into a draft you can review and edit.")],
+    ai_refine:[tx("refineTitle","Polish your writing with Refine"),tx("refineBody","Review suggested edits and choose what to keep.")],
+    pdf_download:[tx("pdfTitle","Download your application"),tx("pdfBody","Get a PDF ready to upload or share.")],
+    templates:[tx("templatesTitle","Find your next resume design"),tx("templatesBody","Explore packages with access to more templates.")]
+  });
   function actionState(price) {
     if (!price) return {kind:'',text:'',hint:''};
     if (priceLocked(price)) {
-      const text=price.packageIncluded?'Limit reached':'Locked';
-      return {kind:'locked',text:'',hint:text+'. View packages for this feature.'};
+      const text=price.packageIncluded?tx("limitReached","Limit reached"):tx("locked","Locked");
+      return {kind:'locked',text:'',hint:tx("viewForFeature","{state}. View packages for this feature.",{state:text})};
     }
-    if (price.packageUnlocked) return {kind:'',text:'',hint:price.packageUnlimited?'Unlimited uses in your package.':''};
-    if (price.packageUses>0) return {kind:'uses',text:price.packageUses+' left',hint:price.packageUses+' package '+(price.packageUses===1?'use':'uses')+' left.'};
-    if (price.credits>0) return {kind:'uses',text:price.credits+' left',hint:price.credits+' prepaid '+(price.credits===1?'use':'uses')+' left.'};
+    if (price.packageUnlocked) return {kind:'',text:'',hint:price.packageUnlimited?tx("unlimited","Unlimited uses in your package."):''};
+    if (price.packageUses>0) return {kind:'uses',text:tx("left","{count} left",{count:price.packageUses}),hint:price.packageUses===1?tx("packageUseOne","{count} package use left.",{count:price.packageUses}):tx("packageUseMany","{count} package uses left.",{count:price.packageUses})};
+    if (price.credits>0) return {kind:'uses',text:tx("left","{count} left",{count:price.credits}),hint:price.credits===1?tx("prepaidOne","{count} prepaid use left.",{count:price.credits}):tx("prepaidMany","{count} prepaid uses left.",{count:price.credits})};
     if (price.mode==='free'||price.unlocked) return {kind:'',text:'',hint:''};
-    const label=price.cost+' Coin';
-    return {kind:'tokens',text:String(price.cost),hint:label+(price.mode==='unlock'?' to unlock.':' per use.')};
+    return {kind:'tokens',text:String(price.cost),hint:price.mode==='unlock'?tx("toUnlock","{count} Coin to unlock.",{count:price.cost}):tx("perUse","{count} Coin per use.",{count:price.cost})};
   }
   function bind(element,key,base){
     if(!element)return;
@@ -40,7 +41,7 @@ window.ReGenTokens=(()=>{
     const price=prices[element.dataset.priceFeature];
     element.toggleAttribute('data-package-hidden',price?.hiddenByPackage===true);
     if(price?.hiddenByPackage) return;
-    if(element.dataset.loading==='true'||element.closest('[aria-busy="true"]')||(element.disabled&&/^(Preparing|Saving|Loading|Writing|Downloading|Uploading|Creating|Generating|Applying)/i.test(element.textContent.trim())))return;
+    if(element.dataset.loading==='true'||element.closest('[aria-busy="true"]')||(element.disabled&&/^(Preparing|Saving|Loading|Writing|Downloading|Uploading|Creating|Generating|Applying|Menyediakan|Menyimpan|Memuat|Menulis|Menghasilkan|Menjana|Membina|Menggunakan|Sedang)/i.test(element.textContent.trim())))return;
     const base=element.dataset.priceBase;if(!base)return;
     const state=actionState(prices[element.dataset.priceFeature]);
     let label=element.querySelector('.token-action-label');
@@ -99,6 +100,7 @@ window.ReGenTokens=(()=>{
   const interfaceLabels = {
     'Preview':'common.preview', 'Download':'common.download', 'Page setup':'studio.pageSettings', 'Appearance':'common.appearance',
     'Continue editing':'dashboard.continue', 'Create resume':'public.build', 'Save letter':'letter.save', 'Generate draft':'letter.aiGenerate',
+    'Upload photo':'gate.uploadPhoto', 'Unlock feature':'gate.unlockFeature', 'Regenerate':'gate.regenerate', 'Refine':'gate.refine', 'Assist me':'gate.assistMe',
   };
   function sync(){
     for(const [selector,key] of [['.assist-launcher','ai_assist'],['.ai-refine-row,.ai-section-result','ai_refine'],['.ats-review-request','ai_review'],['#generate-letter','ai_cover_letter']]){
@@ -122,7 +124,7 @@ window.ReGenTokens=(()=>{
         }
         return;
       }
-      link.title='See packages with cover letters';
+      link.title=tx("coverNav","See packages with cover letters");
       if(existing)return;
       const icon=document.createElement('span');
       icon.className='nav-access-icon';
@@ -145,7 +147,7 @@ window.ReGenTokens=(()=>{
   function updateBalance(value){
     balanceRevision++;
     balance = value;
-    document.querySelectorAll('[data-token-total]').forEach(element=>{element.textContent=ReGenCommerce.number(value.total);const link=element.closest('a');if(link){link.title=`${value.base} base + ${value.bonus} bonus & saved Coin`;link.setAttribute('aria-label',`${ReGenCommerce.number(value.total)} ${window.ReGenText?.get('commerce.available', 'Coin available') || 'Coin available'}`);}});
+    document.querySelectorAll('[data-token-total]').forEach(element=>{element.textContent=ReGenCommerce.number(value.total);const link=element.closest('a');if(link){link.title=tx("balanceTitle","{base} base + {bonus} bonus & saved Coin",{base:value.base,bonus:value.bonus});link.setAttribute('aria-label',`${ReGenCommerce.number(value.total)} ${window.ReGenText?.get('commerce.available', 'Coin available') || 'Coin available'}`);}});
     window.dispatchEvent(new CustomEvent('regen:balance-updated',{detail:value}));
   }
   function setAiCosts(costs){Object.assign(aiCosts,costs);sync();}
@@ -154,12 +156,12 @@ window.ReGenTokens=(()=>{
     prices=result.prices;sync();
     // Designs sold individually are listed separately from features, with the same price shape.
     const price=result.prices[input.price?.key||input.key]??result.templatePrices?.[input.price?.key||input.key];if(!price)return false;
-    if(priceLocked(price)){await showAccess({price,message:price.packageIncluded?'Your package allowance is used up.':'Your active packages do not include this feature.'});return false;}
+    if(priceLocked(price)){await showAccess({price,message:price.packageIncluded?tx("allowanceUsedUp","Your package allowance is used up."):tx("notIncluded","Your active packages do not include this feature.")});return false;}
     if(price.mode==='free'||price.unlocked||(!input.ignorePackageBenefits&&(price.packageUnlocked||price.packageUses>0||price.credits>0)))return true;
     return new Promise(resolve=>{
       const dialog=document.createElement('dialog');dialog.className='token-dialog';dialog.setAttribute('aria-labelledby','token-dialog-title');
       const enough=result.wallet.available>=price.cost,reference=crypto.randomUUID();let sending=false;
-      dialog.innerHTML=`<div class="token-dialog-content"><button class="token-close" type="button" aria-label="Close">×</button><p class="token-eyebrow">Confirm Coin use</p><h2 id="token-dialog-title">${safe(price.name)}</h2><p>${price.mode==='unlock'?'Unlock access for your account.':'One use. An unsuccessful action keeps your prepaid credit available.'}</p><div class="token-review-total"><span>${price.mode==='unlock'?'One-time unlock':'One use'}</span><strong>${price.cost.toLocaleString()} <small>Coin</small></strong></div><p class="token-review-balance">Saved Coin available <strong>${Number(result.wallet.available).toLocaleString()}</strong></p><p class="token-dialog-error" role="status">${enough?'':'You need '+(price.cost-result.wallet.available).toLocaleString()+' more saved Coin.'}</p><div class="token-dialog-actions"><button class="btn btn-primary" data-spend ${enough?'':'disabled'}>Use ${price.cost.toLocaleString()} Coin</button><button class="btn btn-secondary" data-cancel>Cancel</button></div><a class="text-link" href="/store">View packages &amp; balance ↗</a></div>`;
+      dialog.innerHTML=`<div class="token-dialog-content"><button class="token-close" type="button" aria-label="${tx("close","Close")}">×</button><p class="token-eyebrow">${tx("confirmCoin","Confirm Coin use")}</p><h2 id="token-dialog-title">${safe(price.name)}</h2><p>${price.mode==='unlock'?tx("unlockNote","Unlock access for your account."):tx("oneUseNote","One use. An unsuccessful action keeps your prepaid credit available.")}</p><div class="token-review-total"><span>${price.mode==='unlock'?tx("oneTime","One-time unlock"):tx("oneUse","One use")}</span><strong>${price.cost.toLocaleString()} <small>Coin</small></strong></div><p class="token-review-balance">${tx("savedAvailable","Saved Coin available")} <strong>${Number(result.wallet.available).toLocaleString()}</strong></p><p class="token-dialog-error" role="status">${enough?'':tx("needSaved","You need {count} more saved Coin.",{count:(price.cost-result.wallet.available).toLocaleString()})}</p><div class="token-dialog-actions"><button class="btn btn-primary" data-spend ${enough?'':'disabled'}>${tx("useCoin","Use {count} Coin",{count:price.cost.toLocaleString()})}</button><button class="btn btn-secondary" data-cancel>${tx("cancel","Cancel")}</button></div><a class="text-link" href="/store">${safe(tx("viewBalance","View packages & balance ↗"))}</a></div>`;
       const returnFocus=document.activeElement;
       const finish=accepted=>{dialog.close();dialog.remove();returnFocus?.isConnected&&returnFocus.focus();resolve(accepted);};
       dialog.querySelector('[data-cancel]').onclick=()=>finish(false);dialog.querySelector('.token-close').onclick=()=>{if(!sending)finish(false);};
@@ -167,9 +169,9 @@ window.ReGenTokens=(()=>{
       dialog.querySelector('[data-spend]').onclick=async()=>{
         if(sending)return;sending=true;dialog.querySelectorAll('button').forEach(button=>button.disabled=true);
         try{
-          const me=await Api.getMe();if(!me.success)throw new Error('Sign in again to continue.');
+          const me=await Api.getMe();if(!me.success)throw new Error(tx("signInAgain","Sign in again to continue."));
           const purchase=await Api.purchaseFeatureAccess({feature:price.key,version:price.version,reference});
-          if(!purchase.success)throw new Error(purchase.message||'Coin use could not complete.');
+          if(!purchase.success)throw new Error(purchase.message||tx("coinFailed","Coin use could not complete."));
           window.dispatchEvent(new CustomEvent('regen:wallet-changed'));finish(true);
         }catch(error){dialog.querySelector('.token-dialog-error').textContent=error.message;sending=false;dialog.querySelectorAll('button').forEach(button=>button.disabled=false);}
       };
@@ -187,17 +189,18 @@ window.ReGenTokens=(()=>{
       const exhausted = !blocked&&(data.code==='PACKAGE_LIMIT_REACHED'||data.price?.packageIncluded);
       const name = data.price?.name;
       const feature = name?.replace(/^[A-Z](?=[a-z])/,letter=>letter.toLowerCase());
-      const copy = upgradeCopy[data.price?.key];
+      const copy = upgradeCopy()[data.price?.key];
+      const usesWord = tx("uses","uses");
       const resets = data.price?.packageResetsAt;
       const title = blocked ? (window.ReGenText?.get('commerce.blockedTitle','This feature is turned off')||'This feature is turned off')
-        : exhausted ? 'Need more '+(feature||'uses')+'?' : copy?.[0]||(feature?'Unlock '+feature:'Your access has changed');
+        : exhausted ? tx("needMoreTitle","Need more {feature}?",{feature:feature||usesWord}) : copy?.[0]||(feature?tx("unlockTitle","Unlock {feature}",{feature}):tx("accessChanged","Your access has changed"));
       const message = blocked
         ? (window.ReGenText?.get('commerce.blockedMessage','This feature is turned off for your account. Contact Support if you think this is a mistake.')||data.message)
         : exhausted
         ? (resets ? (window.ReGenText?.get('commerce.allowanceResets','Your allowance comes back on {date}. You can also choose a package with more uses.')||'').replace('{date}',resetDate(resets))
-          : 'You’ve used the allowance in your current packages. Find a package with more uses.')
-        : copy?.[1]||(feature?'Find a package that includes this feature.':data.message);
-      modal.innerHTML = `<div class="token-dialog-content"><span class="package-dialog-icon">${ReGenIcons.icon('lock')}</span><h2 id="package-options-title">${safe(title)}</h2><p>${safe(message)}</p><div class="token-dialog-actions"><a class="btn btn-primary" href="${blocked?'/support':storeUrl(data.price?.key)}">${feature?'See matching packages':'Explore packages'} ${ReGenIcons.icon('arrowRight')}</a><button class="btn btn-secondary" type="button">Back</button></div></div>`;
+          : tx("usedAllowance","You’ve used the allowance in your current packages. Find a package with more uses."))
+        : copy?.[1]||(feature?tx("findIncluded","Find a package that includes this feature."):data.message);
+      modal.innerHTML = `<div class="token-dialog-content"><span class="package-dialog-icon">${ReGenIcons.icon('lock')}</span><h2 id="package-options-title">${safe(title)}</h2><p>${safe(message)}</p><div class="token-dialog-actions"><a class="btn btn-primary" href="${blocked?'/support':storeUrl(data.price?.key)}">${feature?tx("matching","See matching packages"):tx("explore","Explore packages")} ${ReGenIcons.icon('arrowRight')}</a><button class="btn btn-secondary" type="button">${tx("back","Back")}</button></div></div>`;
       const focus = document.activeElement;
       modal.addEventListener('close',()=>{modal.remove();focus?.isConnected&&focus.focus();accessDialog=null;resolve();},{once:true});
       modal.querySelector('button').onclick=()=>modal.close();
@@ -239,7 +242,7 @@ window.ReGenTokens=(()=>{
   },true);
   document.addEventListener('DOMContentLoaded',()=>{
     const key=document.body.dataset.requiredFeature;
-    if(key){const button=document.querySelector('[data-unlock-feature]');button.onclick=async()=>{button.disabled=true;try{if(await authorize({key}))location.reload();}finally{button.disabled=false;}};refresh().then(()=>{button.hidden=priceLocked(prices[key]);if(!button.hidden)bind(button,key,'Review access');});}
+    if(key){const button=document.querySelector('[data-unlock-feature]');button.onclick=async()=>{button.disabled=true;try{if(await authorize({key}))location.reload();}finally{button.disabled=false;}};refresh().then(()=>{button.hidden=priceLocked(prices[key]);if(!button.hidden)bind(button,key,tx("reviewAccess","Review access"));});}
     let queued=false;observer=new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;sync();});});
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy','data-loading']});
     sync();refresh();

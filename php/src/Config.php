@@ -147,6 +147,7 @@ final class Config
             'mochi.agent_max_rounds' => max(2, min(4, (int) $read('MOCHI_AGENT_MAX_ROUNDS', 3))),
             'mochi.agent_timeout_ms' => max(5000, min(26000, (int) $read('MOCHI_AGENT_TIMEOUT_MS', 26000))),
             'mochi.agent_output_budget' => max(3200, min(12000, (int) $read('MOCHI_AGENT_OUTPUT_BUDGET', 8000))),
+            'pdf.concurrency' => $validatedLimit($read('PDF_CONCURRENCY', 4), 4, 64),
             'lookup.user_agent' => (string) $read(
                 'LOOKUP_USER_AGENT',
                 'ReGenByZeeke/1.0 (institution lookup)'

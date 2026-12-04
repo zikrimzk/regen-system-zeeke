@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if(document.querySelector('.mobile-product-nav')){document.body.classList.add('has-mobile-nav');return;}
   const nav = document.createElement('nav');
   nav.className = 'mobile-product-nav';
-  nav.setAttribute('aria-label','Workspace navigation');
+  nav.setAttribute('aria-label',window.ReGenText?.get('ui.workspaceNav','Workspace navigation')??'Workspace navigation');
   const links = [['/dashboard','Resume','template'],['/cover-letters','Letters','letter'],['/profile','Account','personal']];
   nav.innerHTML = links.map(([url,label,icon]) => `<a href="${url}" ${location.pathname === url || (url === '/dashboard' && location.pathname === '/templates') ? 'aria-current="page"' : ''}>${ReGenIcons.icon(icon)}<span>${label}</span></a>`).join('');
   document.body.append(nav);

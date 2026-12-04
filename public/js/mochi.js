@@ -56,6 +56,86 @@
     ['#letter-body', 'Give one example that connects your experience to the role.', 'letter'],
   ];
 
+  // Mochi's own field tips, spoken in the chat language chosen by the user.
+  const tipsMalay = {
+    'Use the name you want an employer to address you by.':
+      'Guna nama yang awak nak majikan panggil.',
+    'Choose a clear title that matches the work you want to do.':
+      'Pilih tajuk jawatan yang jelas dan sepadan dengan kerja yang awak nak.',
+    'Check the spelling so the right person can be reached.':
+      'Semak ejaan supaya orang yang betul boleh dihubungi.',
+    'Include the country code if an employer might call from overseas.':
+      'Letak kod negara kalau majikan mungkin telefon dari luar negara.',
+    'Use a public link that opens without signing in.':
+      'Guna pautan awam yang boleh dibuka tanpa log masuk.',
+    'Try two lines: what you do, then one thing you bring to this role.':
+      'Cuba dua baris: apa yang awak buat, kemudian satu kelebihan yang awak bawa untuk jawatan ini.',
+    'Pick your campus to fill the location, or keep the school name you type.':
+      'Pilih kampus untuk isi lokasi, atau kekalkan nama sekolah yang awak taip.',
+    'Use the qualification name shown on your transcript or certificate.':
+      'Guna nama kelayakan seperti yang tertulis pada transkrip atau sijil.',
+    'Include a grade if it helps. For CGPA, add the scale.':
+      'Letak gred kalau ia membantu. Untuk CGPA, sertakan skalanya.',
+    'A city or state is usually enough.':
+      'Nama bandar atau negeri biasanya sudah cukup.',
+    'Use the months you know. For ongoing work or study, use the checkbox.':
+      'Isi bulan yang awak ingat. Kalau masih bekerja atau belajar, tandakan kotak itu.',
+    'Tick this if you’re still there. Your resume will show “Present.”':
+      'Tandakan kalau awak masih di situ. Resume akan tunjuk “Present.”',
+    'Use a title that makes your responsibilities easy to understand.':
+      'Guna tajuk yang buat tanggungjawab awak mudah difahami.',
+    'Use a name the reader would recognize.':
+      'Guna nama yang pembaca akan kenal.',
+    'Start with what you did. Add a result or a detail you can explain.':
+      'Mula dengan apa yang awak buat. Tambah hasil atau butiran yang awak boleh jelaskan.',
+    'Give the project a short name that tells the reader what it was.':
+      'Beri projek nama pendek yang terus bagi gambaran.',
+    'Add a type if it gives useful context, like Final Year Project.':
+      'Tambah jenis projek kalau membantu, contohnya Projek Tahun Akhir.',
+    'Say what you built, which part was yours, and how you knew it worked.':
+      'Ceritakan apa yang dibina, bahagian mana awak buat dan macam mana awak tahu ia berjaya.',
+    'Describe your contribution and who it helped.':
+      'Terangkan sumbangan awak dan siapa yang mendapat manfaat.',
+    'Add the language and how comfortably you use it.':
+      'Tambah bahasa dan sejauh mana awak selesa menggunakannya.',
+    'Add skills you can back up with an example. You can paste a list.':
+      'Tambah kemahiran yang awak boleh buktikan dengan contoh. Boleh tampal senarai.',
+    'Name this group for the skills inside it, like Research methods.':
+      'Namakan kumpulan ini ikut kemahiran di dalamnya, contohnya Kaedah penyelidikan.',
+    'Name the achievement and what you did to earn it.':
+      'Nyatakan pencapaian dan apa yang awak buat untuk mendapatkannya.',
+    'Include the credential, issuer, and year. One per line works well.':
+      'Masukkan nama sijil, pengeluar dan tahun. Satu untuk setiap baris.',
+    'Put each entry on its own line, with enough detail to identify it.':
+      'Letak setiap satu pada baris sendiri, dengan butiran yang cukup jelas.',
+    'Choose a heading a reader will recognize quickly.':
+      'Pilih tajuk bahagian yang pembaca cepat faham.',
+    'Use a referee who knows your work and has agreed to be contacted.':
+      'Pilih perujuk yang kenal kerja awak dan sudah setuju untuk dihubungi.',
+    'Copy the company name as it appears in the posting.':
+      'Salin nama syarikat tepat seperti dalam iklan jawatan.',
+    'Use the job title from the listing so the purpose is clear.':
+      'Guna nama jawatan dalam iklan supaya tujuan surat jelas.',
+    '“Hiring Manager” works if you don’t know the recipient’s name.':
+      'Tak tahu nama penerima? “Hiring Manager” sudah memadai.',
+    'Keep the parts of the posting that explain what the employer needs.':
+      'Simpan bahagian iklan yang menerangkan apa yang majikan perlukan.',
+    'Give one example that connects your experience to the role.':
+      'Beri satu contoh yang kaitkan pengalaman awak dengan jawatan ini.',
+    'Choose the option that best matches your situation.':
+      'Pilih yang paling sesuai dengan keadaan awak.',
+    'Tick this only if it applies to you.':
+      'Tandakan hanya kalau ia berkaitan dengan awak.',
+    'Start with the clearest detail. Add more only if it helps the reader.':
+      'Mula dengan butiran paling jelas. Tambah lagi hanya kalau membantu pembaca.',
+    'Use the wording you’d want a reader to see.':
+      'Tulis ayat yang awak nak pembaca nampak.',
+    'Try a verb that tells the reader exactly what you did.':
+      'Cuba kata kerja yang terus tunjuk apa yang awak buat.',
+    'Could this be two or three sentences? Keep the detail that best fits the role.':
+      'Boleh jadikan dua atau tiga ayat? Kekalkan butiran yang paling kena dengan jawatan.',
+  };
+
   function tipFor(field) {
     const match = guidance.find(([selector]) => field.matches(selector));
     if (match) return {text:match[1],kind:match[2]||''};
@@ -91,6 +171,7 @@
     const dockedLayout=matchMedia('(max-width: 760px)');
     let dockVisible=true;
     const text=(key,fallback)=>window.ReGenText?.get('mochi.'+key,fallback) ?? fallback;
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('mochi.'+key,fallback)||fallback);
     const visibilityKey='kerjayaku-mochi-hidden';
     let mascotHidden=false;
     try { mascotHidden=localStorage.getItem(visibilityKey)==='1'; } catch {}
@@ -108,7 +189,7 @@
     const roomSound=den&&find('room-sound',den);
     const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
     const activitySelect=den&&find('activity',den);
-    if (activitySelect) playKit.activities.forEach((activity,i)=>activitySelect.add(new Option(activity.name,i)));
+    if (activitySelect) playKit.activities.forEach((activity,i)=>activitySelect.add(new Option(activity.label,i)));
     const petPosition = playKit.draggable(pet, den ? pet : floating, den ? '' : 'regen-mochi-position', hideBubble);
     const intro=find('intro'), chat=find('chat'), options=find('options'), sleepView=find('sleep-view'), locked=find('locked');
     const history=find('history'), composer=find('compose'), message=composer.elements.message;
@@ -174,6 +255,8 @@
       if (inResumeReview()) return window.ReGenText.get('review.resume',sections.review);
       if (screen==='builder'&&Object.hasOwn(sections,section)) return window.ReGenText.get('section.'+section,sections[section]);
       if (screen==='profile') return text('locationProfile');
+      if (screen==='builder') return tx("screenBuilder","Resume Studio");
+      if (screen==='feedback') return tx("screenFeedback","Feedback");
       return screenLabels[screen] ? window.ReGenText.get('nav.'+screenLabels[screen],screens[screen]) : screens[screen];
     };
     const setText=(node,value)=>{if(node.textContent!==value) node.textContent=value;};
@@ -183,6 +266,7 @@
     const hasProposals=()=>Boolean(history.querySelector('.mochi-proposal'));
     const visibleState=()=>isSleeping()?'sleep':mood;
     const phrase=(english,malay)=>(profile.language==='ms' || (profile.language==='auto' && document.documentElement.lang.startsWith('ms'))) ? malay : english;
+    const say=line=>phrase(line,tipsMalay[line]??line);
     const chatLanguage=text=>profile.language==='auto' && !assist?.useMalay.test(text) ? 'en' : profile.language;
 
     function updateShare() {
@@ -223,13 +307,13 @@
       (den||floating).dataset.mochiMood=pose;
       panel.dataset.mochiMood=pose;
       floating.dataset.mochiOpen=String(open());
-      pet.setAttribute('aria-label',isNapping()?'Mochi is napping':profile.asleep?'Wake Mochi':entitled?'Pet Mochi':'Meet Mochi');
-      pet.title=isNapping()?'Mochi is napping':'Tap or drag Mochi';
+      pet.setAttribute('aria-label',isNapping()?tx("napping","Mochi is napping"):profile.asleep?tx("wake","Wake Mochi"):entitled?tx("petLabel","Pet Mochi"):tx("meetLabel","Meet Mochi"));
+      pet.title=isNapping()?tx("napping","Mochi is napping"):tx("tapDrag","Tap or drag Mochi");
       setText(fx,playKit.effect(pose));
       if (den) {
         den.hidden=!visible;
-        setText(denState,!entitled?text('roomGuest'):pose==='sleep'?text('roomNapping'):mood==='curious'?text('roomReady'):expressions[mood]);
-        setText(denCaption,isNapping()?'Shh… Mochi tengah lena. Nanti dia bangun sendiri.':denLine||(!entitled?teaser:profile.asleep?phrase('Shh… tap to wake me.','Senyap… sentuh untuk kejutkan saya.'):
+        setText(denState,!entitled?text('roomGuest'):pose==='sleep'?text('roomNapping'):mood==='curious'?text('roomReady'):text('expression.'+mood,expressions[mood]));
+        setText(denCaption,isNapping()?phrase('Shh… Mochi tengah lena. Nanti dia bangun sendiri.','Shh… Mochi tengah lena. Nanti dia bangun sendiri.'):denLine||(!entitled?teaser:profile.asleep?phrase('Shh… tap to wake me.','Senyap… sentuh untuk kejutkan saya.'):
           playKit.line(['','Tap je. Berani tak?','Tap me. I dare you.','Sentuh je. Berani tak?'],profile.language)));
         find('den-chat',den).hidden=!entitled;
         if (roomSupport) roomSupport.hidden=!visible;
@@ -242,16 +326,17 @@
       }
       if (roomClosed) {
         roomClosed.hidden=visible;
-        setText(roomClosed,available===false?'Mochi’s room is closed right now.':loadFailed?'Couldn’t check if Mochi is home. Refresh to try again.':'Checking if Mochi is home…');
+        setText(roomClosed,available===false?tx("roomClosed","Mochi’s room is closed right now."):loadFailed?tx("roomCheckFailed","Couldn’t check if Mochi is home. Refresh to try again."):tx("roomChecking","Checking if Mochi is home…"));
       }
       document.querySelectorAll('[data-mochi-room-link]').forEach(link=>link.hidden=available===false);
       setText(find('expression'),entitled&&pose!=='curious'?text('expression.'+pose,expressions[pose]):text('coach','Career coach'));
       locked.hidden=entitled||supporting;
       find('packages').hidden=access!==false;
-      setText(find('access-message'),access===false?text('packageRequired','Mochi comes with selected Kerjayaku packages.'):loadFailed?'I couldn’t check your access. Open Mochi again to retry.':'Checking your Mochi access…');
+      setText(find('access-message'),access===false?text('packageRequired','Mochi comes with selected Kerjayaku packages.'):loadFailed?tx("accessFailed","I couldn’t check your access. Open Mochi again to retry."):tx("accessChecking","Checking your Mochi access…"));
       sleepView.hidden=!entitled||!sleeping||supporting;
       find('wake').hidden=isNapping();
-      setText(find('sleep-copy'),isNapping()?'Mochi dah penat sangat. He’ll wake up on his own in a little while.':'Mochi is asleep. He’ll stay quiet until you wake him.');
+      setText(find('sleep-copy'),isNapping()?phrase('Mochi dah penat sangat. He’ll wake up on his own in a little while.','Mochi dah penat sangat. Sekejap lagi dia bangun sendiri.')
+        : phrase('Mochi is asleep. He’ll stay quiet until you wake him.','Mochi tengah tidur. Dia diam sampai awak kejutkan.'));
       preferenceButton.hidden=!entitled||sleeping;
       find('sleep').hidden=!entitled||sleeping;
       preferenceButton.setAttribute('aria-expanded',String(entitled&&view==='options'));
@@ -272,7 +357,7 @@
         : text('chatPlaceholder');
       const savedGoal=find('saved-goal');
       savedGoal.hidden=!profile.goal;
-      setText(savedGoal,profile.goal?'What we’re working toward: '+profile.goal:'');
+      setText(savedGoal,profile.goal?tx("workingToward","What we’re working toward: ")+profile.goal:'');
       find('forget').hidden=profile.intro!=='known';
       liveButton.hidden=!liveAvailable||!liveFeedback;
       liveButton.setAttribute('aria-pressed',String(profile.live));
@@ -283,7 +368,7 @@
       setText(memoryButton,text(savedConversation?'stopRememberChat':'rememberChat'));
       soundButton.hidden=!allowSound||!playKit.soundCapable();
       soundButton.setAttribute('aria-pressed',String(allowSound&&playKit.soundEnabled()));
-      setText(soundButton,allowSound&&playKit.soundEnabled()?'Mochi sounds on':'Mochi sounds off');
+      setText(soundButton,allowSound&&playKit.soundEnabled()?tx("soundsOn","Mochi sounds on"):tx("soundsOff","Mochi sounds off"));
       if (roomSound) {
         roomSound.hidden=soundButton.hidden;
         roomSound.setAttribute('aria-pressed',String(allowSound&&playKit.soundEnabled()));
@@ -475,7 +560,7 @@
       clearTimeout(napTimer);
       if (wasNapping) napTimer=setTimeout(()=>{
         wasNapping=false;
-        denLine='Haa… Mochi dah bangun. Mana benang tadi?';
+        denLine=phrase('Haa… Mochi dah bangun. Mana benang tadi?','Haa… Mochi dah bangun. Mana benang tadi?');
         emotion('wave');
         if (open()&&view==='chat') seedChat();
         if (open()&&view==='support') seedSupport();
@@ -483,7 +568,8 @@
       },Math.max(0,profile.napUntil*1000-Date.now()+100));
       if ((!available || (checkingAccess && !chatAllowed)) && open() && view !== 'support') show('support');
       const playNote=find('play-only').querySelector('p');
-      setText(playNote,adminPlayOnly?'Jom main! Chat is paused for this account.':'Jom main! For resume and cover letter help, pick a package with Mochi chat.');
+      setText(playNote,adminPlayOnly?phrase('Jom main! Chat is paused for this account.','Jom main! Sembang untuk akaun ini sedang ditangguhkan.')
+        : phrase('Jom main! For resume and cover letter help, pick a package with Mochi chat.','Jom main! Kalau nak bantuan resume dan surat iringan, pilih pakej yang ada sembang Mochi.'));
       find('play-only').querySelector('a').hidden=adminPlayOnly;
       if (!access||previous!==isSleeping()) {
         clearTimeout(moodTimer);
@@ -537,7 +623,7 @@
       for (const turn of saved.turns) append(turn.role,turn.text);
       if (saved.lastReply?.navigation) {
         const action=workspaceAction(saved.lastReply.navigation);
-        if (action) append('assistant',text('openSection').replace('{section}',sections[action.section]??action.section),null,null,action);
+        if (action) append('assistant',action.label,null,null,action);
       }
       if (latestProposal) renderAgentProposal(latestProposal,null);
       if (supportDraft) renderSupportDraft(supportDraft);
@@ -619,8 +705,8 @@
         const result=await Api.saveMochiPreferences(change);
         if (!result.success) {
           if (result.reason==='package') applyState({access:false});
-          else if (den&&!open()) denLine='Mochi couldn’t save that yet. Try again.';
-          else tell('Mochi couldn’t save that yet. Try again.');
+          else if (den&&!open()) denLine=tx("saveFailed","Mochi couldn’t save that yet. Try again.");
+          else tell(tx("saveFailed","Mochi couldn’t save that yet. Try again."));
           return false;
         }
         revision++;
@@ -723,7 +809,7 @@
       row.className='mochi-turn mochi-turn-'+role;
       const speaker=document.createElement('span');
       speaker.className='sr-only';
-      speaker.textContent=role==='user'?'You: ':'Mochi: ';
+      speaker.textContent=role==='user'?tx("you","You: "):'Mochi: ';
       row.append(speaker,document.createTextNode(role==='assistant'?withoutEmDash(text):text));
       if (role==='assistant'&&typeof suggestion==='string'&&suggestion) {
         suggestion=withoutEmDash(suggestion);
@@ -733,37 +819,37 @@
         const use=document.createElement('button');
         use.type='button';
         use.className='mochi-use-suggestion';
-        use.textContent=target?'Use suggestion':'Copy draft';
+        use.textContent=target?tx("useSuggestion","Use suggestion"):tx("copyDraft","Copy draft");
         use.addEventListener('click',async ()=>{
           if (!target) {
             try {
               await navigator.clipboard.writeText(suggestion);
-              tell('Draft copied.');
+              tell(tx("draftCopied","Draft copied."));
             } catch {
               const range=document.createRange();
               range.selectNodeContents(draft);
               window.getSelection()?.removeAllRanges();
               window.getSelection()?.addRange(range);
-              tell('Draft selected. Copy it to use it.');
+              tell(tx("draftSelected","Draft selected. Copy it to use it."));
             }
             return;
           }
           const {element,original,start,end}=target;
           const replacement=original.slice(0,start)+suggestion+original.slice(end);
           if (!element.isConnected||element.value!==original||element.disabled||element.readOnly) {
-            tell('This field changed. Share the current text to get an updated suggestion.');
+            tell(tx("fieldChanged","This field changed. Share the current text to get an updated suggestion."));
             return;
           }
           if (element.maxLength>=0&&replacement.length>element.maxLength) {
-            tell('This draft is longer than the field allows. Ask Mochi to shorten it.');
+            tell(tx("draftOverField","This draft is longer than the field allows. Ask Mochi to shorten it."));
             return;
           }
           element.value=replacement;
           element.dispatchEvent(new Event('input',{bubbles:true}));
           element.dispatchEvent(new Event('change',{bubbles:true}));
           use.disabled=true;
-          use.textContent='Applied';
-          tell('Suggestion added to your field.');
+          use.textContent=tx("applied","Applied");
+          tell(tx("suggestionAdded","Suggestion added to your field."));
         });
         row.append(draft,use);
       }
@@ -1046,7 +1132,7 @@
         end-=portion.length-portion.trimEnd().length;
       }
       if (text.length>5000) {
-        tell('Select the passage you want to work on, then share it with Mochi.');
+        tell(tx("selectPassage","Select the passage you want to work on, then share it with Mochi."));
         return;
       }
       const data={field:fieldTip.kind,text};
@@ -1217,7 +1303,7 @@
         retryTurn=null;
         if (result.daily) setDaily(result.daily);
         if (result.reason==='package') { applyState({access:false}); return; }
-        if (result.reason==='chat_package') { storeConversation(); refresh(); tell('You’ve reached the coaching allowance for this package.'); return; }
+        if (result.reason==='chat_package') { storeConversation(); refresh(); tell(tx("allowanceReached","You’ve reached the coaching allowance for this package.")); return; }
         if (result.reason==='asleep'||result.reason==='nap') { storeConversation(); refresh(); return; }
         navigation=result.navigation;
         action=workspaceAction(navigation);
@@ -1315,7 +1401,7 @@
       cancelField();
       field=target;
       fieldTip=tipFor(target);
-      displayedTip=fieldTip.text;
+      displayedTip=say(fieldTip.text);
       displayedModel=false;
       lastExcerpt='';
       update();
@@ -1327,7 +1413,7 @@
       cancelField();
       updateShare();
       const value=excerpt(field), tip=fieldTip;
-      const local=localTip(tip,value);
+      const local=say(localTip(tip,value));
       if (displayedTip!==local) { displayedTip=local; displayedModel=false; update(); speak(local); }
       if (!profile.live||!liveAvailable||!liveFeedback||value.length<(tip.kind==='skills'?6:24)||lastExcerpt===value||nextFieldRequest-Date.now()>2400) return;
       const ticket=fieldRevision, input=field;
@@ -1385,7 +1471,7 @@
     document.addEventListener('regen:editor-moment',event=>{
       if (!access||!available||!chatAllowed||!editorReactions||isSleeping()||document.hidden||Date.now()-lastReaction<7000) return;
       const {kind,section:where}=event.detail||{};
-      const label=sections[where]||'this section';
+      const label=sections[where]?window.ReGenText?.get('section.'+where,sections[where])??sections[where]:tx("thisSection","this section");
       const reactions={
         blocked:['startle',`Eh awak, kejap! ${label} ada ruangan yang belum siap. Mochi tunggu sini.`,
           `Wait up! A field in ${label} still needs you.`,`Kejap! Ada ruangan dalam ${label} yang belum lengkap.`],
@@ -1455,7 +1541,7 @@
       }
       if(button===liveButton) {
         cancelField();
-        if(await save({action:'live',enabled:!profile.live})) tell(profile.live?'Live field feedback is on.':'Live field feedback is off.');
+        if(await save({action:'live',enabled:!profile.live})) tell(profile.live?tx("liveOn","Live field feedback is on."):tx("liveOff","Live field feedback is off."));
         return;
       }
       if (button===find('memory')) {
@@ -1471,7 +1557,7 @@
           recoveredRequest=null;
           clearConversation();
           update();
-          tell('I’ve cleared your saved details.');
+          tell(tx("detailsCleared","I’ve cleared your saved details."));
           void refresh();
         }
         return;
@@ -1516,8 +1602,8 @@
       event.preventDefault();
       if(await save({action:'introduce',details:Object.fromEntries(new FormData(intro))})) {
         show('chat');
-        append('assistant',profile.language==='ms'?'Seronok kenal awak! Kita boleh mula bila awak sedia.':
-          (profile.nickname?'Nice to meet you, '+profile.nickname+'!':'Nice to meet you!')+' I’ll remember what you chose to share.');
+        append('assistant',phrase((profile.nickname?'Nice to meet you, '+profile.nickname+'!':'Nice to meet you!')+' I’ll remember what you chose to share.',
+          'Seronok kenal awak! Kita boleh mula bila awak sedia.'));
         emotion('bright');
       }
     });

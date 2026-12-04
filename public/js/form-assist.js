@@ -1,4 +1,5 @@
 window.ZeekeForm = (() => {
+  const tx = (key, fallback) => window.ReGenText?.get('form.' + key, fallback) || fallback;
   const bound = new WeakSet();
   let fieldSequence = 0;
 
@@ -9,7 +10,7 @@ window.ZeekeForm = (() => {
   }
 
   function fieldLabel(el) {
-    const text = el.closest('.form-group')?.querySelector('.form-label')?.textContent || 'This field';
+    const text = el.closest('.form-group')?.querySelector('.form-label')?.textContent || tx('thisField', 'This field');
     return text.replace('*', '').trim();
   }
 
@@ -81,9 +82,9 @@ window.ZeekeForm = (() => {
     if (!text) return '';
     if (/^\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?$/.test(text)) {
       const parts = text.split('/').map(Number);
-      if (parts.some(num => !Number.isFinite(num) || num < 0)) return 'Enter a valid CGPA value.';
-      if (parts.length === 1 && parts[0] > 10) return 'CGPA must be 10 or below. Add % if this is a percentage grade.';
-      if (parts.length === 2 && (parts[1] <= 0 || parts[0] > parts[1])) return 'CGPA must not be higher than its scale.';
+      if (parts.some(num => !Number.isFinite(num) || num < 0)) return tx('cgpaInvalid', 'Enter a valid CGPA value.');
+      if (parts.length === 1 && parts[0] > 10) return tx('cgpaMax', 'CGPA must be 10 or below. Add % if this is a percentage grade.');
+      if (parts.length === 2 && (parts[1] <= 0 || parts[0] > parts[1])) return tx('cgpaScale', 'CGPA must not be higher than its scale.');
     }
     return '';
   }
@@ -94,12 +95,12 @@ window.ZeekeForm = (() => {
     let message = '';
 
     if (el.validity.customError) message = el.validationMessage;
-    else if (el.required && !value) message = `${fieldLabel(el)} is required.`;
-    else if (value && el.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) message = 'Enter a valid email address.';
+    else if (el.required && !value) message = tx('fieldRequired', '{field} is required.').replace('{field}', fieldLabel(el));
+    else if (value && el.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) message = tx('emailInvalid', 'Enter a valid email address.');
     else if (value && el.type === 'tel') message = ZeekeLookups.validatePhone(value, countryFor(el)).message;
-    else if (value && el.dataset.url && !validateUrl(value, el.dataset.url)) message = el.dataset.url === 'linkedin' ? 'Enter a valid LinkedIn profile URL or username.' : 'Enter a valid web address.';
+    else if (value && el.dataset.url && !validateUrl(value, el.dataset.url)) message = el.dataset.url === 'linkedin' ? tx('linkedinInvalid', 'Enter a valid LinkedIn profile URL or username.') : tx('webInvalid', 'Enter a valid web address.');
     else if (value && el.dataset.academicResult === 'true') message = validateAcademicResult(value);
-    else if (value && el.dataset.minlength && value.length < Number(el.dataset.minlength)) message = `${fieldLabel(el)} should be at least ${el.dataset.minlength} characters.`;
+    else if (value && el.dataset.minlength && value.length < Number(el.dataset.minlength)) message = tx('minLength', '{field} should be at least {n} characters.').replace('{field}', fieldLabel(el)).replace('{n}', el.dataset.minlength);
 
     return setError(el, message, options);
   }
@@ -110,7 +111,7 @@ window.ZeekeForm = (() => {
       const start = card.querySelector('.edu-start, .exp-start');
       const end = card.querySelector('.edu-end, .exp-end');
       if (!start || !end || end.disabled || !start.value || !end.value) return;
-      const message = end.value < start.value ? 'End date cannot be earlier than the start date.' : '';
+      const message = end.value < start.value ? tx('endBeforeStart', 'End date cannot be earlier than the start date.') : '';
       if (!setError(end, message, options)) valid = false;
     });
     return valid;

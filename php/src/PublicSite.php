@@ -61,9 +61,14 @@ final class PublicSite
             $malay = $language === 'ms';
             $canonical = $base . $path . ($malay ? '?lang=ms' : '');
             header('Content-Language: ' . $language . '-MY');
+            $schema = $base === '' ? '' : '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org']
+                + self::breadcrumbs($base, [[InterfaceText::text('common.home', $language), $malay ? '/?lang=ms' : '/'], [InterfaceText::text('guide.title', $language), $path . ($malay ? '?lang=ms' : '')]]),
+                JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . '</script>';
             PageRenderer::render($root, 'resume-guide.html', [
                 '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($canonical) . '">',
                 '{{LANDING_ALTERNATES}}' => self::alternateLinks($base, $path, $escape),
+                '{{SOCIAL_TAGS}}' => self::socialTags($base, $canonical, $language, 'guide.title', 'guide.metaDescription', $escape),
+                '{{PAGE_SCHEMA}}' => $schema,
             ] + $metadata);
         }
 
@@ -73,6 +78,7 @@ final class PublicSite
         }
         if ($path === '/resume-templates') {
             $language = InterfaceText::language();
+            header('Content-Language: ' . $language . '-MY');
             try { $templates = (new TemplateManagement(Database::connection()))->catalogue(); }
             catch (\Throwable) { $templates = []; }
             $cards = '';
@@ -111,6 +117,8 @@ final class PublicSite
                 '{{PUBLIC_TEMPLATE_CARDS}}' => $cards ?: '<li class="pub-gnone" role="status">' . InterfaceText::html('public.heroUnavailable', $language) . '</li>',
                 '{{PUBLIC_TEMPLATE_FILTER_STATE}}' => $cards === '' ? ' hidden' : '',
                 '{{PUBLIC_TEMPLATE_COUNT}}' => (string) count($listed),
+                '{{SOCIAL_TAGS}}' => self::socialTags($base, $pageUrl, $language, 'kx.gallery.meta', 'kx.gallery.metaDescription', $escape),
+                '{{LANGUAGE}}' => $language . '-MY',
             ] + $metadata);
         }
         if ($path === '/') {
@@ -178,12 +186,26 @@ final class PublicSite
         }
         if ($path === '/privacy') {
             header('Cache-Control: private, no-store');
-            PageRenderer::render($root, 'privacy.html', $metadata + ['{{PAGE_ALTERNATES}}' => self::alternateLinks($base, '/privacy', $escape)]);
+            $language = InterfaceText::language();
+            $url = $base . $path . ($language === 'ms' ? '?lang=ms' : '');
+            header('Content-Language: ' . $language . '-MY');
+            PageRenderer::render($root, 'privacy.html', [
+                '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($url) . '">',
+                '{{PAGE_ALTERNATES}}' => self::alternateLinks($base, '/privacy', $escape),
+                '{{SOCIAL_TAGS}}' => self::socialTags($base, $url, $language, 'privacyNotice.title', 'privacyNotice.intro', $escape),
+                '{{LANGUAGE}}' => $language . '-MY',
+            ] + $metadata);
         }
         if ($path === '/terms') {
             header('Cache-Control: private, no-store');
             $notice = Brand::LEGAL_REVIEWED ? '' : '<aside class="pub-notice" role="note"><strong>' . InterfaceText::html('terms.draftTitle') . '</strong><p>' . InterfaceText::html('terms.draft') . '</p></aside>';
+            $language = InterfaceText::language();
+            $url = $base . $path . ($language === 'ms' ? '?lang=ms' : '');
+            header('Content-Language: ' . $language . '-MY');
             PageRenderer::render($root, 'terms.html', [
+                '{{CANONICAL}}' => $base === '' ? '' : '<link rel="canonical" href="' . $escape($url) . '">',
+                '{{SOCIAL_TAGS}}' => self::socialTags($base, $url, $language, 'terms.title', 'terms.metaDescription', $escape),
+                '{{LANGUAGE}}' => $language . '-MY',
                 '{{ROBOTS}}' => Brand::LEGAL_REVIEWED ? $metadata['{{ROBOTS}}'] : 'noindex,nofollow',
                 '{{TERMS_DRAFT_NOTICE}}' => $notice,
             ] + $metadata + [
@@ -355,6 +377,27 @@ final class PublicSite
                 . '<span class="kx-tpl-name">' . $name . '</span><span class="kx-tpl-tier">' . $tier . '</span></a></li>';
         }
         return $html;
+    }
+
+    /** Open Graph and X tags for a public reading page, in the language the page is written in. */
+    private static function socialTags(string $base, string $url, string $language, string $titleKey, string $descriptionKey, callable $escape): string
+    {
+        $malay = $language === 'ms';
+        $title = InterfaceText::text($titleKey, $language) . ' | ' . Brand::NAME;
+        $description = InterfaceText::text($descriptionKey, $language);
+        $tags = [
+            ['property', 'og:type', 'website'], ['property', 'og:site_name', Brand::NAME],
+            ['property', 'og:title', $title], ['property', 'og:description', $description],
+            ['property', 'og:locale', $malay ? 'ms_MY' : 'en_MY'], ['property', 'og:locale:alternate', $malay ? 'en_MY' : 'ms_MY'],
+            ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', $title], ['name', 'twitter:description', $description],
+        ];
+        if ($base !== '') {
+            $image = $base . ($malay ? '/img/social-preview-ms.png' : '/img/social-preview.png');
+            array_push($tags, ['property', 'og:url', $url], ['property', 'og:image', $image], ['property', 'og:image:width', '1200'],
+                ['property', 'og:image:height', '630'], ['property', 'og:image:alt', InterfaceText::text('landing.socialAlt', $language)],
+                ['name', 'twitter:image', $image]);
+        }
+        return implode("\n  ", array_map(static fn(array $tag): string => '<meta ' . $tag[0] . '="' . $tag[1] . '" content="' . $escape($tag[2]) . '">', $tags));
     }
 
     private static function breadcrumbs(string $base, array $trail): array

@@ -6,7 +6,7 @@ final class AtsService
 {
     public function analyze(array $resume): array
     {
-        return ResumeReview::analyze($resume);
+        return ResumeReview::analyze($resume, InterfaceText::language());
     }
 
     /** @param array<string, mixed> $resume */

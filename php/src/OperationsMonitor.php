@@ -34,7 +34,110 @@ final class OperationsMonitor
         }
         unset($event);
         $counts=$this->db->query("SELECT event_type,COUNT(*) AS count FROM audit_logs WHERE created_at>UTC_TIMESTAMP()-INTERVAL 24 HOUR AND (event_type LIKE 'security.%' OR event_type LIKE '%login_failed%') GROUP BY event_type ORDER BY count DESC")->fetchAll();
-        return ['events'=>$events,'counts'=>$counts,'blocks'=>$this->db->query('SELECT identity_hash,label,reason,expires_at,created_at FROM security_blocks WHERE expires_at>UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 100')->fetchAll(),'incidents'=>$this->db->query('SELECT id,severity,title,details,status,resolution_note,created_at,updated_at FROM security_incidents ORDER BY id DESC LIMIT 50')->fetchAll()];
+        return ['events'=>$events,'counts'=>$counts,'blocks'=>$this->db->query('SELECT identity_hash,label,reason,expires_at,created_at FROM security_blocks WHERE expires_at>UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 100')->fetchAll(),'incidents'=>$this->incidents($ms)];
+    }
+    /** Repeats of one problem are one row: the newest record, how often it was seen, and what to do about it. */
+    private function incidents(bool $malay): array
+    {
+        $rows=$this->db->query("SELECT id,incident_key,severity,title,details,status,resolution_note,created_at,updated_at FROM security_incidents ORDER BY status='resolved',id DESC LIMIT 400")->fetchAll();
+        $groups=[];
+        foreach($rows as $row) {
+            $group=IncidentGuide::signature($row['incident_key']).'|'.($row['status']==='resolved'?'resolved':'open');
+            if(!isset($groups[$group])) { $groups[$group]=$row+['occurrences'=>0]; }
+            $groups[$group]['occurrences']++; $groups[$group]['first_seen']=$row['created_at'];
+        }
+        $groups=array_slice(array_values($groups),0,50);
+        $missing=array_filter(array_map(static fn(array $row): string => IncidentGuide::parse($row['details'])===[] && str_starts_with($row['incident_key'],'runtime:') ? IncidentGuide::reference($row['details']) : '',$groups));
+        $logged=IncidentGuide::fromLog($missing);
+        $blocked=array_flip($this->db->query('SELECT identity_hash FROM security_blocks WHERE expires_at>UTC_TIMESTAMP()')->fetchAll(PDO::FETCH_COLUMN));
+        $gaps=null;
+        foreach($groups as &$row) {
+            $diagnostics=IncidentGuide::parse($row['details']) ?: ($logged[IncidentGuide::reference($row['details'])] ?? []);
+            $row['guide']=IncidentGuide::describe($row['incident_key'],$row['details'],$diagnostics,$malay);
+            // Say what the database lacks right now: an old record may name nothing, and the upgrade may already be done.
+            if(($row['guide']['kind']??'')==='db_schema' && $row['status']!=='resolved') {
+                $gaps??=(new SchemaReadiness($this->db))->coreMissing();
+                $row['guide']['meaning'].=$gaps===[]
+                    ? ($malay?' Semakan pangkalan data tidak menemui apa-apa yang kurang sekarang.':' The database check finds nothing missing now.')
+                    : ($malay?' Belum ada sekarang: ':' Missing right now: ').implode(', ',$gaps).'.';
+            }
+            if(($row['guide']['kind']??'')==='login') {
+                $row['networkHash']=$this->networkHash($row['incident_key']);
+                $row['networkBlocked']=$row['networkHash']!==null && isset($blocked[$row['networkHash']]);
+            }
+            unset($row['incident_key']);
+        }
+        unset($row);
+        return $groups;
+    }
+    private function networkHash(string $key): ?string
+    {
+        if(!preg_match('/^login:([a-f0-9]{32}):/',$key,$match))return null;
+        $q=$this->db->prepare("SELECT ip_hash FROM audit_logs WHERE ip_hash LIKE ? AND event_type LIKE '%login_failed%' ORDER BY id DESC LIMIT 1");
+        $q->execute([$match[1].'%']);
+        return $q->fetchColumn() ?: null;
+    }
+    private function incident(int $id): array
+    {
+        $q=$this->db->prepare('SELECT id,incident_key,details,status FROM security_incidents WHERE id=?'); $q->execute([$id]);
+        return $q->fetch() ?: throw new \DomainException('Issue not found.');
+    }
+    /** One note for a record and, when asked, every unresolved repeat of the same problem. */
+    public function followUp(int $id,string $status,string $note,int $adminId,bool $repeats): int
+    {
+        $row=$this->incident($id);
+        $sql='UPDATE security_incidents SET status=?,resolution_note=?,updated_by=?,updated_at=UTC_TIMESTAMP() WHERE id=?';
+        $params=[$status,$note,$adminId,$id];
+        if($repeats) { $sql.=" OR (incident_key LIKE ? AND status<>'resolved')"; $params[]=addcslashes(IncidentGuide::signature($row['incident_key']),'%_\\').':%'; }
+        $q=$this->db->prepare($sql); $q->execute($params);
+        return $q->rowCount();
+    }
+    /** Looks again at conditions that can be measured. Returns false while the problem is still there. */
+    public function recheck(int $id,int $adminId,bool $malay): bool
+    {
+        $row=$this->incident($id);
+        $diagnostics=IncidentGuide::parse($row['details']) ?: (IncidentGuide::fromLog([IncidentGuide::reference($row['details'])])[IncidentGuide::reference($row['details'])] ?? []);
+        $count=fn(string $sql): int => (int)$this->db->query($sql)->fetchColumn();
+        $cleared=match(IncidentGuide::kind($row['incident_key'],$diagnostics)) {
+            'db_schema'=>(new SchemaReadiness($this->db))->coreMissing()===[] && $this->exists((string)($diagnostics['object']??''),(int)($diagnostics['databaseCode']??0)),
+            'db_connection'=>$count('SELECT 1')===1,
+            'mail'=>$count("SELECT COUNT(*) FROM email_outbox WHERE status IN ('failed','uncertain')")===0,
+            'worker'=>$count("SELECT COUNT(*) FROM email_outbox WHERE status='pending' AND available_at<UTC_TIMESTAMP()-INTERVAL 15 MINUTE")===0,
+            'storage'=>(float)disk_free_space(Storage::directory('cache'))>=512*1024*1024,
+            'audit'=>!is_file($file=dirname(__DIR__,2).'/storage/audit/fallback.ndjson') || filesize($file)===0,
+            'live'=>$count('SELECT COALESCE(MAX(failures),0) FROM realtime_delivery_state')===0,
+            'login'=>($hash=$this->networkHash($row['incident_key']))===null || $count("SELECT COUNT(*) FROM audit_logs WHERE ip_hash=".$this->db->quote($hash)." AND event_type IN ('auth.login_failed','admin.login_failed') AND created_at>UTC_TIMESTAMP()-INTERVAL 15 MINUTE")<5,
+            default=>throw new \DomainException('This issue cannot be checked automatically.'),
+        };
+        if($cleared) $this->followUp($id,'resolved',$malay?'Disemak daripada Pemantau keselamatan: keadaan sudah pulih.':'Checked from Security monitor: the condition has cleared.',$adminId,true);
+        return $cleared;
+    }
+    /** Rechecks each open problem once, newest first, as many as the page lists. */
+    public function recheckAll(int $adminId,bool $malay): array
+    {
+        $seen=[];$result=['cleared'=>0,'still'=>0,'manual'=>0];
+        foreach($this->db->query("SELECT id,incident_key FROM security_incidents WHERE status<>'resolved' ORDER BY id DESC LIMIT 5000")->fetchAll() as $row) {
+            $signature=IncidentGuide::signature($row['incident_key']);
+            if(isset($seen[$signature]))continue;
+            $seen[$signature]=true;
+            // A check that cannot read its table must not stop the others; that problem stays open.
+            try { $result[$this->recheck((int)$row['id'],$adminId,$malay)?'cleared':'still']++; }
+            catch(\DomainException) { $result['manual']++; }
+            catch(\PDOException) { $result['still']++; }
+            if(count($seen)>=50)break;
+        }
+        return $result;
+    }
+    /** True when the table or column named by an old error is now present (or none was named). */
+    private function exists(string $object,int $code): bool
+    {
+        if($object==='')return true;
+        $parts=explode('.',$object); $name=end($parts);
+        $q=$this->db->prepare($code===1146
+            ? 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?'
+            : 'SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND column_name=?');
+        $q->execute([$name]);
+        return (int)$q->fetchColumn()>0;
     }
     public function block(array $body,int $adminId): void
     {

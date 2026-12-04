@@ -117,7 +117,7 @@ window.ZeekeLookups = (() => {
         return currentLower.includes(stateLower) || (firstPart && stateLower.includes(firstPart));
       }) || (currentLower === 'remote' ? 'Remote' : '');
       return [
-        { value: '', label: 'Select state', selected: !selected },
+        { value: '', label: window.ReGenText?.get('form.selectState', 'Select state') || 'Select state', selected: !selected },
         ...MALAYSIA_STATES.map(state => ({ value: state, label: state, selected: state === selected })),
         { value: 'Remote', label: 'Remote', selected: selected === 'Remote' },
       ];
@@ -177,16 +177,16 @@ window.ZeekeLookups = (() => {
     const raw = String(value || '').trim();
     if (!raw) return { ok: true, message: '' };
     if (!/^[+\d\s().-]+$/.test(raw)) {
-      return { ok: false, message: 'Use numbers and standard phone symbols only.' };
+      return { ok: false, message: window.ReGenText?.get('form.phoneChars', 'Use numbers and standard phone symbols only.') || 'Use numbers and standard phone symbols only.' };
     }
     const digits = raw.replace(/\D/g, '');
     if (digits.length < 7 || digits.length > 15) {
-      return { ok: false, message: 'Enter a valid phone number with 7 to 15 digits.' };
+      return { ok: false, message: window.ReGenText?.get('form.phoneDigits', 'Enter a valid phone number with 7 to 15 digits.') || 'Enter a valid phone number with 7 to 15 digits.' };
     }
     if (country === 'Malaysia') {
       const local = digits.startsWith('60') ? `0${digits.slice(2)}` : digits;
       if (!/^0(?:1\d{8,9}|[2-9]\d{7,8})$/.test(local)) {
-        return { ok: false, message: 'Enter a valid Malaysian mobile or landline number.' };
+        return { ok: false, message: window.ReGenText?.get('form.phoneMalaysia', 'Enter a valid Malaysian mobile or landline number.') || 'Enter a valid Malaysian mobile or landline number.' };
       }
     }
     return { ok: true, message: '' };

@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('letter.'+key,fallback)||fallback);
   const form = document.getElementById('letter-form');
   const message = document.getElementById('letter-message');
   const list = document.getElementById('letter-list');
@@ -294,7 +295,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function refreshList(signal) {
     const result = await Api.listCoverLetters(signal);
     if (signal?.aborted) return;
-    if (!result.success) throw new Error(result.message || 'Unable to load cover letters.');
+    if (!result.success) throw new Error(result.message || tx("listFailed","Unable to load cover letters."));
     letters = result.data || [];
     template = result.template || template;
     if (result.settings && JSON.stringify(result.settings) !== JSON.stringify(resume)) {
@@ -311,7 +312,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (activeId && !dirty) return true;
     if (!value('company') || !value('role') || !value('letter_date')) {
-      status('Enter the company name and role before saving your cover letter.', true);
+      status(tx("needDetails","Enter the company name and role before saving your cover letter."), true);
       return false;
     }
     if (!form.reportValidity()) return false;
@@ -325,7 +326,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     saveRequest = (async () => {
       const result = await Api.saveCoverLetter(activeId, data());
       if (!result.success) {
-        status(result.message || 'Unable to save your letter.', true);
+        status(result.message || tx("saveError","Unable to save your letter."), true);
         saveState.textContent = label('studio.saveFailed');
         return false;
       }
@@ -354,7 +355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function preserveDraft() {
     if (!dirty) return true;
     // SAVE BEFORE SWITCHING SO A COMPLETED DRAFT IS NEVER SILENTLY DISCARDED.
-    if (!value('company') || !value('role')) { status('Enter a company and role, then save your draft before switching letters.', true); form.reportValidity(); return false; }
+    if (!value('company') || !value('role')) { status(tx("switchNeeds","Enter a company and role, then save your draft before switching letters."), true); form.reportValidity(); return false; }
     return save();
   }
   async function openLetter(id) {
@@ -421,17 +422,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       const draftLength = draftStyle.querySelector('input:checked').value;
       const result = await Api.suggestCoverLetter(activeId, { ...data(), draftStyle:draftLength, expectedCost: generationCost });
       updateQuota(result.quota);
-      if (!result.success) throw new Error(result.message || 'Unable to generate a suggestion.');
+      if (!result.success) throw new Error(result.message || tx("suggestFailed","Unable to generate a suggestion."));
       if (expectedRevision !== revision) return;
       suggestion = result.suggestion;
       document.getElementById('letter-suggestion-text').textContent = suggestion;
       suggestionBox.hidden = false;
       suggestionBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      status('Draft ready to review.');
+      status(tx("suggestReady","Draft ready to review."));
     } catch (error) { status(error.message, true); } finally { generate.innerHTML = original; generate.dataset.loading='false'; setBusy(false); window.ReGenTokens?.refresh(); }
   };
   document.getElementById('apply-letter-suggestion').onclick = async () => {
-    if (value('body') && !await ReGenDialog.confirm({title:'Use this suggestion?',message:'Your current letter body will be replaced with this draft. You can edit it before saving.',confirmLabel:'Use draft'})) return;
+    if (value('body') && !await ReGenDialog.confirm({title:tx("useTitle","Use this suggestion?"),message:tx("useBody","Your current letter body will be replaced with this draft. You can edit it before saving."),confirmLabel:tx("useDraft","Use draft")})) return;
     form.elements.namedItem('body').value = suggestion;
     form.dispatchEvent(new Event('input', {bubbles:true}));
     status('');
@@ -443,9 +444,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     generate.focus({preventScroll:true});
   };
   document.getElementById('delete-letter').onclick = async () => {
-    if (!activeId || busy || !await ReGenDialog.confirm({title:'Delete this cover letter?',message:'This removes the saved letter. It cannot be undone.',confirmLabel:'Delete letter',danger:true})) return;
+    if (!activeId || busy || !await ReGenDialog.confirm({title:tx("deleteTitle","Delete this cover letter?"),message:tx("deleteBody","This removes the saved letter. It cannot be undone."),confirmLabel:tx("deleteConfirm","Delete letter"),danger:true})) return;
     setBusy(true);
-    try { const result = await Api.deleteCoverLetter(activeId); if (!result.success) throw new Error(result.message); await refreshList(); loadLetter(); updateLocation(null, true); status('Cover letter deleted.'); }
+    try { const result = await Api.deleteCoverLetter(activeId); if (!result.success) throw new Error(result.message); await refreshList(); loadLetter(); updateLocation(null, true); status(tx("deletedNote","Cover letter deleted.")); }
     catch (error) { status(error.message, true); } finally { setBusy(false); }
   };
   previewButton.onclick = () => {
@@ -475,7 +476,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let refreshPreview = false;
     setBusy(true);
     try {
-      if (!value('body')) { status('Write your letter or apply a ReGen suggestion before downloading.', true); return; }
+      if (!value('body')) { status(tx("writeFirst","Write your letter or apply a ReGen suggestion before downloading."), true); return; }
       if (!await save()) return;
       const expected = reviewedLetter?.id === activeId && reviewedLetter.body === JSON.stringify(draftPdf().letter) ? reviewedLetter.revision : '';
       const response = await (window.ReGenTokens?.fetch||fetch)(`/api/cover-letters/${activeId}/pdf`, {
@@ -488,7 +489,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           reviewedLetter = null;
           refreshPreview = true;
         }
-        throw new Error(details.message || 'Unable to download this letter. Please try again.');
+        throw new Error(details.message || tx("downloadFailed","Unable to download this letter. Please try again."));
       }
       if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The server did not return a PDF. Please try again.');
       const url = URL.createObjectURL(await response.blob());

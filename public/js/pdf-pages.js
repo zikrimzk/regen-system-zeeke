@@ -2,6 +2,7 @@
 window.PdfPages = (() => {
   let library;
   let libraryAttempts=0;
+  let sharedWorker;
   const libraryVersion=new URL(document.currentScript?.src||location.href).searchParams.get('v')||'pdf1';
   const tasks = new WeakMap();
   const pageWidth = 794, maxPixels = 12_000_000;
@@ -71,10 +72,20 @@ window.PdfPages = (() => {
       if (current(state)) state.container.setAttribute('aria-busy', 'false');
     }
   }
+  // Resize the pages without losing the reader's place: zoom and rotation change every page height.
+  function relayout(state) {
+    let root = state.container.parentElement;
+    while (root && !(root.scrollHeight > root.clientHeight && /auto|scroll/.test(getComputedStyle(root).overflowY))) root = root.parentElement;
+    const height = state.container.offsetHeight;
+    const read = root ? root.getBoundingClientRect().top - state.container.getBoundingClientRect().top : 0;
+    const top = root?.scrollTop;
+    layout(state);
+    if (read > 0 && height) root.scrollTop = top + read * (state.container.offsetHeight / height - 1);
+  }
   function schedule(state) {
     if (!current(state)) return;
     const size = dimensions(state); if (size.key === state.layoutKey) return;
-    layout(state);
+    relayout(state);
     state.layoutKey = size.key; state.dirty = true; state.container.setAttribute('aria-busy', 'true');
     clearTimeout(state.timer); state.timer = setTimeout(() => repaint(state), 120);
   }
@@ -82,6 +93,32 @@ window.PdfPages = (() => {
     state.densityQuery?.removeEventListener('change', state.onDensity);
     state.densityQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
     state.densityQuery.addEventListener('change', state.onDensity, {once: true});
+  }
+  function loadLibrary() {
+    if (!library) {
+      const attempt = libraryAttempts++;
+      const query = '?v=' + encodeURIComponent(libraryVersion) + (attempt ? '&retry=' + attempt : '');
+      library = import('/lib/pdfjs/compat.mjs' + query).then(() => import('/lib/pdfjs/pdf.min.mjs' + query)).then(pdfjs => {
+        pdfjs.GlobalWorkerOptions.workerSrc = '/lib/pdfjs/worker.mjs?v=' + encodeURIComponent(libraryVersion);
+        return pdfjs;
+      }).catch(error => { library = null; throw error; });
+    }
+    return library;
+  }
+  // Starting a worker means parsing a megabyte of script, so one is kept for every preview on the page.
+  function worker(pdfjs) {
+    if (!sharedWorker || sharedWorker.destroyed) sharedWorker = new pdfjs.PDFWorker();
+    return sharedWorker;
+  }
+  // The server answers 503 with Retry-After when every render slot is busy; one patient retry hides a short peak.
+  async function fetchPdf(source, signal) {
+    const send = () => (window.ReGenTokens?.fetch || fetch)(source, {credentials: 'same-origin', cache: 'no-store', signal});
+    let response = await send();
+    if (response.status === 503) {
+      const seconds = Math.min(10, Number(response.headers.get('Retry-After')) || 0);
+      if (seconds) { await new Promise(done => setTimeout(done, seconds * 1000)); signal.throwIfAborted?.(); response = await send(); }
+    }
+    return response;
   }
   async function render(container, source, {zoom = 1, scrollRoot = null, onPageCount = null, onRevision = null} = {}) {
     if (!container) return; clear(container);
@@ -92,18 +129,16 @@ window.PdfPages = (() => {
     const status = document.createElement('p'); status.className = 'pdf-status'; status.setAttribute('role', 'status');
     status.textContent = 'Preparing your PDF preview…'; container.append(status);
     try {
-      if(!library){const attempt=libraryAttempts++;library=import('/lib/pdfjs/pdf.min.mjs?v='+encodeURIComponent(libraryVersion)+(attempt?'&retry='+attempt:'')).catch(error=>{library=null;throw error;});}
-      const pdfjs = await library; if (!current(state)) return;
-      pdfjs.GlobalWorkerOptions.workerSrc = '/lib/pdfjs/pdf.worker.min.mjs?v='+encodeURIComponent(libraryVersion);
+      const loaded = loadLibrary();
       let data = source, revision = null;
       if (typeof source === 'string') {
-        const response = await (window.ReGenTokens?.fetch||fetch)(source, {credentials: 'same-origin', cache: 'no-store', signal: state.abort.signal});
+        const response = await fetchPdf(source, state.abort.signal);
         if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The preview could not be loaded. Please try again.');
         revision = response.headers.get('X-Document-Revision');
         data = new Uint8Array(await response.arrayBuffer());
       }
-      if (!current(state)) return;
-      state.loading = pdfjs.getDocument({data: data.slice(), standardFontDataUrl: '/lib/pdfjs/standard_fonts/', useWasm: false, isEvalSupported: false});
+      const pdfjs = await loaded; if (!current(state)) return;
+      state.loading = pdfjs.getDocument({worker: worker(pdfjs), data: data.slice(), standardFontDataUrl: '/lib/pdfjs/standard_fonts/', useWasm: false, isEvalSupported: false});
       state.pdf = await state.loading.promise; if (!current(state)) { await state.loading.destroy(); return; }
       container.dataset.pageCount = state.pdf.numPages;
       onPageCount?.(state.pdf.numPages);
@@ -124,7 +159,7 @@ window.PdfPages = (() => {
           }
           state.dirty = true;
           void repaint(state);
-        }, {root: scrollRoot, rootMargin: '220px 0px'});
+        }, {root: scrollRoot, rootMargin: '1200px 0px'});
       }
       for (let number = 1; number <= state.pdf.numPages; number++) {
         if (!current(state)) return;
@@ -136,15 +171,18 @@ window.PdfPages = (() => {
         canvas.style.aspectRatio = `${base.width} / ${base.height}`;
         const caption = document.createElement('figcaption'); caption.textContent = `Page ${number} of ${state.pdf.numPages}`;
         const accessible = document.createElement('div'); accessible.className = 'sr-only';
-        figure.append(canvas, accessible, caption); container.insertBefore(figure, status);
+        figure.append(canvas, accessible, caption); container.append(figure);
         const requested = !state.inView || number === 1;
         const item = {number, page, figure, canvas, accessible, requested, painted: false};
-        const size = dimensions(state);
         state.items.push(item);
-        figure.style.width = `${size.width}px`;
-        if (requested) { await paint(state, item, size); if (!current(state)) return; }
-        else { figure.dataset.page = number; state.inView.observe(figure); }
-        status.textContent = number === state.pdf.numPages ? '' : `Preparing page ${number + 1} of ${state.pdf.numPages}…`;
+        figure.style.width = `${dimensions(state).width}px`;
+        if (!requested) { figure.dataset.page = number; state.inView.observe(figure); }
+      }
+      // Every page holds its place before any is drawn, so the scroll length never grows under the reader.
+      for (const item of state.items) {
+        if (!item.requested) continue;
+        await paint(state, item, dimensions(state)); if (!current(state)) return;
+        status.remove();
       }
       status.remove();
       onRevision?.(revision);
@@ -152,7 +190,9 @@ window.PdfPages = (() => {
     } catch (error) {
       if (!current(state)) return;
       console.error('PDF preview failed:',error);
+      if (state.loading) { sharedWorker?.destroy(); sharedWorker = null; }
       status.textContent = 'The PDF preview could not be loaded. Try again or reopen the document.';
+      container.append(status);
       const retry = document.createElement('button'); retry.className = 'btn btn-secondary'; retry.textContent = 'Retry preview';
       retry.onclick = () => render(container, source, {zoom: state.zoom, scrollRoot, onPageCount, onRevision}); container.append(retry);
     } finally {
@@ -167,5 +207,10 @@ window.PdfPages = (() => {
     const state = tasks.get(container); if (!state) return;
     state.zoom = safeZoom(value); schedule(state);
   }
+  // Fetch the viewer while the page is idle so the first preview does not wait for it.
+  window.addEventListener('load', () => {
+    if (navigator.connection?.saveData) return;
+    (window.requestIdleCallback || (task => setTimeout(task, 1500)))(() => { loadLibrary().then(worker).catch(() => {}); });
+  }, {once: true});
   return {render, zoom, clear};
 })();

@@ -33,6 +33,7 @@
       "@php scripts/build-site-css.php",
       "@php scripts/check.php",
       "@php scripts/check-page-assets.php",
+      "@php scripts/check-performance.php",
       "@php scripts/check-phase01.php",
       "@php scripts/check-admin-security.php",
       "@php scripts/check-activity-log.php",

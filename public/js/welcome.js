@@ -14,6 +14,29 @@ document.addEventListener('DOMContentLoaded', () => {
   let screen = '';
   let acceptedHere = 0; // The terms step stays counted after it is done, so the total never jumps.
 
+  /* The stage shows where someone is in the setup, built only from what this account will actually be asked. */
+  function guide(current, message) {
+    document.getElementById('welcome-mochi').textContent = t(message);
+    const phases = [
+      ...(!state.termsAccepted || acceptedHere ? ['terms'] : []),
+      ...(state.questions.length ? ['questions'] : []),
+      ...(state.offer ? ['claim'] : []),
+      'start',
+    ];
+    const at = phases.indexOf(current);
+    const list = document.getElementById('welcome-journey');
+    list.innerHTML = phases.map((phase, position) => `<li class="${position < at ? 'is-done' : position === at ? 'is-current' : ''}"${position === at ? ' aria-current="step"' : ''}>
+      <span class="k-welcome-marker" aria-hidden="true">${position < at ? '' : position + 1}</span><span>${safe(t('welcome.phase_' + phase))}${position < at ? `<span class="k-welcome-sr"> (${safe(t('welcome.phaseDone'))})</span>` : ''}</span></li>`).join('');
+    list.hidden = false;
+  }
+
+  /* Restarts the entrance transition each time the card changes. */
+  function enter() {
+    content.classList.remove('is-entering');
+    void content.offsetWidth;
+    content.classList.add('is-entering');
+  }
+
   function failed(message, retry = load) {
     screen = 'error';
     progress.hidden = true;
@@ -71,6 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function focusHeading() {
     content.setAttribute('aria-busy', 'false');
+    enter();
     window.scrollTo({top: 0});
     content.querySelector('h1')?.focus({preventScroll: true});
   }
@@ -79,7 +103,8 @@ document.addEventListener('DOMContentLoaded', () => {
     screen = 'step';
     showProgress();
     const step = steps[index];
-    if (step.type === 'terms') return renderTerms();
+    if (step.type === 'terms') { guide('terms', 'welcome.mochiTerms'); return renderTerms(); }
+    guide('questions', index === steps.length - 1 ? 'welcome.mochiLast' : 'welcome.mochiQuestion');
     const {question} = step;
     const saved = drafts[question.id] || state.answers[question.id] || {option: '', detail: ''};
     const last = index === steps.length - 1;
@@ -165,11 +190,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderClaim() {
     screen = 'claim';
     progress.hidden = true;
+    guide('claim', 'welcome.mochiClaim');
     const offer = state.offer;
     content.innerHTML = `<form novalidate>
       <h1 tabindex="-1">${safe(t('welcome.claimTitle'))}</h1>
       <p>${safe(t('welcome.claimBody'))}</p>
-      <div class="k-welcome-offer"><strong>${safe(offer.name)}</strong>${offer.description ? `<p>${safe(offer.description)}</p>` : ''}</div>
+      <div class="k-welcome-offer"><span class="k-welcome-tag">${safe(t('welcome.free'))}</span><strong>${safe(offer.name)}</strong>${offer.description ? `<p>${safe(offer.description)}</p>` : ''}</div>
       <p class="k-welcome-error" id="welcome-error" role="alert" hidden></p>
       <div class="k-welcome-actions is-stacked">
         <a class="k-welcome-primary" href="${safe(offer.url)}">${safe(t('welcome.claimView'))}</a>

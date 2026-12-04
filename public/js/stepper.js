@@ -44,7 +44,7 @@ const Stepper = (() => {
       apply: settings => {
         setPreferences(settings);
         document.dispatchEvent(new CustomEvent('regen:writing-settings-changed', {detail:settings.writing}));
-        App.showToast('Document settings saved.', 'success');
+        App.showToast(t('settingsSaved','Document settings saved.'), 'success');
       },
     });
     content().addEventListener('input', changed);
@@ -108,10 +108,10 @@ const Stepper = (() => {
     const recovered = failure.code === 'DOCUMENT_RECOVERED';
     if (state === 'error') {
       if (!navigator.onLine) label = t('offline','Offline. Keep this page open.');
-      else if (recovered) label = 'This resume was restored. Copy your edits before reopening it.';
+      else if (recovered) label = window.ReGenText.get('form.restored');
       else if (failure.status === 401) label = t('session','Sign in again to save. Keep this page open.');
-      else if (failure.status === 429) label = 'Too many save requests. Wait a moment and retry.';
-      else if (failure.status >= 500) label = 'The server could not save your edits. Keep this page open.';
+      else if (failure.status === 429) label = window.ReGenText.get('form.tooManySaves');
+      else if (failure.status >= 500) label = window.ReGenText.get('form.serverSave');
       else if (!failure.status && failure.message) label = failure.message;
       else label = t('saveFailed','Save failed. Your edits are still here.');
       if (navigator.onLine && !recovered) {
@@ -235,7 +235,7 @@ const Stepper = (() => {
       if (!await saveCurrentStep({validate})) {
         if (forward && (empty || content().querySelector('.is-error,[aria-invalid="true"]')) && saveState!=='error') react('blocked');
         if (!validate && dirty && saveState === 'pending' && !ZeekeForm.validateScope(content())) {
-          App.showToast('Finish the highlighted fields or remove the unfinished entry.', 'error');
+          App.showToast(window.ReGenText.get('form.finishFields'), 'error');
         }
         return;
       }

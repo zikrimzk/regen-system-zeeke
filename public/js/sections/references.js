@@ -1,4 +1,5 @@
 const ReferencesSection = (() => {
+  const tx = key => window.ReGenText.get('form.' + key);
   let entries = [];
   let nextId = 0;
 
@@ -12,15 +13,15 @@ const ReferencesSection = (() => {
     return `
       <div class="step-header">
         <div class="step-header-info">
-          <div class="step-count">Step ${stepNum}</div>
-          <h2 class="step-title">References</h2>
-          <p class="step-subtitle">Add up to two people who have agreed to be contacted.</p>
+          <div class="step-count">${tx('step').replace('{n}', stepNum)}</div>
+          <h2 class="step-title">${tx('referencesTitle')}</h2>
+          <p class="step-subtitle">${tx('referencesLead')}</p>
         </div>
-        <button type="button" class="skip-btn">Skip ${ReGenIcons.icon('arrowRight')}</button>
+        <button type="button" class="skip-btn">${tx('skip')} ${ReGenIcons.icon('arrowRight')}</button>
       </div>
       <div class="form-body form-section repeatable-form">
         <div id="ref-list" class="entry-cards"></div>
-        <button type="button" class="add-entry-btn" id="btn-add-ref">${ReGenIcons.icon('add')} Add Reference</button>
+        <button type="button" class="add-entry-btn" id="btn-add-ref">${ReGenIcons.icon('add')} ${tx('addReference')}</button>
       </div>
     `;
   }
@@ -31,34 +32,34 @@ const ReferencesSection = (() => {
       <div class="entry-card" id="ref-${id}">
         <div class="entry-card-header">
           <div class="entry-card-num">${entries.length + 1}</div>
-          <div class="entry-card-title">Reference</div>
-          <button type="button" class="entry-delete-btn" aria-label="Remove reference" title="Remove reference">${ReGenIcons.icon('trash')}</button>
+          <div class="entry-card-title">${tx('reference')}</div>
+          <button type="button" class="entry-delete-btn" aria-label="${tx('removeReference')}" title="${tx('removeReference')}">${ReGenIcons.icon('trash')}</button>
         </div>
         <div class="form-section">
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Full Name <span class="req">*</span></label>
-              <input type="text" class="form-input ref-name" value="${esc(data.name)}" placeholder="e.g. Dr. Jane Smith" maxlength="120" autocomplete="name" required>
+              <label class="form-label">${tx('fullName')} <span class="req">*</span></label>
+              <input type="text" class="form-input ref-name" value="${esc(data.name)}" placeholder="${tx('referenceNameExample')}" maxlength="120" autocomplete="name" required>
             </div>
             <div class="form-group">
-              <label class="form-label">Position & Company</label>
-              <input type="text" class="form-input ref-pos" value="${esc(data.position)}" placeholder="e.g. Professor, Universiti Malaya" maxlength="180">
+              <label class="form-label">${tx('positionCompany')}</label>
+              <input type="text" class="form-input ref-pos" value="${esc(data.position)}" placeholder="${tx('positionExample')}" maxlength="180">
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Email</label>
+              <label class="form-label">${tx('email')}</label>
               <input type="email" class="form-input ref-email" value="${esc(data.email)}" placeholder="jane.smith@email.com" maxlength="200" autocomplete="email">
             </div>
             <div class="form-group">
-              <label class="form-label">Phone Country</label>
+              <label class="form-label">${tx('phoneCountry')}</label>
               <select class="form-select ref-country">${countryOptions(data.phoneCountry || 'Malaysia')}</select>
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Phone Number</label>
-              <input type="tel" class="form-input ref-phone" data-phone-country=".ref-country" value="${esc(data.phone)}" placeholder="e.g. 012-345 6789" maxlength="30" autocomplete="tel" inputmode="tel">
+              <label class="form-label">${tx('phoneNumber')}</label>
+              <input type="tel" class="form-input ref-phone" data-phone-country=".ref-country" value="${esc(data.phone)}" placeholder="${tx('phoneExample')}" maxlength="30" autocomplete="tel" inputmode="tel">
             </div>
             <div class="form-group"></div>
           </div>
@@ -77,7 +78,7 @@ const ReferencesSection = (() => {
 
     document.getElementById('btn-add-ref').addEventListener('click', () => {
       if (entries.length >= 2) {
-        App.showToast('Maximum 2 references allowed.', 'error');
+        App.showToast(tx('referenceLimit'), 'error');
         return;
       }
       addEntry();

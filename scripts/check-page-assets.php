@@ -38,7 +38,7 @@ $check(str_contains($overview, '<title>K-Progress | Kerjayaku.</title>') && !str
 $check(!str_contains($overview, '/js/mochi-avatar.js') && !str_contains($overview, '/js/support-attachments.js'), 'Overview skips the room renderer and support attachment scripts.');
 $check(ReGen\Routes::returnTarget('/resumes?lang=ms') === '/dashboard?lang=ms', 'Legacy resume library opens Overview with the query intact.');
 $upcoming=$render('upcoming.html',$root,'/jobs/saved?lang=ms');
-$check(str_contains($upcoming, '<h1>Kerja disimpan</h1>') && str_contains($upcoming, 'Akan datang'), 'Future routes show the appropriate localised upcoming state.');
+$check(str_contains($upcoming, '<h1>Jawatan disimpan</h1>') && str_contains($upcoming, 'Akan datang'), 'Future routes show the appropriate localised upcoming state.');
 $html=$render('dashboard.html',$root);$dom=new DOMDocument();libxml_use_internal_errors(true);$dom->loadHTML($html);libxml_clear_errors();$xpath=new DOMXPath($dom);
 $check($xpath->query('//*[@id="workspace-sidebar-nav"]/section[1]/a')->length===4,'The candidate sidebar includes Overview, both studios and Mochi.');
 $check($xpath->query('//*[@id="workspace-sidebar-nav"]//a[@href="/builder"]')->length===1,'Resume Studio opens the editor directly.');

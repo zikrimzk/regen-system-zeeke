@@ -24,7 +24,8 @@ final class ManagedRealtime
     {
         return new Pusher((string)Config::get('realtime.pusher_key'),(string)Config::get('realtime.pusher_secret'),
             (string)Config::get('realtime.pusher_app_id'),['cluster'=>Config::get('realtime.pusher_cluster'),
-                'useTLS'=>true,'timeout'=>0.8],new \GuzzleHttp\Client(['connect_timeout'=>0.3,'timeout'=>0.8]));
+                // The connect limit includes the TLS handshake, which alone can pass 300 ms.
+                'useTLS'=>true,'timeout'=>3],new \GuzzleHttp\Client(['connect_timeout'=>2,'timeout'=>3]));
     }
 
     public static function channels(array $principal): array
@@ -54,10 +55,9 @@ final class ManagedRealtime
         register_shutdown_function(static function()use($db):void{
             // Publish only committed changes; never let provider failure fail a user action.
             if($db->inTransaction())return;
-            if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
-            if(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
+            Http::finishResponse();
             try{
-                $delivery=new self($db);$until=microtime(true)+(function_exists('fastcgi_finish_request')?1.2:0.5);
+                $delivery=new self($db);$until=microtime(true)+(function_exists('fastcgi_finish_request')||function_exists('litespeed_finish_request')?1.2:0.5);
                 do{(new RealtimeEvents($db))->dispatch();$sent=$delivery->flush();}while($sent>0&&microtime(true)<$until);
             }
             catch(\Throwable $error){error_log('[Managed updates] '.$error::class);}
@@ -69,6 +69,52 @@ final class ManagedRealtime
         $row=$this->db->query('SELECT failures,retry_at,last_success_at,last_error FROM realtime_delivery_state WHERE id=1')->fetch();
         return ['configured'=>self::configured(),'state'=>!self::configured()?'automatic':((int)($row['failures']??0)>0?'retrying':'ready'),
             'lastSuccessAt'=>$row['last_success_at']??null,'retryAt'=>$row['retry_at']??null,'message'=>$row['last_error']??null];
+    }
+
+    private const OUTCOMES=[
+        'ok'=>['Working. Pusher accepted a test message in {ms} ms, and waiting updates are being released.','Berfungsi. Pusher menerima mesej ujian dalam {ms} ms, dan kemas kini yang menunggu sedang dihantar.'],
+        'off'=>['Pusher is not set up, so Kerjayaku uses its own checks. To use it, fill in PUSHER_APP_ID, PUSHER_APP_KEY, PUSHER_APP_SECRET and PUSHER_APP_CLUSTER in the server .env file.','Pusher belum disediakan, jadi Kerjayaku menggunakan semakannya sendiri. Untuk menggunakannya, isi PUSHER_APP_ID, PUSHER_APP_KEY, PUSHER_APP_SECRET dan PUSHER_APP_CLUSTER dalam fail .env pelayan.'],
+        'credentials'=>['Pusher rejected the keys. Copy the app key and secret again from the Pusher dashboard into the .env file.','Pusher menolak kunci. Salin semula kunci dan rahsia aplikasi daripada papan pemuka Pusher ke fail .env.'],
+        'app'=>['Pusher did not find this app. Check PUSHER_APP_ID and PUSHER_APP_CLUSTER in the .env file.','Pusher tidak menemui aplikasi ini. Semak PUSHER_APP_ID dan PUSHER_APP_CLUSTER dalam fail .env.'],
+        'limit'=>['Pusher refused the message. The app may be disabled or over its plan limit; check the Pusher dashboard.','Pusher menolak mesej. Aplikasi mungkin dinyahaktifkan atau melebihi had pelan; semak papan pemuka Pusher.'],
+        'certificate'=>['The server could not verify the Pusher security certificate. Ask your host to update the PHP certificate bundle.','Pelayan tidak dapat mengesahkan sijil keselamatan Pusher. Minta penyedia hos mengemas kini himpunan sijil PHP.'],
+        'network'=>['The server could not reach Pusher in time. Check that your host allows outgoing connections, then test again.','Pelayan tidak dapat mencapai Pusher tepat pada masanya. Pastikan hos membenarkan sambungan keluar, kemudian uji semula.'],
+        'provider'=>['Pusher returned an unexpected error. Try again later and check the Pusher status page.','Pusher memulangkan ralat luar jangka. Cuba lagi kemudian dan semak halaman status Pusher.'],
+    ];
+
+    /** Sends one empty wake-up to the administrator's own channel and says in plain words what the provider answered. */
+    public function test(int $adminId,bool $malay): array
+    {
+        $outcome=static fn(string $result,int $ms=0): array => ['ok'=>$result==='ok','result'=>$result,'ms'=>$ms,'message'=>str_replace('{ms}',(string)$ms,self::OUTCOMES[$result][$malay?1:0])];
+        if(!$this->sender&&!self::configured())return $outcome('off');
+        $start=microtime(true);
+        try{
+            $channels=['private-regen-admin-account-'.$adminId];
+            if($this->sender)($this->sender)($channels,'wake',['changed'=>true]);
+            else self::client()->trigger($channels,'wake',['changed'=>true]);
+        }catch(\Throwable $error){
+            // Provider messages carry signed request addresses, so only the class of failure is kept.
+            error_log('[Managed updates] test failed: '.self::reason($error));
+            return $outcome(self::reason($error));
+        }
+        $ms=(int)round((microtime(true)-$start)*1000);
+        $this->db->exec('UPDATE realtime_delivery_state SET failures=0,retry_at=NULL,last_success_at=UTC_TIMESTAMP(),last_error=NULL WHERE id=1');
+        $this->flush();
+        return $outcome('ok',$ms);
+    }
+
+    public static function reason(\Throwable $error): string
+    {
+        $message=$error->getMessage();
+        if(str_contains($message,'cURL error 60')||str_contains($message,'cURL error 77'))return 'certificate';
+        $status=$error instanceof \Pusher\ApiErrorException?(int)$error->getCode():0;
+        return match(true){
+            $status===400||$status===401=>'credentials',
+            $status===404=>'app',
+            in_array($status,[403,413,429],true)=>'limit',
+            $status===0&&($error instanceof \Pusher\ApiErrorException||$error instanceof \Psr\Http\Client\ClientExceptionInterface)=>'network',
+            default=>'provider',
+        };
     }
 
     public function flush(): int

@@ -27,6 +27,7 @@ final class AdminAccess
             if (in_array($module, self::EXPORT_MODULES, true)) $result[] = $module.'.export';
         }
         $result[]='templates.resumes';
+        $result[]='users.documents';
         $result[]='users.packages';
         return $result;
     }

@@ -42,6 +42,7 @@ final class PermissionRegistry
 
     private const SPECIAL = [
         'templates.resumes' => ['Open private resumes made with a template', 'high'],
+        'users.documents' => ['Open a user\'s saved resume and cover letters', 'high'],
         'users.packages' => ['Grant, change or revoke user packages', 'high'],
     ];
 

@@ -100,7 +100,7 @@ window.ReGenAdminCare = context => {
     const replies = (config?.replies || []).map((r, i) => ({...r, index: i})).sort((a, b) => (a.language === tk.language ? -1 : 0) - (b.language === tk.language ? -1 : 0));
     const paging = data.messagePagination;
     root.innerHTML = `
-      <div class="k-row"><a class="k-link" href="/admin/support" data-back>← ${safe(t('backToQueue'))}</a><span class="k-muted">${safe(t('opened', {date: formatDate(tk.created_at)}))}</span></div>
+      <div class="k-row"><span class="k-back"><a class="k-link" href="/admin/support" data-back>${safe(t('backToQueue'))}</a></span><span class="k-muted">${safe(t('opened', {date: formatDate(tk.created_at)}))}</span></div>
       <section class="card custom-card"><div class="card-body k-stack"><h2 class="k-subtitle mb-0">#${Number(tk.id)} ${safe(tk.subject)}</h2>
         <div class="k-row is-start">${badge(t('status_' + tk.status), statusTone[tk.status])} ${badge(t('priority_' + tk.priority), priorityTone[tk.priority])} ${slaBadge(tk.sla)} <span class="k-muted">${safe(t('category_' + tk.category))}</span></div></div></section>
       <div class="k-care-layout">

@@ -93,7 +93,7 @@
   .design-dialog { width: calc(100% - 12px); max-height: calc(100dvh - 12px); border-radius: 16px; }
   .design-toolbar { gap: 8px; }
   .design-filters { width: 100%; }
-  .design-filters button { flex: 1; padding-inline: 6px; }
+  .design-filters button { flex: 1 1 auto; padding-inline: 6px; white-space: nowrap; }
   .design-search { flex: 1 1 120px; margin-left: 0; min-width: 0; }
   .design-layout { flex: 0 1 135px; min-width: 0; }
   .design-grid { grid-template-columns: minmax(0, 1fr); }

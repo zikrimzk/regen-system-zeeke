@@ -12,37 +12,65 @@
 .k-welcome-tools .language-link, .k-welcome-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--k-3); border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-ink-2); font: inherit; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .k-welcome { display: flex; flex: 1; flex-direction: column; align-items: center; width: 100%; padding: var(--k-2) max(var(--k-4), env(safe-area-inset-right)) 0 max(var(--k-4), env(safe-area-inset-left)); }
 .k-welcome:focus { outline: none; }
-.k-welcome-card { width: min(600px, 100%); min-width: 0; }
-.k-welcome-progress p { margin: 0 0 var(--k-2); color: var(--k-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.k-welcome-progress progress { display: block; width: 100%; height: 4px; margin-bottom: var(--k-6); overflow: hidden; border: 0; border-radius: var(--k-radius-pill); appearance: none; background: var(--k-subtle); }
+.k-welcome-shell { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-5); width: min(640px, 100%); min-width: 0; }
+
+/* The same wine stage as sign-in, so setup reads as the next screen of one product. */
+.k-welcome-stage { display: flex; min-width: 0; flex-direction: column; gap: var(--k-6); padding: var(--k-3) var(--k-4); border: 1px solid var(--k-rail-line); border-radius: var(--k-radius-dialog); background: var(--k-rail-glow), var(--k-rail-bg); color: var(--k-rail-ink); }
+.k-welcome-headline, .k-welcome-journey { display: none; }
+.k-welcome-guide { display: flex; align-items: center; gap: var(--k-3); }
+.k-welcome-guide img { flex: none; width: 56px; height: 56px; object-fit: contain; }
+.k-welcome .k-welcome-guide p { position: relative; min-width: 0; margin: 0; padding: var(--k-3) var(--k-4); border-radius: var(--k-radius-panel); background: #fff8f3; color: #2a1218; font-size: 0.875rem; font-weight: var(--k-weight-medium); }
+.k-welcome-guide p::before { content: ""; position: absolute; top: 50%; left: -5px; width: 10px; height: 10px; background: inherit; transform: translateY(-50%) rotate(45deg); }
+
+.k-welcome-journey { margin: 0; padding: 0; list-style: none; }
+.k-welcome-journey li { position: relative; display: flex; align-items: center; gap: var(--k-3); min-height: 52px; color: var(--k-rail-muted); font-size: 0.9375rem; }
+.k-welcome-journey li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: calc(50% + 18px); bottom: calc(-50% + 18px); width: 2px; background: var(--k-rail-line); }
+.k-welcome-journey li.is-done:not(:last-child)::after { background: var(--k-gold); }
+.k-welcome-marker { display: grid; flex: none; width: 32px; height: 32px; place-items: center; border: 1px solid rgba(255, 240, 245, .22); border-radius: 50%; font-size: 0.8125rem; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
+.k-welcome-journey .is-current { color: var(--k-rail-ink); font-weight: var(--k-weight-strong); }
+.k-welcome-journey .is-current .k-welcome-marker { border-color: transparent; background: var(--k-accent); color: var(--k-on-accent); box-shadow: 0 0 0 4px rgba(214, 58, 75, .28); }
+.k-welcome-journey .is-done .k-welcome-marker { border-color: transparent; background: var(--k-gold); }
+.k-welcome-journey .is-done .k-welcome-marker::before { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid #2a1218; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.k-welcome-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.k-welcome-card { width: 100%; min-width: 0; }
+.k-welcome-progress p { margin: 0 0 var(--k-2); color: var(--k-muted); font-size: 0.875rem; font-weight: var(--k-weight-medium); font-variant-numeric: tabular-nums; }
+.k-welcome-progress progress { display: block; width: 100%; height: 6px; margin-bottom: var(--k-6); overflow: hidden; border: 0; border-radius: var(--k-radius-pill); appearance: none; background: var(--k-subtle); }
 .k-welcome-progress progress::-webkit-progress-bar { background: var(--k-subtle); }
-.k-welcome-progress progress::-webkit-progress-value { background: var(--k-accent); transition: width var(--k-standard) var(--k-ease); }
+.k-welcome-progress progress::-webkit-progress-value { border-radius: var(--k-radius-pill); background: var(--k-accent); transition: width var(--k-slow) var(--k-ease); }
 .k-welcome-progress progress::-moz-progress-bar { background: var(--k-accent); }
 .k-welcome fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .k-welcome legend { padding: 0; }
-.k-welcome h1 { margin: 0 0 var(--k-2); font-size: 1.5rem; font-weight: var(--k-weight-heavy); letter-spacing: var(--k-tracking-title); line-height: var(--k-leading-tight); overflow-wrap: anywhere; }
+.k-welcome h1 { margin: 0 0 var(--k-2); font-size: 1.625rem; font-weight: var(--k-weight-heavy); letter-spacing: var(--k-tracking-title); line-height: var(--k-leading-tight); overflow-wrap: anywhere; text-wrap: balance; }
 .k-welcome p { margin: 0 0 var(--k-4); }
 .k-welcome-note { color: var(--k-muted); font-size: 0.875rem; }
-.k-welcome-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--k-2); margin-bottom: var(--k-4); }
+.k-welcome-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--k-3); margin-bottom: var(--k-4); }
 @media (min-width: 600px) { .k-welcome-choices.is-long { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.k-welcome-choice { display: flex; align-items: center; gap: var(--k-3); min-height: 52px; padding: var(--k-3) var(--k-4); border: 1px solid var(--k-control-line); border-radius: var(--k-radius-control); background: var(--k-surface); cursor: pointer; scroll-margin-block: 96px; transition: background-color var(--k-quick) var(--k-ease), border-color var(--k-quick) var(--k-ease); }
-.k-welcome-choice:hover { background: var(--k-hover); }
-.k-welcome-choice:has(input:checked) { border-color: var(--k-accent); background: var(--k-accent-soft); box-shadow: inset 0 0 0 1px var(--k-accent); }
+.k-welcome-choice { display: flex; align-items: center; gap: var(--k-3); min-height: 56px; padding: var(--k-3) var(--k-4); border: 1px solid var(--k-control-line); border-radius: var(--k-radius-panel); background: var(--k-surface); cursor: pointer; scroll-margin-block: 96px; transition: background-color var(--k-quick) var(--k-ease), border-color var(--k-quick) var(--k-ease), transform var(--k-quick) var(--k-ease); }
+.k-welcome-choice:hover { border-color: var(--k-accent); background: var(--k-hover); }
+.k-welcome-choice:active { transform: scale(.99); }
+.k-welcome-choice:has(input:checked) { border-color: var(--k-accent); background: var(--k-accent-soft); box-shadow: inset 0 0 0 1px var(--k-accent); font-weight: var(--k-weight-medium); }
 .k-welcome-choice:has(input:focus-visible) { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-.k-welcome-choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--k-accent); }
+.k-welcome-choice input { display: grid; flex: none; width: 22px; height: 22px; margin: 0; place-content: center; border: 2px solid var(--k-switch-off); border-radius: 50%; appearance: none; background: var(--k-surface); cursor: pointer; }
+.k-welcome-choice input[type="checkbox"] { border-radius: var(--k-radius-xs); }
+.k-welcome-choice input:checked { border-color: var(--k-accent); background: var(--k-accent); }
+.k-welcome-choice input:checked::before { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--k-on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .k-welcome-choice input:focus-visible { outline: none; }
+@media (forced-colors: active) { .k-welcome-choice input { appearance: auto; } .k-welcome-choice input::before { display: none; } }
 .k-welcome-choice span { min-width: 0; overflow-wrap: anywhere; }
 .k-welcome-choice a { color: var(--k-accent-ink); }
 .k-welcome-detail { display: grid; gap: var(--k-2); margin-bottom: var(--k-4); }
 .k-welcome-detail label { font-size: 0.875rem; font-weight: var(--k-weight-medium); }
 .k-welcome-detail input { width: 100%; min-height: 48px; padding: var(--k-3) var(--k-4); border: 1px solid var(--k-control-line); border-radius: var(--k-radius-control); background: var(--k-surface); color: var(--k-ink); font: inherit; font-size: 1rem; scroll-margin-block: 96px; }
 .k-welcome .k-welcome-error { margin: 0 0 var(--k-3); padding: var(--k-3) var(--k-4); border-radius: var(--k-radius-control); background: var(--k-danger-soft); color: var(--k-ink); }
-.k-welcome-offer { margin-bottom: var(--k-6); padding: var(--k-4); border: 1px solid var(--k-line); border-radius: var(--k-radius-panel); background: var(--k-surface); overflow-wrap: anywhere; }
-.k-welcome-offer p { margin: var(--k-2) 0 0; color: var(--k-muted); font-size: 0.875rem; }
+.k-welcome-offer { margin-bottom: var(--k-6); padding: var(--k-5); border: 1px solid var(--k-rail-line); border-radius: var(--k-radius-panel); background: var(--k-rail-glow), var(--k-rail-bg); color: var(--k-rail-ink); overflow-wrap: anywhere; }
+.k-welcome-offer strong { display: block; font-size: 1.25rem; line-height: var(--k-leading-tight); }
+.k-welcome .k-welcome-offer p { margin: var(--k-2) 0 0; color: var(--k-rail-muted); font-size: 0.875rem; }
+.k-welcome-tag { display: inline-block; margin-bottom: var(--k-3); padding: 2px var(--k-3); border-radius: var(--k-radius-pill); background: var(--k-gold); color: #2a1218; font-size: 0.75rem; font-weight: var(--k-weight-strong); }
 /* In normal flow and sticky, never fixed: it stays above an open keyboard and never covers the last answer. */
 .k-welcome-actions { position: sticky; bottom: 0; display: flex; gap: var(--k-3); padding: var(--k-3) 0 max(var(--k-4), env(safe-area-inset-bottom)); background: var(--k-canvas); }
 .k-welcome-actions.is-stacked { position: static; flex-direction: column; }
-.k-welcome-primary, .k-welcome-secondary { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 48px; padding: var(--k-3) var(--k-5); border: 1px solid transparent; border-radius: var(--k-radius-control); font: inherit; font-weight: var(--k-weight-strong); text-align: center; text-decoration: none; cursor: pointer; }
+.k-welcome-primary, .k-welcome-secondary { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 50px; padding: var(--k-3) var(--k-5); border: 1px solid transparent; border-radius: var(--k-radius-control); font: inherit; font-weight: var(--k-weight-strong); text-align: center; text-decoration: none; cursor: pointer; }
 .k-welcome-primary { background: var(--k-accent); color: var(--k-on-accent); }
 .k-welcome-primary:hover { background: var(--k-accent-hover); color: var(--k-on-accent); }
 .k-welcome-primary:active { background: var(--k-accent-pressed); }
@@ -50,13 +78,28 @@
 .k-welcome-secondary:hover { background: var(--k-hover); }
 .k-welcome-primary:disabled, .k-welcome-secondary:disabled { opacity: .6; cursor: progress; }
 .k-welcome-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--k-2); }
+#welcome-content.is-entering { animation: k-welcome-enter var(--k-slow) var(--k-ease-out); }
+@keyframes k-welcome-enter { from { opacity: 0; translate: 0 8px; } }
 @media (max-height: 500px) { .k-welcome-actions { position: static; } }
 @media (min-width: 700px) and (min-height: 700px) {
-  .k-welcome { padding-top: var(--k-8); padding-bottom: var(--k-12); }
+  .k-welcome { padding-top: var(--k-6); padding-bottom: var(--k-12); }
   .k-welcome-card { padding: var(--k-8) var(--k-8) var(--k-4); border: 1px solid var(--k-line); border-radius: var(--k-radius-dialog); background: var(--k-surface); box-shadow: var(--k-shadow-2); }
   .k-welcome-actions { background: var(--k-surface); }
 }
-@media (prefers-reduced-motion: reduce) { .k-welcome-page * { transition: none !important; } }
+/* Wide screens: stage and task side by side in one frame, matching the sign-in composition. */
+@media (min-width: 940px) {
+  .k-welcome { justify-content: center; }
+  .k-welcome-shell { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-content: stretch; gap: 0; width: min(1080px, 100%); min-height: min(640px, calc(100dvh - 160px)); overflow: clip; border: 1px solid var(--k-line); border-radius: 20px; background: var(--k-surface); box-shadow: var(--k-shadow-2); }
+  .k-welcome-stage { justify-content: space-between; padding: var(--k-10) var(--k-8) var(--k-8); border: 0; border-radius: 0; }
+  .k-welcome .k-welcome-headline { display: block; margin: 0; font-size: 2rem; font-weight: var(--k-weight-heavy); letter-spacing: var(--k-tracking-figure); line-height: 1.15; }
+  .k-welcome-headline span { display: block; color: #f5de9c; }
+  .k-welcome-journey { display: block; }
+  .k-welcome-journey[hidden] { display: none; }
+  .k-welcome-guide img { width: 88px; height: 88px; }
+  .k-welcome-card { display: flex; flex-direction: column; justify-content: center; padding: var(--k-10) var(--k-12) var(--k-6); border: 0; border-radius: 0; box-shadow: none; }
+  .k-welcome-actions { background: var(--k-surface); }
+}
+@media (prefers-reduced-motion: reduce) { .k-welcome-page * { transition: none !important; animation: none !important; } }
 
 /* K-Store claim bar and Overview card. */
 .k-onboard-bar, .k-onboard-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--k-line, #d9d7da); border-radius: 12px; background: var(--k-surface, #fff); color: var(--k-ink, #1c1a1e); }

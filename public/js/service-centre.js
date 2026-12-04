@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', async () => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('support.'+key,fallback)||fallback);
   const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const date=value=>{const parsed=new Date(/^\d{4}-\d{2}-\d{2} /.test(value)?value.replace(' ','T')+'Z':value);return Number.isNaN(parsed.getTime())?'Unknown date':parsed.toLocaleString('en-MY',{dateStyle:'medium',timeStyle:'short'});};
+  const date=value=>{const parsed=new Date(/^\d{4}-\d{2}-\d{2} /.test(value)?value.replace(' ','T')+'Z':value);return Number.isNaN(parsed.getTime())?tx("unknownDate","Unknown date"):parsed.toLocaleString(window.ReGenText?.locale||'en-MY',{dateStyle:'medium',timeStyle:'short'});};
+  const named=(kind,value)=>window.ReGenText?.get('support.'+kind+'_'+value,'')||String(value??'').replaceAll('_',' ');
   const page=document.body.dataset.servicePage;
   const t=key=>ReGenText.get('notifications.'+key);
   const feedback=document.getElementById('service-feedback');
@@ -20,7 +22,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const data=await response.json();if(data.code==='MAINTENANCE_MODE'&&document.body.classList.contains('user-workspace'))location.replace('/maintenance?returnTo='+encodeURIComponent(location.pathname+location.search));if(data.csrfToken)csrf=data.csrfToken;
       if (response.status === 401 && page && page !== 'reset') window.dispatchEvent(new Event('regen:session-expired'));
       return {...data,httpStatus:response.status,success:response.ok && data.success!==false};
-    }catch{return {success:false,message:'We could not reach the server. Please try again.'};}finally{clearTimeout(timer);}
+    }catch{return {success:false,message:tx("noServer","We could not reach the server. Please try again.")};}finally{clearTimeout(timer);}
   }
   const featureSelectors={
     registration:'a[href="/register"],#register-form [type="submit"]',google_login:'#google-auth',
@@ -92,7 +94,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const isWorkspace=workspacePage;
   if(!isWorkspace)return;
-  const me=await accountRequest;if(me.csrfToken)csrf=me.csrfToken;if(!me.success){if(page)message(me.message||'Sign in to continue.',true);return;}
+  const me=await accountRequest;if(me.csrfToken)csrf=me.csrfToken;if(!me.success){if(page)message(me.message||tx("signInContinue","Sign in to continue."),true);return;}
   if(me.termsAccepted===false)showTermsGate();
   function showTermsGate() {
     if(document.getElementById('terms-gate'))return;
@@ -126,10 +128,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.body.append(dialog);dialog.showModal();box.focus();
   }
   window.ReGenFeedback?.start(request);
-  window.addEventListener('regen:campaign-error',event=>message(event.detail?.message||'This announcement could not load.',true));
+  window.addEventListener('regen:campaign-error',event=>message(event.detail?.message||tx("announcementFailed","This announcement could not load."),true));
   window.addEventListener('regen:campaigns-updated',()=>{notificationChanged();if(page==='notifications')notifications();});
   window.ReGenCampaigns?.start(request);
-  window.ZeekeAccountMenu?.init({userName:me.userName||'Your account',initials:window.ZeekeAccountMenu.initialsFromUser(me.user)});
+  window.ZeekeAccountMenu?.init({userName:me.userName||tx("yourAccount","Your account"),initials:window.ZeekeAccountMenu.initialsFromUser(me.user)});
   syncFeatures();
   const notificationBell=document.querySelector('.workspace-notification-bell');
   let lastNotificationId=null;
@@ -142,7 +144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const count=Math.max(0,Number(data.counts?.unread)||0);
     const badge=notificationBell.querySelector('[data-notification-count]');
     if(badge){badge.hidden=count===0;badge.textContent=count>99?'99+':String(count);}
-    const label=count?`Notifications, ${count} unread`:'Notifications';
+    const label=count?tx("bellCount","Notifications, {count} unread",{count}):tx("bell","Notifications");
     notificationBell.setAttribute('aria-label',label);notificationBell.title=label;
   }
   async function checkAlerts() {
@@ -155,7 +157,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(lastNotificationId!==null&&newest>lastNotificationId){
         if(page==='notifications')notifications();
         if(data.preferences.in_app_enabled&&window.ReGenLive?.isLeader!==false)window.dispatchEvent(new CustomEvent('regen:user-notification',{detail:data.latest}));
-        if(window.ReGenLive?.isLeader!==false&&data.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification('Kerjayaku update',{body:data.latest.title,tag:'regen-user-'+newest});
+        if(window.ReGenLive?.isLeader!==false&&data.preferences.browser_enabled&&'Notification'in window&&Notification.permission==='granted')new Notification(tx("browserTitle","Kerjayaku update"),{body:data.latest.title,tag:'regen-user-'+newest});
       }
       lastNotificationId=newest;
     })().finally(()=>{alertRequest=null;if(alertsNeedRefresh){alertsNeedRefresh=false;checkAlerts();}});
@@ -177,9 +179,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('pageshow',event=>{if(event.persisted)startNotificationUpdates();});
   startNotificationUpdates();
   if(page==='support'){
-    const labels={live:'Live updates',polling:'Automatic updates',paused:'Updates paused while this tab is hidden',offline:'You are offline',delayed:'Updates delayed · retrying automatically'};
-    const indicator=document.createElement('p');indicator.className='service-live-state';indicator.textContent=labels[window.ReGenLive?.state]||'Connecting updates';indicator.dataset.state=window.ReGenLive?.state||'connecting';indicator.setAttribute('role','status');document.querySelector('.service-page-head>div')?.append(indicator);
-    window.addEventListener('regen:live-status',event=>{indicator.dataset.state=event.detail.state;indicator.textContent=labels[event.detail.state]||'Connecting updates';});
+    const labels={live:tx("live","Live updates"),polling:tx("polling","Automatic updates"),paused:tx("paused","Updates paused while this tab is hidden"),offline:tx("offline","You are offline"),delayed:tx("delayed","Updates delayed · retrying automatically")};
+    const indicator=document.createElement('p');indicator.className='service-live-state';indicator.textContent=labels[window.ReGenLive?.state]||tx("connecting","Connecting updates");indicator.dataset.state=window.ReGenLive?.state||'connecting';indicator.setAttribute('role','status');document.querySelector('.service-page-head>div')?.append(indicator);
+    window.addEventListener('regen:live-status',event=>{indicator.dataset.state=event.detail.state;indicator.textContent=labels[event.detail.state]||tx("connecting","Connecting updates");});
   }
 
   let liveTimer;const liveTopics=new Set();let reconcileLive=false;
@@ -203,15 +205,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function paginate(total,load) {
     const pages=Math.max(1,Math.ceil(Number(total)/25));
-    content.insertAdjacentHTML('beforeend',`<nav class="service-pagination" aria-label="Result pages"><button class="btn btn-secondary" id="service-prev" ${currentPage<=1?'disabled':''}>Previous</button><span>Page ${currentPage} of ${pages}</span><button class="btn btn-secondary" id="service-next" ${currentPage>=pages?'disabled':''}>Next</button></nav>`);
+    content.insertAdjacentHTML('beforeend',`<nav class="service-pagination" aria-label="${tx("resultPages","Result pages")}"><button class="btn btn-secondary" id="service-prev" ${currentPage<=1?'disabled':''}>${tx("previous","Previous")}</button><span>${tx("pageOf","Page {page} of {pages}",{page:currentPage,pages})}</span><button class="btn btn-secondary" id="service-next" ${currentPage>=pages?'disabled':''}>${tx("next","Next")}</button></nav>`);
     content.querySelector('#service-prev').onclick=()=>{currentPage--;load();};content.querySelector('#service-next').onclick=()=>{currentPage++;load();};
   }
-  function errorPanel(text,retry){content.innerHTML=empty('Could not load this page',text)+`<div class="service-actions"><button class="btn btn-primary" id="service-retry">Try again</button></div>`;content.querySelector('#service-retry').onclick=retry;}
+  function errorPanel(text,retry){content.innerHTML=empty(tx("pageFailed","Could not load this page"),text)+`<div class="service-actions"><button class="btn btn-primary" id="service-retry">${tx("tryAgain","Try again")}</button></div>`;content.querySelector('#service-retry').onclick=retry;}
   async function tickets() {
     openTicketId=null;
     const serial=++requestNumber;const response=await request('/api/support/tickets?page='+currentPage);if(serial!==requestNumber)return;
     if(!response.success){errorPanel(response.message,tickets);return;}
-    content.innerHTML=response.items.length?`<div class="service-list">${response.items.map(t=>`<button class="service-ticket" data-ticket="${t.id}"><span><strong>#${t.id} ${safe(t.subject)}</strong><small>${safe(t.category.replaceAll('_',' '))} · Updated ${safe(date(t.updated_at))}</small></span><span class="service-pill" data-status="${safe(t.status)}">${safe(t.status.replaceAll('_',' '))}</span></button>`).join('')}</div>`:empty('No requests yet','Your support requests and replies will appear here. Use New support request if you need a hand.');
+    content.innerHTML=response.items.length?`<div class="service-list">${response.items.map(t=>`<button class="service-ticket" data-ticket="${t.id}"><span><strong>#${t.id} ${safe(t.subject)}</strong><small>${safe(named('category',t.category))} · ${safe(tx("updatedOn","Updated {date}",{date:date(t.updated_at)}))}</small></span><span class="service-pill" data-status="${safe(t.status)}">${safe(named('status',t.status))}</span></button>`).join('')}</div>`:empty(tx("noneTitle","No requests yet"),tx("noneBody","Your support requests and replies will appear here. Use New support request if you need a hand."));
     content.querySelectorAll('[data-ticket]').forEach(button=>button.onclick=()=>ticket(Number(button.dataset.ticket)));
     if(Number(response.total)>25)paginate(response.total,tickets);
     history.replaceState(null,'','/support');
@@ -220,13 +222,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const serial=++requestNumber;
     await supportConfigReady;
     if(serial!==requestNumber)return;
-    content.innerHTML=`<section class="service-panel"><h2>How can we help?</h2><p>Include the steps you took and what happened. Browser, device and screen details are included to help us investigate. Please leave out passwords, identity documents and payment details.</p><form class="service-form" id="support-create" style="margin-top:24px"><label>Subject<input name="subject" minlength="5" maxlength="180" required placeholder="A short summary of the problem"></label><label>Topic<select name="category"><option value="technical">Technical problem</option><option value="account">Account access</option><option value="ai">AI assistance</option><option value="resume">Resume</option><option value="cover_letter">Cover letter</option><option value="billing">Billing</option><option value="other">Something else</option></select></label><label>Details<textarea name="body" rows="7" minlength="10" maxlength="10000" required placeholder="Describe the issue and any error message you saw"></textarea></label><div class="service-actions"><button class="btn btn-primary" type="submit">Submit request</button><button class="btn btn-secondary" type="button" id="cancel-ticket">Cancel</button></div></form></section>`;
+    content.innerHTML=`<section class="service-panel"><h2>${tx("howHelp","How can we help?")}</h2><p>${tx("includeSteps","Include the steps you took and what happened. Browser, device and screen details are included to help us investigate. Please leave out passwords, identity documents and payment details.")}</p><form class="service-form" id="support-create" style="margin-top:24px"><label>${tx("subject","Subject")}<input name="subject" minlength="5" maxlength="180" required placeholder="${tx("subjectHint","A short summary of the problem")}"></label><label>${tx("topic","Topic")}<select name="category"><option value="technical">${tx("topicTechnical","Technical problem")}</option><option value="account">${tx("topicAccount","Account access")}</option><option value="ai">${tx("topicAi","AI assistance")}</option><option value="resume">${tx("topicResume","Resume")}</option><option value="cover_letter">${tx("topicLetter","Cover letter")}</option><option value="billing">${tx("topicBilling","Billing")}</option><option value="other">${tx("topicOther","Something else")}</option></select></label><label>${tx("details","Details")}<textarea name="body" rows="7" minlength="10" maxlength="10000" required placeholder="${tx("detailsHint","Describe the issue and any error message you saw")}"></textarea></label><div class="service-actions"><button class="btn btn-primary" type="submit">${tx("submit","Submit request")}</button><button class="btn btn-secondary" type="button" id="cancel-ticket">${tx("cancel","Cancel")}</button></div></form></section>`;
     content.querySelector('#cancel-ticket').onclick=tickets;
     if (['technical','account','ai','resume','cover_letter','billing','other'].includes(topic)) {
       content.querySelector('[name="category"]').value=topic;
     }
     ReGenAttachments.picker(content.querySelector('#support-create'),attachmentLimits);
-    content.querySelector('#support-create').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;const clientContext={page:location.pathname,displayMode:matchMedia('(display-mode: standalone)').matches||navigator.standalone?'standalone':'browser',width:innerWidth,height:innerHeight,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};const result=await request('/api/support/tickets','POST',ReGenAttachments.payload(form,{clientContext}));button.disabled=false;if(!result.success){message(result.message,true);return;}message('Request #'+result.id+' received. You can follow its progress here. A confirmation email has been queued if support emails are enabled.');ticket(result.id);};
+    content.querySelector('#support-create').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;const clientContext={page:location.pathname,displayMode:matchMedia('(display-mode: standalone)').matches||navigator.standalone?'standalone':'browser',width:innerWidth,height:innerHeight,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};const result=await request('/api/support/tickets','POST',ReGenAttachments.payload(form,{clientContext}));button.disabled=false;if(!result.success){message(result.message,true);return;}message(tx("received","Request #{id} received. You can follow its progress here. A confirmation email has been queued if support emails are enabled.",{id:result.id}));ticket(result.id);};
     content.querySelector('[name="subject"]').focus();
   }
   if (page === 'support') window.ReGenMochiSupport = {
@@ -252,13 +254,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!response.success){errorPanel(response.message,()=>ticket(id));return;}
     if(same&&existing?.elements.body){replyDrafts.set(id,existing.elements.body.value);replyFiles.set(id,ReGenAttachments.files(existing));}openTicketId=id;openTicketPage=messagePage;
     const t=response.ticket;
-    content.innerHTML=`<div class="service-actions" style="margin:0 0 20px"><button class="btn btn-secondary" id="back-to-tickets">← All requests</button></div><section class="service-panel"><p class="service-eyebrow">Request #${t.id}</p><h2 style="margin-top:12px">${safe(t.subject)}</h2><div class="service-ticket-meta"><span class="service-pill">${safe(t.status.replaceAll('_',' '))}</span><span>Opened ${safe(date(t.created_at))}</span></div><div class="service-thread">${response.messages.map(m=>`<article class="service-reply${m.author_type==='admin'?' is-staff':''}"><header><strong>${m.author_type==='admin'?'Kerjayaku support':'You'}</strong><time>${safe(date(m.created_at))}</time></header><p>${safe(m.body)}</p>${ReGenAttachments.render(m.attachments)}</article>`).join('')}</div></section>${t.status==='closed'?'<section class="service-panel service-closed"><h2>This request is closed</h2><p>The conversation is read-only. Contact support with a new request if you need more help. Our team can reopen this request when needed.</p></section>':`<section class="service-panel"><h2>Add a reply</h2><p>Replying reopens a resolved request so our support team can follow up.</p><form class="service-form" id="support-reply" style="margin-top:20px"><label>Your message<textarea name="body" rows="5" maxlength="10000" required></textarea></label><div class="service-actions"><button class="btn btn-primary" type="submit">Send reply</button></div></form></section>`}`;
+    content.innerHTML=`<div class="service-actions" style="margin:0 0 20px"><button class="btn btn-secondary" id="back-to-tickets">${tx("allRequests","← All requests")}</button></div><section class="service-panel"><p class="service-eyebrow">${tx("requestNumber","Request #{id}",{id:t.id})}</p><h2 style="margin-top:12px">${safe(t.subject)}</h2><div class="service-ticket-meta"><span class="service-pill">${safe(named('status',t.status))}</span><span>${safe(tx("openedOn","Opened {date}",{date:date(t.created_at)}))}</span></div><div class="service-thread">${response.messages.map(m=>`<article class="service-reply${m.author_type==='admin'?' is-staff':''}"><header><strong>${m.author_type==='admin'?tx("staff","Kerjayaku support"):tx("you","You")}</strong><time>${safe(date(m.created_at))}</time></header><p>${safe(m.body)}</p>${ReGenAttachments.render(m.attachments)}</article>`).join('')}</div></section>${t.status==='closed'?`<section class="service-panel service-closed"><h2>${tx("closedTitle","This request is closed")}</h2><p>${tx("closedBody","The conversation is read-only. Contact support with a new request if you need more help. Our team can reopen this request when needed.")}</p></section>`:`<section class="service-panel"><h2>${tx("addReply","Add a reply")}</h2><p>${tx("reopenNote","Replying reopens a resolved request so our support team can follow up.")}</p><form class="service-form" id="support-reply" style="margin-top:20px"><label>${tx("yourMessage","Your message")}<textarea name="body" rows="5" maxlength="10000" required></textarea></label><div class="service-actions"><button class="btn btn-primary" type="submit">${tx("sendReply","Send reply")}</button></div></form></section>`}`;
     const reply=content.querySelector('#support-reply');if(reply&&replyDrafts.has(id)){reply.elements.body.value=replyDrafts.get(id);if(live&&focused){reply.elements.body.focus({preventScroll:true});window.scrollTo({top:scroll,behavior:'instant'});}}
     if(reply){await supportConfigReady;attachmentLimits=response.attachmentLimits||attachmentLimits;ReGenAttachments.picker(reply,attachmentLimits,replyFiles.get(id)||[],true);}
     content.querySelector('#back-to-tickets').onclick=tickets;
-    if(content.querySelector('#support-reply'))content.querySelector('#support-reply').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;const result=await request('/api/support/tickets/'+id,ReGenAttachments.files(form).length?'POST':'PATCH',ReGenAttachments.files(form).length?ReGenAttachments.payload(form,{version:Number(t.version)}):{body:form.elements.body.value,version:Number(t.version)});button.disabled=false;if(!result.success){message(result.message,true);return;}message('Your reply was sent.');replyDrafts.delete(id);replyFiles.delete(id);ReGenAttachments.clear(form);form.reset();ticket(id);};
+    if(content.querySelector('#support-reply'))content.querySelector('#support-reply').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;if(!form.reportValidity())return;const button=form.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;const result=await request('/api/support/tickets/'+id,ReGenAttachments.files(form).length?'POST':'PATCH',ReGenAttachments.files(form).length?ReGenAttachments.payload(form,{version:Number(t.version)}):{body:form.elements.body.value,version:Number(t.version)});button.disabled=false;if(!result.success){message(result.message,true);return;}message(tx("replySent","Your reply was sent."));replyDrafts.delete(id);replyFiles.delete(id);ReGenAttachments.clear(form);form.reset();ticket(id);};
     const paging=response.messagePagination;
-    if(paging?.pages>1){const nav=document.createElement('nav');nav.className='service-pagination';nav.setAttribute('aria-label','Conversation pages');nav.innerHTML=`<button class="btn btn-secondary" data-older ${paging.page>=paging.pages?'disabled':''}>Older messages</button><span>Page ${paging.page} of ${paging.pages}</span><button class="btn btn-secondary" data-newer ${paging.page<=1?'disabled':''}>Newer messages</button>`;content.querySelector('.service-thread').after(nav);nav.querySelector('[data-older]').onclick=()=>ticket(id,paging.page+1);nav.querySelector('[data-newer]').onclick=()=>ticket(id,paging.page-1);}
+    if(paging?.pages>1){const nav=document.createElement('nav');nav.className='service-pagination';nav.setAttribute('aria-label',tx("conversationPages","Conversation pages"));nav.innerHTML=`<button class="btn btn-secondary" data-older ${paging.page>=paging.pages?'disabled':''}>${tx("older","Older messages")}</button><span>${tx("pageOf","Page {page} of {pages}",{page:paging.page,pages:paging.pages})}</span><button class="btn btn-secondary" data-newer ${paging.page<=1?'disabled':''}>${tx("newer","Newer messages")}</button>`;content.querySelector('.service-thread').after(nav);nav.querySelector('[data-older]').onclick=()=>ticket(id,paging.page+1);nav.querySelector('[data-newer]').onclick=()=>ticket(id,paging.page-1);}
     history.replaceState(null,'','/support?ticket='+id);
   }
   function notificationAction(item) {
@@ -266,7 +268,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const link=item.link==='/notifications'?(item.category==='support'?'/support':'/profile'):item.link;
     const label=link==='/builder'?t('openResumeStudio')
       : /^\/(?:store\/)?payments\?order=/.test(link)?t('viewPayment')
-      : link.includes('campaign=')?'Announcement details':item.category==='support'?'Open request':'Review account';
+      : link.includes('campaign=')?tx("announcementDetails","Announcement details"):item.category==='support'?tx("openRequest","Open request"):tx("reviewAccount","Review account");
     return `<a href="${safe(link)}" data-notification-open="${item.id}">${safe(label)} <span aria-hidden="true">↗</span></a>`;
   }
   async function notifications() {
@@ -283,12 +285,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       <article class="service-notification${item.read_at?'':' is-unread'}">
         <div class="notification-symbol" aria-hidden="true">${ReGenIcons.icon(icons[item.category]||'letter')}</div>
         <div class="notification-copy">
-          <header><span>${safe(item.category)}</span><time>${safe(date(item.created_at))}</time></header>
+          <header><span>${safe(named('notice',item.category))}</span><time>${safe(date(item.created_at))}</time></header>
           <h2>${safe(item.title)}</h2><p>${safe(item.body)}</p>${notificationAction(item)}
         </div>
         <div class="notification-actions">
-          ${item.read_at?'':`<button class="notification-read" data-read="${item.id}" type="button" aria-label="Mark ${safe(item.title)} as read" title="Mark as read">${ReGenIcons.icon('check')}</button>`}
-          <button class="notification-read notification-remove" data-remove="${item.id}" type="button" aria-label="Remove ${safe(item.title)}" title="Remove notification">${ReGenIcons.icon('trash')}</button>
+          ${item.read_at?'':`<button class="notification-read" data-read="${item.id}" type="button" aria-label="${safe(tx("markTitleRead","Mark {title} as read",{title:item.title}))}" title="${tx("markRead","Mark as read")}">${ReGenIcons.icon('check')}</button>`}
+          <button class="notification-read notification-remove" data-remove="${item.id}" type="button" aria-label="${safe(tx("removeTitle","Remove {title}",{title:item.title}))}" title="${tx("removeNotification","Remove notification")}">${ReGenIcons.icon('trash')}</button>
         </div>
       </article>`);
     content.innerHTML=`<div class="service-list">${items.join('')||empty(t('emptyTitle'),t('empty'))}</div>`;
@@ -300,7 +302,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const result=await request('/api/notifications/'+Number(button.dataset.remove),'DELETE');
       if(!result.success){button.disabled=false;message(result.message,true);return;}
       notificationChanged();
-      message('Notification removed.');
+      message(tx("removed","Notification removed."));
       await notifications();
       (content.querySelector('[data-remove]')||document.getElementById('read-all-notifications'))?.focus({preventScroll:true});
     });

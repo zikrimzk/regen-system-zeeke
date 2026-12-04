@@ -22,6 +22,7 @@ window.ReGenLive = (() => {
   let quiet = 0;
   let errors = 0;
   let lastCheck = 0;
+  let lastInput = Date.now();
   let currentState = 'connecting';
   const controllers = new Set();
   const seen = new Set();
@@ -121,7 +122,10 @@ window.ReGenLive = (() => {
       errors = 0;
       quiet = batch.events?.length ? 0 : quiet + 1;
       const waitingForUpdates=['support','notifications'].includes(document.body.dataset?.servicePage);
-      delay = pushConnected ? 30000 : Math.min(waitingForUpdates?6000:15000, 4000 + quiet * 1500);
+      // Quiet pages check less often, and unattended ones less again; input or focus checks at once.
+      const unattended = Date.now() - lastInput > 120000;
+      const ceiling = waitingForUpdates ? 6000 : identity.role === 'admin' ? 15000 : 30000;
+      delay = pushConnected ? (unattended ? 60000 : 30000) : unattended ? 60000 : Math.min(ceiling, 5000 + quiet * 2500);
       receive({kind:'state', state:pushConnected ? 'live' : 'polling'}, true);
     } catch (error) {
       if (!active() || generation !== lifecycle) return;
@@ -267,7 +271,12 @@ window.ReGenLive = (() => {
   window.addEventListener('offline', () => { pause(); status('offline'); });
   window.addEventListener('focus', () => { if (active()) queueCheck(0); });
   let lastActivity = 0;
-  const activity = event => { if (event.isTrusted && active() && !pushConnected && Date.now() - lastActivity > 4000) { lastActivity = Date.now(); quiet = 0; queueCheck(1000); } };
+  const activity = event => {
+    if (!event.isTrusted) return;
+    lastInput = Date.now();
+    // Interaction brings a check forward only once the last one is stale, so typing never turns into constant requests.
+    if (active() && !pushConnected && Date.now() - lastActivity > 4000 && Date.now() - lastCheck > 10000) { lastActivity = Date.now(); quiet = 0; queueCheck(1000); }
+  };
   document.addEventListener('pointerdown', activity, {passive:true});
   document.addEventListener('keydown', activity);
   window.addEventListener('pagehide', stop);

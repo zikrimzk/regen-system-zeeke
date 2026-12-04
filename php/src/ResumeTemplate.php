@@ -44,12 +44,9 @@ final class ResumeTemplate
         if (!empty($resume['experience'])) {
             $parts[] = self::sectionHeader('WORK EXPERIENCE', $resume['templateId']);
             foreach ($resume['experience'] as $entry) {
-                $sub = self::wrapText($entry['company'] ?? '');
+                $sub = self::wrapText(implode(', ', array_filter([$entry['company'] ?? '', $entry['location'] ?? ''], static fn(string $text): bool => $text !== '')));
                 if (($entry['employmentType'] ?? '') !== '') {
-                    $sub .= ' - ' . self::escape($entry['employmentType']);
-                }
-                if (($entry['location'] ?? '') !== '') {
-                    $sub .= ', ' . self::escape($entry['location']);
+                    $sub = trim($sub . ' (' . self::escape($entry['employmentType']) . ')');
                 }
                 $parts[] = self::entry(
                     $resume['templateId'],
@@ -79,15 +76,12 @@ final class ResumeTemplate
         if (!empty($resume['extracurricular'])) {
             $parts[] = self::sectionHeader('ACTIVITIES', $resume['templateId']);
             foreach ($resume['extracurricular'] as $activity) {
-                $title = '<strong>' . self::wrapText($activity['organization'] ?? '') . '</strong>';
-                if (($activity['role'] ?? '') !== '') {
-                    $title .= ' - <span>' . self::escape($activity['role']) . '</span>';
-                }
+                // Same shape as work experience: the name of the group, then the role on its own line.
                 $parts[] = self::entry(
                     $resume['templateId'],
-                    $title,
+                    '<strong>' . self::wrapText($activity['organization'] ?? '') . '</strong>',
                     '',
-                    '',
+                    self::wrapText($activity['role'] ?? ''),
                     '',
                     self::bulletList($activity['bullets'] ?? [])
                 );
@@ -144,7 +138,10 @@ final class ResumeTemplate
         }
         $content = implode("\n", $parts);
         $css = TemplateCatalog::css($resume['templateId'], $resume['appearance']) . DocumentStyle::appearance($resume['templateId'], $resume['appearance'], true);
-        return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resume</title><style>' . $css . '</style></head><body><main class="cv-document layout-' . TemplateCatalog::get($resume['templateId'])['layout'] . '">' . $content . '</main></body></html>';
+        // The title becomes the PDF's document title, which screen readers and applicant systems display.
+        $title = trim((string) ($personal['fullName'] ?? ''));
+        $title = self::escape($title === '' ? 'Resume' : $title . ' - Resume');
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $title . '</title><style>' . $css . '</style></head><body><main class="cv-document layout-' . TemplateCatalog::get($resume['templateId'])['layout'] . '">' . $content . '</main></body></html>';
     }
 
     /** @param array<string, mixed> $personal */
@@ -198,9 +195,11 @@ final class ResumeTemplate
 
     private static function entry(string $templateId, string $titleHtml, string $date, string $subtitle = '', string $detail = '', string $after = ''): string
     {
-        $heading = $titleHtml !== '' ? '<h3 class="cv-entry-left">' . $titleHtml . '</h3>' : '';
-        $heading = '<div class="cv-entry-heading'.($date === '' ? ' no-date' : '').'">'.$heading.($date !== '' ? '<span class="cv-entry-date">'.self::escape($date).'</span>' : '').'</div>';
-        $meta = $subtitle !== '' ? '<p class="cv-entry-meta">'.$subtitle.'</p>' : '';
+        $heading = $titleHtml !== '' ? '<div class="cv-entry-heading"><h3 class="cv-entry-left">' . $titleHtml . '</h3></div>' : '';
+        // Dates follow the employer on the same left-aligned line: screening software detaches right or margin columns.
+        $dated = $date !== '' ? '<span class="cv-entry-date">' . self::escape($date) . '</span>' : '';
+        $line = implode('<span class="cv-entry-sep"> | </span>', array_filter([$subtitle, $dated], static fn(string $part): bool => $part !== ''));
+        $meta = $line !== '' ? '<p class="cv-entry-meta">' . $line . '</p>' : '';
         $detailHtml = $detail !== '' ? '<p class="cv-entry-detail">' . $detail . '</p>' : '';
         return '<div class="cv-entry"><div class="cv-entry-top">' . $heading . $meta . $detailHtml . '</div>'
             . ($after !== '' ? '<div class="cv-entry-body">' . $after . '</div>' : '') . '</div>';
@@ -228,7 +227,7 @@ final class ResumeTemplate
             ['Technical', (string) ($skills['technical'] ?? '')],
             ['Software', (string) ($skills['software'] ?? '')],
             ['Interpersonal', (string) ($skills['interpersonal'] ?? '')],
-            ['Language', (string) ($skills['language'] ?? '')],
+            ['Languages', (string) ($skills['language'] ?? '')],
         ];
         foreach (is_array($skills['custom'] ?? null) ? $skills['custom'] : [] as $item) {
             $item = is_array($item) ? $item : [];

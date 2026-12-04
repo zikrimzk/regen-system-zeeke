@@ -1,1 +1,4 @@
 .pdf-pages{display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;min-width:0}.pdf-page{width:100%;margin:0;flex-shrink:0}.pdf-page canvas{display:block;width:100%;height:auto;background:white;box-shadow:0 3px 16px #23333a20;border:1px solid #d5dde0}.pdf-page figcaption{text-align:center;color:var(--text-2);font-size:12px;padding-top:10px}.pdf-status{padding:40px 20px;text-align:center;color:var(--text-2)}
+/* A scrollbar appearing once pages are drawn must not narrow the pages and force a redraw. */
+.dashboard-preview-modal .dashboard-preview-stage,.settings-preview-scroll{scrollbar-gutter:stable both-edges}
+.letter-preview-head>strong{flex:1;min-width:0;line-height:1.3}.letter-preview-head .studio-preview-tools{flex:none;gap:0}

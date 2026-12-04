@@ -1,4 +1,5 @@
 window.FormCards = (() => {
+  const tx = (key, fallback) => window.ReGenText?.get('form.' + key, fallback) || fallback;
   function refresh(root) {
     root.querySelectorAll('.entry-cards').forEach(list => {
       const cards = [...list.children].filter(card => card.matches('.entry-card'));
@@ -11,7 +12,7 @@ window.FormCards = (() => {
         tools.querySelector('[data-move="up"]').disabled = index === 0;
         tools.querySelector('[data-move="down"]').disabled = index === cards.length - 1;
         const position = tools.querySelector('span');
-        const text = `Position ${index + 1} of ${cards.length}`;
+        const text = tx('position', 'Position {n} of {total}').replace('{n}', index + 1).replace('{total}', cards.length);
         if (position.textContent !== text) position.textContent = text;
       });
     });
@@ -32,9 +33,9 @@ window.FormCards = (() => {
       header.insertBefore(toggle, header.querySelector('.entry-delete-btn'));
       const update = () => {
         const field = card.querySelector('.exp-title,.proj-title,.extra-org,.edu-degree,.ref-name,.additional-title');
-        const name = field?.value.trim() || fallback;
+        const name = field?.dataset.display || field?.value.trim() || fallback;
         if (title.textContent !== name) title.textContent = name;
-        toggle.setAttribute('aria-label', `${body.hidden ? 'Expand' : 'Collapse'} ${name}`);
+        toggle.setAttribute('aria-label', (body.hidden ? tx('expand', 'Expand {name}') : tx('collapse', 'Collapse {name}')).replace('{name}', name));
       };
       toggle.addEventListener('click', () => {
         body.hidden = !body.hidden;

@@ -8,6 +8,7 @@ use ReGen\CoverLetterTemplate;
 use ReGen\Http;
 use ReGen\OpenAIServiceException;
 use ReGen\RateLimiter;
+use ReGen\RenderSlot;
 use ReGen\ResumeTemplate;
 use ReGen\Sanitizer;
 use ReGen\Session;
@@ -64,7 +65,7 @@ trait DocumentActions
             RateLimiter::enforce('pdf', (string) Session::userId(), 20, 60);
             $revision = $this->pdfRevision($html, $action === 'pdf');
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-            $output = $this->pdf->generateHtml($html,$action==='document'&&$this->previewNeedsWatermark());
+            $output = RenderSlot::run(fn(): string => $this->pdf->generateHtml($html,$action==='document'&&$this->previewNeedsWatermark()));
             if($action==='pdf')$this->completeDocumentDownload($resume['resume_data']);else Http::completeSuccess();
             header('Content-Type: application/pdf');
             header('X-Document-Revision: ' . $revision);
@@ -130,7 +131,7 @@ trait DocumentActions
         $watermark = $this->previewNeedsWatermark();
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         $html = CoverLetterTemplate::buildHtml($resume, $letter);
-        $output = $this->pdf->generateHtml($html, $watermark);
+        $output = RenderSlot::run(fn(): string => $this->pdf->generateHtml($html, $watermark));
         Http::completeSuccess();
         header('Content-Type: application/pdf');
         header('X-Document-Revision: ' . $this->pdfRevision($html));
@@ -161,7 +162,7 @@ trait DocumentActions
         $html = ResumeTemplate::buildHtml($resume);
         $revision = $this->pdfRevision($html, true);
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-        $output = $this->pdf->generateHtml($html);
+        $output = RenderSlot::run(fn(): string => $this->pdf->generateHtml($html));
         $this->completeDocumentDownload($resume);
         header('Content-Type: application/pdf');
         header('X-Document-Revision: ' . $revision);
@@ -189,7 +190,7 @@ trait DocumentActions
         }
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         $html = ResumeTemplate::buildHtml($resume);
-        $output = $this->pdf->generateHtml($html,$this->previewNeedsWatermark());
+        $output = RenderSlot::run(fn(): string => $this->pdf->generateHtml($html,$this->previewNeedsWatermark()));
         Http::completeSuccess();
         header('Content-Type: application/pdf');
         header('X-Document-Revision: ' . $this->pdfRevision($html));

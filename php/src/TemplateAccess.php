@@ -37,22 +37,22 @@ final class TemplateAccess
 
     private function decision(string $id,array $price,array $entitlements,?string $current,array $permanent,array $templatePrice=['mode'=>'standard','cost'=>0],array $bought=[]): array
     {
-        if($id===$current)return ['allowed'=>true,'state'=>'current','label'=>'Current design','cost'=>0];
-        if(!empty($price['blocked']))return ['allowed'=>false,'state'=>'blocked','label'=>'Turned off for your account','cost'=>0];
-        if($price['unlocked'])return ['allowed'=>true,'state'=>'unlocked','label'=>'Gallery unlocked','cost'=>0];
-        if($price['mode']==='free')return ['allowed'=>true,'state'=>'free','label'=>'Free access','cost'=>0];
-        if($templatePrice['mode']==='free')return ['allowed'=>true,'state'=>'free','label'=>'Free design','cost'=>0];
-        if(in_array($id,$bought,true))return ['allowed'=>true,'state'=>'unlocked','label'=>'Bought with Coin','cost'=>0];
-        if($price['mode']!=='package_only'&&in_array($id,$permanent,true))return ['allowed'=>true,'state'=>'unlocked','label'=>'Already owned','cost'=>0];
+        if($id===$current)return ['allowed'=>true,'state'=>'current','label'=>ServerMessages::text('Current design'),'cost'=>0];
+        if(!empty($price['blocked']))return ['allowed'=>false,'state'=>'blocked','label'=>ServerMessages::text('Turned off for your account'),'cost'=>0];
+        if($price['unlocked'])return ['allowed'=>true,'state'=>'unlocked','label'=>ServerMessages::text('Gallery unlocked'),'cost'=>0];
+        if($price['mode']==='free')return ['allowed'=>true,'state'=>'free','label'=>ServerMessages::text('Free access'),'cost'=>0];
+        if($templatePrice['mode']==='free')return ['allowed'=>true,'state'=>'free','label'=>ServerMessages::text('Free design'),'cost'=>0];
+        if(in_array($id,$bought,true))return ['allowed'=>true,'state'=>'unlocked','label'=>ServerMessages::text('Bought with Coin'),'cost'=>0];
+        if($price['mode']!=='package_only'&&in_array($id,$permanent,true))return ['allowed'=>true,'state'=>'unlocked','label'=>ServerMessages::text('Already owned'),'cost'=>0];
         $tier=TemplateCatalog::get($id)['tier'];
-        if(in_array($id,$permanent,true)&&array_filter($entitlements,static fn(array $e):bool=>in_array($tier,$e['tiers'],true)))return ['allowed'=>true,'state'=>'unlocked','label'=>'Already owned','cost'=>0];
-        foreach($entitlements as $e)if(in_array($tier,$e['tiers'],true)&&in_array($id,$e['unlocked'],true))return ['allowed'=>true,'state'=>'unlocked','label'=>'Unlocked','cost'=>0];
-        foreach($entitlements as $e)if(in_array($tier,$e['tiers'],true)&&($e['remaining']===null||$e['remaining']>0))return ['allowed'=>true,'state'=>'included','label'=>$e['remaining']===null?'Unlimited unlocks':$e['remaining'].' new unlock'.($e['remaining']===1?'':'s').' left','cost'=>0,'entitlementId'=>(int)$e['id'],'packageName'=>$e['package_name']];
+        if(in_array($id,$permanent,true)&&array_filter($entitlements,static fn(array $e):bool=>in_array($tier,$e['tiers'],true)))return ['allowed'=>true,'state'=>'unlocked','label'=>ServerMessages::text('Already owned'),'cost'=>0];
+        foreach($entitlements as $e)if(in_array($tier,$e['tiers'],true)&&in_array($id,$e['unlocked'],true))return ['allowed'=>true,'state'=>'unlocked','label'=>ServerMessages::text('Unlocked'),'cost'=>0];
+        foreach($entitlements as $e)if(in_array($tier,$e['tiers'],true)&&($e['remaining']===null||$e['remaining']>0))return ['allowed'=>true,'state'=>'included','label'=>ServerMessages::text($e['remaining']===null?'Unlimited unlocks':$e['remaining'].' new unlock'.($e['remaining']===1?'':'s').' left'),'cost'=>0,'entitlementId'=>(int)$e['id'],'packageName'=>$e['package_name']];
         // A design sold on its own is cheaper than unlocking the whole gallery, so it is offered first.
-        if($templatePrice['mode']==='coin')return ['allowed'=>true,'state'=>'template_purchase','label'=>'Buy for '.$templatePrice['cost'].' Coin','cost'=>$templatePrice['cost']];
-        if($price['mode']==='unlock')return ['allowed'=>true,'state'=>'individual_unlock','label'=>'Unlock gallery','cost'=>$price['cost']];
+        if($templatePrice['mode']==='coin')return ['allowed'=>true,'state'=>'template_purchase','label'=>ServerMessages::text('Buy for '.$templatePrice['cost'].' Coin'),'cost'=>$templatePrice['cost']];
+        if($price['mode']==='unlock')return ['allowed'=>true,'state'=>'individual_unlock','label'=>ServerMessages::text('Unlock gallery'),'cost'=>$price['cost']];
         $supportsTier=(bool)array_filter($entitlements,static fn(array $e):bool=>in_array($tier,$e['tiers'],true));
-        return ['allowed'=>false,'state'=>$supportsTier?'limit_reached':($entitlements?'tier_locked':'package_required'),'label'=>$supportsTier?'No new unlocks left':($tier==='premium'?'Premium access needed':'Basic access needed'),'cost'=>0];
+        return ['allowed'=>false,'state'=>$supportsTier?'limit_reached':($entitlements?'tier_locked':'package_required'),'label'=>ServerMessages::text($supportsTier?'No new unlocks left':($tier==='premium'?'Premium access needed':'Basic access needed')),'cost'=>0];
     }
 
     public function catalogue(int $userId,?string $current=null,?array $price=null): array

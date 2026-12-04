@@ -18,6 +18,7 @@
     button.setAttribute('aria-expanded', String(open));
     const sheet = open && narrow.matches;
     header?.classList.toggle('is-open', sheet);
+    button.querySelector('path')?.setAttribute('d', sheet ? 'M6 6l12 12M18 6L6 18' : 'M4 8h16M4 16h16');
     document.documentElement.classList.toggle('pub-lock', sheet);
     panel.inert = narrow.matches && !open;
     if (sheet) setTimeout(() => panel.querySelector('.pub-nav a')?.focus({preventScroll: true}), 340);

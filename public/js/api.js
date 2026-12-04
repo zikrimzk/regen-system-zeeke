@@ -1,5 +1,6 @@
 /* API.JS - FRONTEND API CLIENT FOR V2 */
 const Api = (() => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('sys.'+key,fallback)||fallback);
   let csrfToken = '';
   let accountId = null;
   let documentGeneration = 0;
@@ -53,11 +54,11 @@ const Api = (() => {
       try {
         data = text ? JSON.parse(text) : {};
       } catch (err) {
-        data = { success: false, message: res.ok ? 'Invalid server response.' : 'Server request failed.' };
+        data = { success: false, message: res.ok ? tx("badResponse","Invalid server response.") : tx("requestFailed","Server request failed.") };
       }
       if ((['/api/auth/me','/api/profile'].includes(url) || url.startsWith('/api/cover-letters?view=studio&letter=')) && data.success) {
         const id = Number(data.user?.id || data.profile?.id || data.studio?.accountId);
-        if (id && accountId && accountId !== id) return {success:false,status:409,message:'Sign in to the same account to continue this draft.'};
+        if (id && accountId && accountId !== id) return {success:false,status:409,message:tx("sameAccount","Sign in to the same account to continue this draft.")};
         if (id) accountId = id;
         if (Object.hasOwn(data, 'avatarUrl')) window.ZeekeAccountMenu?.setPhoto(data.avatarUrl);
         if (url === '/api/auth/me') window.ZeekeAccountMenu?.fromMe(data);
@@ -88,8 +89,8 @@ const Api = (() => {
       return {
         success: false,
         message: err.name === 'AbortError'
-          ? 'The request took too long. Please try again.'
-          : 'Unable to reach the server. Please try again.',
+          ? tx("timeout","The request took too long. Please try again.")
+          : tx("unreachable","Unable to reach the server. Please try again."),
       };
     } finally {
       clearTimeout(timer);
@@ -190,12 +191,18 @@ const Api = (() => {
   const documentUrl = () => `/api/pdf/${_resumeId}/document`;
   async function requestDraftPdf(url, payload, {signal, interactive = false, onRevision} = {}) {
     const send = interactive ? (window.ReGenTokens?.fetch || fetch) : fetch;
-    const response = await send(url, {
+    const request = () => send(url, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store', signal,
       headers: {'Content-Type':'application/json', 'X-CSRF-Token':csrfToken,
         ...(!interactive ? {'X-ReGen-Preview':'automatic'} : {})},
       body: JSON.stringify(payload),
     });
+    let response = await request();
+    // Automatic previews wait out a short render peak; reviewed (priced) ones are left to the person to retry.
+    if (response.status === 503 && !interactive) {
+      const seconds = Math.min(10, Number(response.headers.get('Retry-After')) || 0);
+      if (seconds) { await new Promise(done => setTimeout(done, seconds * 1000)); signal?.throwIfAborted?.(); response = await request(); }
+    }
     if (response.status === 401) window.dispatchEvent(new Event('regen:session-expired'));
     if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {
       const error = new Error('Unable to create the PDF preview.');
@@ -239,7 +246,7 @@ const Api = (() => {
     const originalHtml = button?.innerHTML;
     if (button) {
       button.disabled = true;
-      button.textContent = 'Preparing PDF...';
+      button.textContent = tx("preparingPdf","Preparing PDF...");
     }
 
     try {
@@ -342,12 +349,13 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.addEventListener('regen:session-expired', () => {
+  const tx=(key,fallback,values={})=>Object.entries(values).reduce((text,[name,value])=>text.replace('{'+name+'}',()=>value),window.ReGenText?.get('sys.'+key,fallback)||fallback);
   if (['/login','/register','/verify-email'].includes(location.pathname) || document.getElementById('session-recovery')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'session-recovery';
   dialog.className = 'session-recovery';
   dialog.setAttribute('aria-labelledby','session-recovery-title');
-  dialog.innerHTML = '<h2 id="session-recovery-title">Sign in to keep working</h2><p>Your sign-in has ended. Your unsaved writing is still in this page. Sign in in a new tab, then return here to reconnect.</p><div class="recovery-actions"><a href="/login?expired=1" target="_blank" rel="noopener" class="btn btn-primary">Sign in again</a><button type="button" class="btn btn-secondary" id="session-reconnect">I have signed in</button></div><p class="recovery-message" role="status"></p>';
+  dialog.innerHTML = `<h2 id="session-recovery-title">${tx("recoveryTitle","Sign in to keep working")}</h2><p>${tx("recoveryBody","Your sign-in has ended. Your unsaved writing is still in this page. Sign in in a new tab, then return here to reconnect.")}</p><div class="recovery-actions"><a href="/login?expired=1" target="_blank" rel="noopener" class="btn btn-primary">${tx("signInAgain","Sign in again")}</a><button type="button" class="btn btn-secondary" id="session-reconnect">${tx("signedIn","I have signed in")}</button></div><p class="recovery-message" role="status"></p>`;
   document.body.append(dialog);
   dialog.addEventListener('cancel', event => event.preventDefault());
   dialog.querySelector('#session-reconnect').addEventListener('click', async event => {
@@ -355,7 +363,7 @@ window.addEventListener('regen:session-expired', () => {
     button.disabled = true;
     try {
       const result = await Api.getMe();
-      if (!result.success) { dialog.querySelector('.recovery-message').textContent = result.status === 409 ? result.message : 'Sign in in the other tab first, then try reconnecting.'; return; }
+      if (!result.success) { dialog.querySelector('.recovery-message').textContent = result.status === 409 ? result.message : tx("otherTab","Sign in in the other tab first, then try reconnecting."); return; }
       dialog.close();dialog.remove();
       window.dispatchEvent(new CustomEvent('regen:session-restored'));
     } finally { button.disabled = false; }
@@ -710,7 +718,6 @@ window.ZeekeAccountMenu = (() => {
     const current = photoSource, version = ++photoRevision;
     document.querySelectorAll('#topbar-avatar,[data-account-avatar]').forEach(avatar => {
       avatar.dataset.initials = avatar.dataset.initials || avatar.textContent.trim() || 'U';
-      avatar.style.backgroundImage = 'none';
       avatar.classList.remove('has-image');
       avatar.textContent = avatar.dataset.initials;
       if (!current) return;
